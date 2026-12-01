@@ -1,0 +1,262 @@
+import express from 'express';
+import multer from 'multer';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { RASHIS, NAKSHATRAS, INDIAN_CITIES, SUBLIMINAL_CATEGORIES, PLANETS, MAHADASHA_THEMES } from './lib/knowledge.js';
+import { birthChart, panchang, currentDasha, westernSunSign, signIndex, siderealLongitude, fromLocal } from './lib/vedic.js';
+import { dailyReading, summarisePanchang } from './lib/horoscope.js';
+import { aiEnabled, narrate, answerQuestion } from './lib/ai.js';
+import * as store from './lib/store.js';
+
+const app = express();
+app.disable('x-powered-by');
+app.use(express.json({ limit: '100kb' }));
+app.use(express.static(path.resolve('public'), { extensions: ['html'] }));
+app.use('/media', express.static(store.UPLOAD_DIR, { maxAge: '7d' }));
+
+const DEFAULT_PLACE = { lat: 28.6139, lon: 77.209, tz: 330 };
+
+// ---------- validation helpers ----------
+const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
+const num = (v, min, max) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : null; };
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^\d{2}:\d{2}$/;
+const LANGS = ['english', 'hinglish', 'hindi'];
+
+function parsePlace(p = {}) {
+  const lat = num(p.lat, -66, 66); const lon = num(p.lon, -180, 180); const tz = num(p.tz, -720, 840);
+  return lat === null || lon === null || tz === null ? DEFAULT_PLACE : { lat, lon, tz };
+}
+
+function parseBirth(b) {
+  if (!b || !DATE_RE.test(b.date || '')) return null;
+  const timeKnown = b.timeKnown !== false && TIME_RE.test(b.time || '');
+  const place = parsePlace(b);
+  return { date: b.date, time: timeKnown ? b.time : '12:00', timeKnown, ...place };
+}
+
+function chartPayload(chart, now = new Date()) {
+  const moon = chart.planets.Moon;
+  const mars = chart.planets.Mars;
+  const marsFromMoon = ((mars.sign - moon.sign + 12) % 12) + 1;
+  const MANGLIK_HOUSES = [1, 2, 4, 7, 8, 12];
+  const manglik = {
+    fromLagna: chart.lagna ? MANGLIK_HOUSES.includes(mars.house) : null,
+    fromMoon: MANGLIK_HOUSES.includes(marsFromMoon),
+  };
+  const satFromMoon = ((signIndex(siderealLongitude('Saturn', now)) - moon.sign + 12) % 12) + 1;
+  const d = currentDasha(chart.dasha, now);
+  return {
+    lagna: chart.lagna,
+    timeKnown: chart.timeKnown,
+    planets: chart.planets,
+    moonSign: { index: moon.sign, ...RASHIS[moon.sign] },
+    sunSign: { index: chart.planets.Sun.sign, ...RASHIS[chart.planets.Sun.sign] },
+    westernSunSign: westernSunSign(chart.birth),
+    nakshatra: moon.nakshatra,
+    moonUncertain: chart.moonUncertain,
+    manglik,
+    sadeSati: [12, 1, 2].includes(satFromMoon),
+    dasha: d && {
+      maha: d.maha.lord, mahaStart: d.maha.start, mahaEnd: d.maha.end, theme: MAHADASHA_THEMES[d.maha.lord],
+      antar: d.antar.lord, antarEnd: d.antar.end, nextAntar: d.nextAntar?.lord ?? null,
+    },
+    timeline: chart.dasha.periods
+      .filter((p) => p.end > chart.birth)
+      .slice(0, 9)
+      .map((p) => ({ lord: p.lord, start: p.start, end: p.end })),
+  };
+}
+
+function profileFrom(body) {
+  const birth = parseBirth(body.birth);
+  if (birth) {
+    const chart = birthChart(birth);
+    return { chart, profile: { moonSign: chart.planets.Moon.sign, nakshatra: chart.planets.Moon.nakshatra.index, chart } };
+  }
+  const moonSign = num(body.moonSign, 0, 11);
+  if (moonSign === null) return null;
+  const nak = num(body.nakshatra, 0, 26);
+  return { chart: null, profile: { moonSign: Math.floor(moonSign), nakshatra: nak === null ? undefined : Math.floor(nak) } };
+}
+
+// Simple in-memory daily quota for AI calls, per IP.
+const quota = new Map();
+function allowAI(req, limit) {
+  const key = `${new Date().toISOString().slice(0, 10)}:${req.ip}`;
+  const used = quota.get(key) || 0;
+  if (quota.size > 50000) quota.clear();
+  if (used >= limit) return false;
+  quota.set(key, used + 1);
+  return true;
+}
+
+// ---------- astrology API ----------
+app.get('/api/meta', (_req, res) => {
+  res.json({
+    aiEnabled: aiEnabled(),
+    rashis: RASHIS, nakshatras: NAKSHATRAS.map((n) => ({ name: n.name, lord: n.lord })),
+    cities: INDIAN_CITIES, categories: SUBLIMINAL_CATEGORIES, planets: PLANETS,
+  });
+});
+
+app.post('/api/chart', (req, res) => {
+  const birth = parseBirth(req.body);
+  if (!birth) return bad(res, 'Please enter a valid birth date (YYYY-MM-DD).');
+  try {
+    res.json(chartPayload(birthChart(birth)));
+  } catch (err) {
+    bad(res, err.message);
+  }
+});
+
+app.post('/api/today', async (req, res) => {
+  const p = profileFrom(req.body);
+  if (!p) return bad(res, 'Send birth details or a moonSign (0-11).');
+  const place = parsePlace(req.body.place);
+  const lang = LANGS.includes(req.body.lang) ? req.body.lang : 'english';
+  try {
+    const reading = dailyReading(p.profile, place);
+    let narrative = null;
+    if (req.body.ai && aiEnabled() && allowAI(req, 20)) {
+      narrative = await narrate(reading, { name: String(req.body.name || '').slice(0, 40), lang });
+    }
+    res.json({ reading, narrative, aiEnabled: aiEnabled() });
+  } catch (err) {
+    bad(res, err.message);
+  }
+});
+
+app.get('/api/panchang', (req, res) => {
+  const place = parsePlace(req.query);
+  const when = DATE_RE.test(req.query.date || '') ? fromLocal(req.query.date, '12:00', place.tz) : new Date();
+  try { res.json(summarisePanchang(panchang(when, place.lat, place.lon, place.tz), when)); } catch (err) { bad(res, err.message); }
+});
+
+// All twelve signs at a glance (shareable "check your friends' signs").
+app.get('/api/rashifal', (req, res) => {
+  const place = parsePlace(req.query);
+  const now = new Date();
+  res.json(RASHIS.map((r, i) => {
+    const x = dailyReading({ moonSign: i }, place, now);
+    return { index: i, name: r.name, english: r.english, symbol: r.symbol, score: x.scores.overall, headline: x.headline, moonHouse: x.moon.house };
+  }));
+});
+
+app.post('/api/ask', async (req, res) => {
+  const question = String(req.body.question || '').trim();
+  if (question.length < 3) return bad(res, 'Ask a question first.');
+  if (!aiEnabled()) return bad(res, 'The AI Jyotishi is not configured on this server yet.', 503);
+  if (!allowAI(req, 15)) return bad(res, 'You have used today\'s questions. The stars reset at midnight ✨', 429);
+  const p = profileFrom(req.body);
+  if (!p) return bad(res, 'Set up your profile first.');
+  const lang = LANGS.includes(req.body.lang) ? req.body.lang : 'english';
+  try {
+    const reading = dailyReading(p.profile, parsePlace(req.body.place));
+    const answer = await answerQuestion(question, { reading, chart: p.chart, lang, name: String(req.body.name || '').slice(0, 40) });
+    if (!answer) return bad(res, 'The Jyotishi could not answer right now. Try again in a moment.', 502);
+    res.json({ answer });
+  } catch (err) {
+    bad(res, err.message);
+  }
+});
+
+// ---------- subliminals ----------
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
+const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const sign = (exp) => crypto.createHmac('sha256', SECRET).update(`admin:${exp}`).digest('hex');
+
+function requireAdmin(req, res, next) {
+  const [exp, sig] = String(req.get('authorization') || '').replace(/^Bearer /, '').split('.');
+  const ok = exp && sig && Number(exp) > Date.now() && sig.length === 64
+    && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(sign(exp)));
+  return ok ? next() : bad(res, 'Studio login required.', 401);
+}
+
+app.post('/api/admin/login', (req, res) => {
+  if (!ADMIN_PASSWORD) return bad(res, 'Set ADMIN_PASSWORD on the server to enable the Studio.', 503);
+  const given = Buffer.from(String(req.body.password || ''));
+  const want = Buffer.from(ADMIN_PASSWORD);
+  if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return bad(res, 'Wrong password.', 401);
+  const exp = Date.now() + 7 * 86400000;
+  res.json({ token: `${exp}.${sign(exp)}` });
+});
+
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: store.UPLOAD_DIR,
+    filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase().replace(/[^.a-z0-9]/g, '')}`),
+  }),
+  limits: { fileSize: 80 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => cb(null, /^audio\//.test(file.mimetype)),
+});
+
+function youtubeId(url) {
+  const m = String(url || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/))([\w-]{11})/);
+  return m ? m[1] : null;
+}
+
+function cleanFields(body) {
+  const category = SUBLIMINAL_CATEGORIES[body.category] ? body.category : 'self-love';
+  const affirmations = String(body.affirmations || '').split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 60).map((s) => s.slice(0, 200));
+  return {
+    title: String(body.title || '').trim().slice(0, 120),
+    description: String(body.description || '').trim().slice(0, 1500),
+    category,
+    planet: SUBLIMINAL_CATEGORIES[category].planet,
+    affirmations,
+    youtubeId: youtubeId(body.youtubeUrl),
+    durationMin: num(body.durationMin, 0, 600),
+  };
+}
+
+app.get('/api/subliminals', (req, res) => {
+  const cat = req.query.category;
+  res.json(store.list().filter((s) => !cat || s.category === cat));
+});
+app.get('/api/subliminals/:id', (req, res) => {
+  const s = store.get(req.params.id);
+  return s ? res.json(s) : bad(res, 'Not found', 404);
+});
+app.post('/api/subliminals/:id/play', (req, res) => {
+  const s = store.bump(req.params.id, 'plays');
+  return s ? res.json({ plays: s.plays }) : bad(res, 'Not found', 404);
+});
+app.post('/api/subliminals/:id/like', (req, res) => {
+  const s = store.bump(req.params.id, 'likes');
+  return s ? res.json({ likes: s.likes }) : bad(res, 'Not found', 404);
+});
+
+app.post('/api/subliminals', requireAdmin, upload.single('audio'), (req, res) => {
+  const fields = cleanFields(req.body);
+  if (!fields.title) return bad(res, 'Title is required.');
+  if (!req.file && !fields.youtubeId) return bad(res, 'Upload an audio file or paste a YouTube link.');
+  res.status(201).json(store.create({ ...fields, audioFile: req.file?.filename ?? null }));
+});
+
+app.put('/api/subliminals/:id', requireAdmin, upload.single('audio'), (req, res) => {
+  const existing = store.get(req.params.id);
+  if (!existing) return bad(res, 'Not found', 404);
+  const fields = cleanFields({ ...existing, ...req.body, affirmations: req.body.affirmations ?? existing.affirmations.join('\n') });
+  if (!req.body.youtubeUrl && existing.youtubeId) fields.youtubeId = existing.youtubeId;
+  if (req.file) fields.audioFile = req.file.filename;
+  res.json(store.update(req.params.id, fields));
+});
+
+app.delete('/api/subliminals/:id', requireAdmin, (req, res) => {
+  const s = store.remove(req.params.id);
+  return s ? res.json({ ok: true }) : bad(res, 'Not found', 404);
+});
+
+app.use('/api', (_req, res) => bad(res, 'Not found', 404));
+app.use((err, _req, res, _next) => {
+  console.error(err);
+  bad(res, err.code === 'LIMIT_FILE_SIZE' ? 'Audio file is too large (max 80 MB).' : 'Something went wrong.', 500);
+});
+
+const PORT = Number(process.env.PORT) || 3000;
+app.listen(PORT, () => {
+  console.log(`✨ ManoTara running on http://localhost:${PORT}`);
+  console.log(`   AI Jyotishi: ${aiEnabled() ? 'on' : 'off (set ANTHROPIC_API_KEY to enable)'}`);
+  console.log(`   Studio: ${ADMIN_PASSWORD ? 'enabled at /#studio' : 'disabled (set ADMIN_PASSWORD to enable)'}`);
+});

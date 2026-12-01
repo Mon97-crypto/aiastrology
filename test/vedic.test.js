@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ayanamsa, tithiAt, nakshatraOf, siderealLongitude, panchang, fromLocal, birthChart, currentDasha, lagna, signIndex } from '../lib/vedic.js';
+import { dailyReading } from '../lib/horoscope.js';
+
+const IST = 330;
+const DELHI = { lat: 28.6139, lon: 77.209, tz: IST };
+
+test('Lahiri ayanamsa matches published values', () => {
+  assert.ok(Math.abs(ayanamsa(new Date(Date.UTC(2000, 0, 1))) - 23.853) < 0.02);
+  assert.ok(Math.abs(ayanamsa(new Date(Date.UTC(2024, 0, 1))) - 24.19) < 0.03);
+});
+
+test('Ram Mandir pran pratishtha (22 Jan 2024 12:29 IST): Mrigashira, Shukla Dwadashi', () => {
+  const t = fromLocal('2024-01-22', '12:29', IST);
+  assert.equal(nakshatraOf(siderealLongitude('Moon', t)).name, 'Mrigashira');
+  const ti = tithiAt(t);
+  assert.equal(ti.paksha, 'Shukla');
+  assert.equal(ti.name, 'Dwadashi');
+});
+
+test('Diwali 2025 (21 Oct, noon IST) is Amavasya; Guru Purnima 2025 (10 Jul) is Purnima', () => {
+  assert.equal(tithiAt(fromLocal('2025-10-21', '12:00', IST)).name, 'Amavasya');
+  assert.equal(tithiAt(fromLocal('2025-07-10', '12:00', IST)).name, 'Purnima');
+});
+
+test('Delhi panchang has sane sunrise and Tuesday Rahu Kaal', () => {
+  const p = panchang(fromLocal('2026-12-01', '12:00', IST), DELHI.lat, DELHI.lon, IST);
+  assert.equal(p.vara.english, 'Tuesday');
+  const rise = new Date(p.sunrise.getTime() + IST * 60000);
+  assert.equal(rise.getUTCHours(), 6);
+  const rk = new Date(p.rahuKaal.start.getTime() + IST * 60000);
+  assert.ok(rk.getUTCHours() >= 14 && rk.getUTCHours() <= 15, 'Tuesday Rahu Kaal is mid-afternoon');
+  assert.equal(p.horas.length, 24);
+  assert.equal(p.horas[0].lord, 'Mars');
+});
+
+test('Lagna at sunrise is in the Sun sign', () => {
+  const p = panchang(fromLocal('2026-06-15', '12:00', IST), DELHI.lat, DELHI.lon, IST);
+  const t = new Date(p.sunrise.getTime() + 5 * 60000);
+  assert.equal(signIndex(lagna(t, DELHI.lat, DELHI.lon)), signIndex(siderealLongitude('Sun', t)));
+});
+
+test('Vimshottari dasha covers 120 years in the right order', () => {
+  const chart = birthChart({ date: '1995-08-15', time: '06:30', tz: IST, lat: 19.076, lon: 72.8777 });
+  const years = chart.dasha.periods.slice(0, 9).reduce((s, p) => s + p.years, 0);
+  assert.equal(years, 120);
+  const d = currentDasha(chart.dasha, new Date('2026-12-01'));
+  assert.ok(d.maha && d.antar);
+  assert.ok(chart.lagna && chart.planets.Sun.house >= 1 && chart.planets.Sun.house <= 12);
+});
+
+test('daily reading produces bounded scores and flags Chandrashtama', () => {
+  const now = fromLocal('2026-12-01', '12:00', IST);
+  const moonSignNow = signIndex(siderealLongitude('Moon', now));
+  const eighthFrom = (moonSignNow - 7 + 12) % 12; // Moon transiting 8th from this sign
+  const r = dailyReading({ moonSign: eighthFrom, nakshatra: 5 }, DELHI, now);
+  assert.equal(r.moon.house, 8);
+  assert.ok(r.moon.chandrashtama);
+  for (const v of Object.values(r.scores)) assert.ok(v >= 5 && v <= 98);
+  assert.ok(r.remedy.mantra && r.affirmation && r.tara);
+});

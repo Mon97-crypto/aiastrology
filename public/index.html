@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ManoTara — Subliminals & Vedic Astrology</title>
+  <meta name="description" content="ManoTara: reprogram your mind with subliminals, read your stars with Vedic astrology. Daily rashifal, kundli, panchang and an AI Jyotishi.">
+  <meta name="theme-color" content="#0d0b1f">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Tiro+Devanagari+Hindi&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="stars" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a href="#today" class="brand" aria-label="ManoTara home">
+      <span class="brand-mark">✦</span>
+      <span class="brand-name">ManoTara</span>
+      <span class="brand-deva">मनोतारा</span>
+    </a>
+    <div class="topbar-right">
+      <span id="streak" class="streak" hidden></span>
+      <button id="profileBtn" class="icon-btn" aria-label="Edit profile">☸</button>
+    </div>
+  </header>
+
+  <main id="app">
+    <section id="view-today" class="view" data-view="today"></section>
+    <section id="view-kundli" class="view" data-view="kundli" hidden></section>
+    <section id="view-panchang" class="view" data-view="panchang" hidden></section>
+    <section id="view-subliminals" class="view" data-view="subliminals" hidden></section>
+    <section id="view-ask" class="view" data-view="ask" hidden></section>
+    <section id="view-studio" class="view" data-view="studio" hidden></section>
+  </main>
+
+  <nav class="tabbar" aria-label="Main">
+    <a href="#today" data-tab="today"><span>☀</span>Today</a>
+    <a href="#kundli" data-tab="kundli"><span>🪐</span>Kundli</a>
+    <a href="#subliminals" data-tab="subliminals"><span>🎧</span>Subliminals</a>
+    <a href="#panchang" data-tab="panchang"><span>📿</span>Panchang</a>
+    <a href="#ask" data-tab="ask"><span>🔮</span>Ask</a>
+  </nav>
+
+  <dialog id="onboard" class="sheet">
+    <form id="onboardForm" method="dialog">
+      <h2>Align with your stars</h2>
+      <p class="muted">Vedic astrology reads your <b>Moon sign (Rashi)</b> and <b>birth star (Nakshatra)</b> — not just the Western sun sign. Your details stay on this device.</p>
+
+      <div class="seg" role="tablist">
+        <button type="button" class="seg-btn active" data-mode="birth">I know my birth details</button>
+        <button type="button" class="seg-btn" data-mode="rashi">I know my Rashi</button>
+      </div>
+
+      <label>Your name <input name="name" maxlength="40" placeholder="e.g. Ananya" autocomplete="given-name"></label>
+
+      <div data-mode-panel="birth">
+        <label>Date of birth <input type="date" name="date" min="1900-01-01" max="2030-12-31"></label>
+        <div class="row">
+          <label class="grow">Time of birth <input type="time" name="time" value="12:00"></label>
+          <label class="check"><input type="checkbox" name="timeUnknown"> Don't know</label>
+        </div>
+        <label>Place of birth <select name="birthCity"></select></label>
+        <details class="custom-place">
+          <summary>Born elsewhere? Enter coordinates</summary>
+          <div class="row">
+            <label class="grow">Latitude <input name="lat" inputmode="decimal" placeholder="28.61"></label>
+            <label class="grow">Longitude <input name="lon" inputmode="decimal" placeholder="77.21"></label>
+          </div>
+          <label>UTC offset at birth
+            <select name="tz">
+              <option value="330" selected>India IST (+5:30)</option>
+              <option value="345">Nepal (+5:45)</option>
+              <option value="360">Bangladesh (+6:00)</option>
+              <option value="240">UAE (+4:00)</option>
+              <option value="480">Singapore (+8:00)</option>
+              <option value="0">UK GMT (+0:00)</option>
+              <option value="60">UK BST (+1:00)</option>
+              <option value="-300">US Eastern (−5:00)</option>
+              <option value="-240">US Eastern DST (−4:00)</option>
+              <option value="-480">US Pacific (−8:00)</option>
+              <option value="-420">US Pacific DST (−7:00)</option>
+            </select>
+          </label>
+        </details>
+      </div>
+
+      <div data-mode-panel="rashi" hidden>
+        <label>Moon sign (Rashi) <select name="moonSign"></select></label>
+        <label>Birth star (Nakshatra) — optional <select name="nakshatra"><option value="">I don't know</option></select></label>
+      </div>
+
+      <label>Where are you today? <select name="city"></select></label>
+      <label>Reading language
+        <select name="lang">
+          <option value="english">English</option>
+          <option value="hinglish">Hinglish</option>
+          <option value="hindi">हिंदी</option>
+        </select>
+      </label>
+      <p id="onboardError" class="error" hidden></p>
+      <button class="btn primary" value="save">Reveal my day ✦</button>
+    </form>
+  </dialog>
+
+  <dialog id="player" class="sheet player"></dialog>
+
+  <footer class="foot">ManoTara blends classical Jyotish with modern affirmation practice. For reflection and inspiration — not medical, legal or financial advice.</footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
