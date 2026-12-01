@@ -1,4 +1,5 @@
 // ManoTara client — vanilla JS, no build step.
+import { initCosmos, burst, surge, yantra, portal, reveal, countUp } from './cosmos.js';
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -89,8 +90,11 @@ function updateStreak() {
 
 // ---------- router ----------
 const VIEWS = ['today', 'kundli', 'panchang', 'subliminals', 'ask', 'studio'];
+let currentView = null;
 function route() {
   const name = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'today';
+  if (currentView && currentView !== name) surge();
+  currentView = name;
   $$('.view').forEach((v) => { v.hidden = v.dataset.view !== name; });
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === name));
   window.scrollTo({ top: 0 });
@@ -164,14 +168,50 @@ function saveOnboarding(e) {
 }
 
 // ---------- TODAY ----------
+const GLYPH = { Sun: '☉', Moon: '☽', Mars: '♂', Mercury: '☿', Jupiter: '♃', Venus: '♀', Saturn: '♄', Rahu: '☊', Ketu: '☋' };
+const PCOL = { Sun: '#ffb347', Moon: '#e8ecff', Mars: '#ff6b6b', Mercury: '#7ee0b5', Jupiter: '#ffe082', Venus: '#ffb3d1', Saturn: '#8fa8ff', Rahu: '#b388ff', Ketu: '#b0bec5' };
+const ORBIT = { Moon: 116, Sun: 104, Mercury: 93, Venus: 82, Mars: 71, Jupiter: 60, Saturn: 49, Rahu: 38, Ketu: 38 };
+
+/** Live orrery: the sidereal zodiac with each graha at its true longitude right now. */
+function skyWheel(gochara, moonSign) {
+  const c = 170;
+  const pt = (lon, r) => { const a = (lon * Math.PI) / 180; return [c - r * Math.cos(a), c + r * Math.sin(a)]; };
+  const seg = META.rashis.map((r, i) => {
+    const [x1, y1] = pt(i * 30, 128); const [x2, y2] = pt(i * 30, 162);
+    const [gx, gy] = pt(i * 30 + 15, 145);
+    const mine = i === moonSign;
+    const [a1x, a1y] = pt(i * 30, 162); const [a2x, a2y] = pt(i * 30 + 30, 162);
+    const [b1x, b1y] = pt(i * 30 + 30, 128); const [b2x, b2y] = pt(i * 30, 128);
+    return `${mine ? `<path class="my-sign" d="M${a1x},${a1y} A162,162 0 0 0 ${a2x},${a2y} L${b1x},${b1y} A128,128 0 0 1 ${b2x},${b2y} Z"/>` : ''}
+      <line class="z-div" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>
+      <text class="z-glyph ${mine ? 'mine' : ''}" x="${gx}" y="${gy}" text-anchor="middle" dominant-baseline="central">${r.symbol}\uFE0E</text>`;
+  }).join('');
+  const orbits = [...new Set(Object.values(ORBIT))].map((r) => `<circle class="orbit" cx="${c}" cy="${c}" r="${r}"/>`).join('');
+  const planets = Object.entries(gochara).map(([name, g], i) => {
+    const [x, y] = pt(g.longitude, ORBIT[name]);
+    return `<g class="planet" style="--i:${i}"><title>${name} in ${g.sign}</title>
+      <circle cx="${x}" cy="${y}" r="${name === 'Sun' || name === 'Moon' ? 7 : 5}" fill="${PCOL[name]}" class="pglow"/>
+      <text x="${x}" y="${y - 11}" text-anchor="middle" class="pglyph" fill="${PCOL[name]}">${GLYPH[name]}</text></g>`;
+  }).join('');
+  return `<svg viewBox="0 0 340 340" role="img" aria-label="The sidereal sky right now with all nine grahas">
+    <defs><radialGradient id="core"><stop offset="0" stop-color="#fff6d8" stop-opacity=".9"/><stop offset=".35" stop-color="#ff8a3d" stop-opacity=".35"/><stop offset="1" stop-color="#5b2a8c" stop-opacity="0"/></radialGradient></defs>
+    <g class="wheel-spin">
+      <circle class="z-ring" cx="${c}" cy="${c}" r="162"/><circle class="z-ring" cx="${c}" cy="${c}" r="128"/>
+      <circle class="z-ticks" cx="${c}" cy="${c}" r="166"/>
+      ${seg}${orbits}${planets}
+    </g>
+    <circle cx="${c}" cy="${c}" r="34" fill="url(#core)" class="core"/>
+  </svg>`;
+}
+
 function ring(score) {
   const r = 64; const c = 2 * Math.PI * r;
   return `<div class="ring"><svg width="150" height="150" viewBox="0 0 150 150">
     <defs><linearGradient id="rg" x1="0" x2="1"><stop offset="0" stop-color="#ff8a3d"/><stop offset="1" stop-color="#f4c46b"/></linearGradient></defs>
     <circle cx="75" cy="75" r="${r}" stroke="rgba(255,255,255,.08)" stroke-width="12" fill="none"/>
     <circle cx="75" cy="75" r="${r}" stroke="url(#rg)" stroke-width="12" fill="none" stroke-linecap="round"
-      stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - score / 100)}"/></svg>
-    <div class="val"><div><b>${score}</b><small>Cosmic score</small></div></div></div>`;
+      class="arc" stroke-dasharray="${c}" stroke-dashoffset="${c}" data-target="${c * (1 - score / 100)}"/></svg>
+    <div class="val"><div><b id="scoreNum">0</b><small>Cosmic score</small></div></div></div>`;
 }
 
 function ruleNarrative(r) {
@@ -221,9 +261,11 @@ function drawToday() {
   const s = r.season;
 
   $('#view-today').innerHTML = `
-  <div class="hero">
+  <div class="hero sky-hero">
+    <div class="sky-wheel">${skyWheel(r.gochara, META.rashis.findIndex((x) => x.name === r.moonSign.name))}</div>
+    <p class="sky-caption">The sky above you, right now · <span class="muted">your Rashi glows</span></p>
     <div class="date">${p.vara.name} · ${p.tithi.paksha} ${p.tithi.name} · ${fmtDate(new Date())}</div>
-    <h1>${profile.name ? `Namaste, ${esc(profile.name)}` : 'Namaste'} 🙏</h1>
+    <h1 class="shimmer">${profile.name ? `Namaste, ${esc(profile.name)}` : 'Namaste'}</h1>
     <p class="muted">${r.moonSign.symbol} ${r.moonSign.name} Rashi${profile.mode === 'birth' || profile.nakshatra !== '' ? '' : ' · add your Nakshatra for sharper readings'}</p>
   </div>
 
@@ -231,7 +273,7 @@ function drawToday() {
     <div class="eyebrow">Today's energy</div>
     <h2>${esc(r.headline)}</h2>
     <div class="score-wrap">${ring(r.scores.overall)}
-      <div class="bars">${Object.entries(area).map(([k, l]) => `<div class="bar"><span>${l}</span><div class="track"><div class="fill" style="width:${r.scores[k]}%"></div></div><b>${r.scores[k]}</b></div>`).join('')}</div>
+      <div class="bars">${Object.entries(area).map(([k, l]) => `<div class="bar"><span>${l}</span><div class="track"><div class="fill" style="width:0" data-w="${r.scores[k]}"></div></div><b>${r.scores[k]}</b></div>`).join('')}</div>
     </div>
   </div>
 
@@ -328,10 +370,21 @@ function drawToday() {
     <p class="small muted">Sidereal positions (Lahiri ayanamsa ${p.ayanamsa.toFixed(2)}°), computed live. Results per Phaladeepika's Gochara rules with Vedha.</p>
   </div>`;
 
+  const view = $('#view-today');
+  reveal(view);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const arc = $('.ring .arc', view); if (arc) arc.style.strokeDashoffset = arc.dataset.target;
+    $$('.bar .fill', view).forEach((f) => { f.style.width = `${f.dataset.w}%`; });
+  }));
+  countUp($('#scoreNum'), r.scores.overall);
+
   // Japa counter
   $('#japaBtn').onclick = () => {
     const j = store.get('japa', { today: fmtDate(new Date()), count: 0, total: 0 }); j.count++; j.total++; store.set('japa', j);
     $('#japaBtn').textContent = j.count % 108;
+    const jb = $('#japaBtn').getBoundingClientRect();
+    const full = j.count % 108 === 0;
+    burst(jb.left + jb.width / 2, jb.top + jb.height / 2, { count: full ? 90 : 16, power: full ? 8 : 3.2 });
     $('#japaMala').textContent = Math.floor(j.count / 108);
     $('#japaTotal').textContent = j.total;
     if (navigator.vibrate) navigator.vibrate(j.count % 108 === 0 ? [80, 60, 80] : 12);
@@ -380,11 +433,11 @@ function northChart(lagnaSign, planets, label) {
     return `<text class="hnum" x="${x}" y="${y - 14}" text-anchor="middle">${sign}</text>
       ${lines.map((l, i) => `<text class="pl ${h === '1' && i === 0 ? '' : ''}" x="${x}" y="${y + 4 + i * 15}" text-anchor="middle">${l}</text>`).join('')}`;
   }).join('');
-  return `<svg class="kundli" viewBox="0 0 400 400" role="img" aria-label="${esc(label)}">
-    <rect x="2" y="2" width="396" height="396"/>
-    <line x1="2" y1="2" x2="398" y2="398"/><line x1="398" y1="2" x2="2" y2="398"/>
-    <line x1="200" y1="2" x2="2" y2="200"/><line x1="2" y1="200" x2="200" y2="398"/>
-    <line x1="200" y1="398" x2="398" y2="200"/><line x1="398" y1="200" x2="200" y2="2"/>
+  return `<svg class="kundli draw" viewBox="0 0 400 400" role="img" aria-label="${esc(label)}">
+    <rect pathLength="1" x="2" y="2" width="396" height="396"/>
+    <line pathLength="1" x1="2" y1="2" x2="398" y2="398"/><line pathLength="1" x1="398" y1="2" x2="2" y2="398"/>
+    <line pathLength="1" x1="200" y1="2" x2="2" y2="200"/><line pathLength="1" x1="2" y1="200" x2="200" y2="398"/>
+    <line pathLength="1" x1="200" y1="398" x2="398" y2="200"/><line pathLength="1" x1="398" y1="200" x2="200" y2="2"/>
     <text class="asc" x="200" y="186" text-anchor="middle" font-size="11">${label === 'Lagna chart' ? 'Asc' : 'Moon'}</text>
     ${cells}</svg>`;
 }
@@ -442,6 +495,7 @@ async function renderKundli() {
       <p class="small muted">Classical rule: Mars in the 1st, 2nd, 4th, 7th, 8th or 12th. Many cancellations exist (e.g. both partners Manglik, Mars in own/exalted sign) — consult an astrologer before any marriage decision.</p></div>
     <div class="card"><h3>Sade Sati</h3><p>${c.sadeSati ? '<span class="pill bad">Active now</span> Saturn is transiting the 12th, 1st or 2nd from your Moon. Discipline, patience and Saturday seva help.' : '<span class="pill good">Not active</span> Saturn is not within one sign of your natal Moon.'}</p></div>
   </div>`;
+  reveal(view);
 }
 
 // ---------- PANCHANG ----------
@@ -480,6 +534,7 @@ async function renderPanchang(date) {
   <div class="card"><h3>Hora — planetary hours</h3><p class="small muted">Plan each task in the hora of its planet.</p>
     ${p.horas.map((h) => `<div class="timewin ${now >= new Date(h.start) && now < new Date(h.end) ? 'now' : ''}"><span>${h.day ? '☀' : '☾'} <b>${h.lord}</b> <span class="small muted">${esc(h.use)}</span></span><span>${fmtTime(h.start)}</span></div>`).join('')}
   </div>`;
+  reveal(view);
   $('#pDate').onchange = (e) => renderPanchang(e.target.value);
 }
 
@@ -537,7 +592,7 @@ async function renderSubliminals() {
     <div class="eyebrow">Create your own</div>
     <h3 style="justify-content:center">🌀 Cosmic Sound Bath</h3>
     <p class="small muted">A tanpura-style drone tuned to 136.1 Hz (the “Om” frequency) with a gentle theta binaural beat, while your affirmations are whispered just below hearing. Use headphones.</p>
-    <div class="orb"></div>
+    <div class="orb-wrap">${yantra(260)}<div class="orb"></div></div>
     <div class="aff-flow" id="bathText">&nbsp;</div>
     <label>Affirmations (one per line)<textarea id="bathAff">${esc(BATH_AFFIRMATIONS[bathCat].join('\n'))}</textarea></label>
     <div class="row">
@@ -547,6 +602,7 @@ async function renderSubliminals() {
     <button class="btn primary" id="bathBtn">Begin ✦</button>
   </div>`;
 
+  reveal(view);
   $$('[data-filter]', view).forEach((b) => { b.onclick = () => { store.set('subCat', b.dataset.filter); renderSubliminals(); }; });
   $$('.sub-card', view).forEach((b) => { b.onclick = () => openPlayer(items.find((s) => s.id === b.dataset.id)); });
   $('#bathBtn').onclick = toggleBath;
@@ -654,6 +710,7 @@ function renderAsk() {
     <label>Your question<textarea id="askQ" maxlength="800" placeholder="Ask about love, career, timing, remedies…"></textarea></label>
     <button class="btn primary" id="askBtn" ${META.aiEnabled ? '' : 'disabled'}>Ask ✦</button>
   </div>`;
+  reveal(view);
   $$('[data-q]', view).forEach((b) => { b.onclick = () => { $('#askQ').value = b.dataset.q; $('#askQ').focus(); }; });
   $('#askBtn').onclick = async () => {
     const q = $('#askQ').value.trim();
@@ -734,6 +791,8 @@ async function renderStudio() {
 
 // ---------- boot ----------
 async function boot() {
+  initCosmos();
+  const gate = portal();
   try { META = await api('/api/meta'); } catch { document.body.insertAdjacentHTML('beforeend', '<p class="error" style="text-align:center">Could not reach ManoTara. Please refresh.</p>'); return; }
   fillSelects();
   $$('.seg-btn').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
@@ -742,6 +801,7 @@ async function boot() {
   $('#profileBtn').onclick = openOnboarding;
   window.addEventListener('hashchange', route);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  await gate;
   route();
 }
 boot();
