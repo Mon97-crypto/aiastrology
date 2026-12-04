@@ -1,8 +1,8 @@
-# Sitara · सितारा
+# Nakshi · नक्षी
 
 **Reprogram your mind. Read your stars.**
 
-*Sitara* (सितारा) is the word every Indian already knows for "star", and the tagline *har din ek naya sitara* (a new star every day) promises a daily ritual: a fresh reading, a fresh tarot card and a streak to protect. Sitara is a mobile-first web app with two parts:
+*Nakshi* (नक्षी) comes from *nakshatra*, the 27 star-mansions every reading is built on. It is also a persona: Nakshi is the Jyotishi who writes your morning reading and answers your questions, so people come back to talk to *her*, not to "an app". Tagline: *Your stars, every morning.* Nakshi is a mobile-first web app with two parts:
 
 1. **Subliminals:** a library where the creator posts subliminal audio (uploads or YouTube links), with an explainer that presents subliminals as the modern cousin of *mantra japa*. It also has a built-in **Cosmic Sound Bath** that generates a personal subliminal in the browser: a tanpura-style 136.1 Hz drone, a theta binaural beat, and affirmations whispered just below hearing.
 2. **Vedic AI astrology:** daily Rashifal, Janma Kundli, Panchang and an AI Jyotishi. Every reading starts from real planetary positions computed live.
@@ -26,9 +26,9 @@ Tests (`npm test`) check the engine against real almanac dates: the Ram Mandir m
 - **Ambient tanpura** (`public/sound.js`): synthesised live with Web Audio in the classic Pa–Sa–Sa–Sa cycle at Sa = 136.1 Hz, with a sweeping band-pass for the *jawari* buzz and a generated reverb. Nothing to download. It starts when you enter the portal, and the equaliser button in the top bar mutes it.
 - **Birth-chart constellation:** your nine grahas (plus the Lagna) placed by real sidereal longitude, joined in zodiac order and named after your Janma Nakshatra. You can download it as a 1080×1350 PNG for Instagram or WhatsApp.
 
-## Sitara Pass (₹599 / 30 days)
+## Nakshi Pass (₹599 / 30 days)
 
-| Free forever | Sitara Pass |
+| Free forever | Nakshi Pass |
 |---|---|
 | Daily score, panchang, dos and don'ts, lucky items, best times | Everything free, plus: |
 | Tarot card and its upright/reversed meaning | Tarot for love, career and advice |
@@ -58,5 +58,5 @@ Open http://localhost:3000. To deploy, see **[DEPLOY.md](DEPLOY.md)**. Post subl
 
 - Posts and audio are stored in `data/` as a JSON file plus uploads. Mount a persistent disk, or move to Postgres and S3/R2 once you grow.
 - Put it behind HTTPS (Render, Railway and Fly.io all work; set `DATA_DIR` to the persistent volume).
-- AI narratives run only for Sitara Pass holders and are cached per sign, star, dasha and day. Ask is limited to 1 question a day for free users and 30 a day for pass holders.
-- **AI costs:** the daily narrative uses `claude-opus-5-5` but is cached, so you pay once per sign, nakshatra and dasha combination per day, not once per user. The Ask chat uses `claude-haiku-5-5` ($0.10 / $0.50 per million input/output tokens), roughly ₹0.05 per answer, so even a pass holder who asks 30 questions every day costs about ₹45 a month. Override with `SITARA_MODEL` / `SITARA_CHAT_MODEL`.
+- AI narratives run only for Nakshi Pass holders and are cached per sign, star, dasha and day. Ask is limited to 1 question a day for free users and 30 a day for pass holders.
+- **AI costs:** the daily narrative uses `claude-opus-5-5` but is cached, so you pay once per sign, nakshatra and dasha combination per day, not once per user. The Ask chat uses `claude-haiku-5-5` ($0.10 / $0.50 per million input/output tokens), roughly ₹0.05 per answer, so even a pass holder who asks 30 questions every day costs about ₹45 a month. Override with `NAKSHI_MODEL` / `NAKSHI_CHAT_MODEL`.

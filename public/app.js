@@ -1,4 +1,4 @@
-// Sitara client — vanilla JS, no build step.
+// Nakshi client — vanilla JS, no build step.
 import { initCosmos, burst, surge, yantra, portal, reveal, countUp } from './cosmos.js';
 import { startTanpura, stopTanpura, tanpuraOn } from './sound.js';
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -15,7 +15,7 @@ async function api(path, opts = {}) {
     ...opts,
     headers: {
       ...(opts.body && !(opts.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
-      ...(store.get('pass')?.token ? { 'x-sitara-pass': store.get('pass').token } : {}),
+      ...(store.get('pass')?.token ? { 'x-nakshi-pass': store.get('pass').token } : {}),
       ...(opts.headers || {}),
     },
     body: opts.body && !(opts.body instanceof FormData) ? JSON.stringify(opts.body) : opts.body,
@@ -31,7 +31,7 @@ let lastReading = null;
 let PREMIUM = false;
 const isPro = () => !META?.pass?.enabled || PREMIUM;
 const lockTeaser = (what) => `<div class="locked-teaser"><div class="ghost-lines"><i></i><i></i><i></i></div>
-  <p><span class="lock">🔒</span> ${what}</p><button class="btn primary small" data-paywall>✦ Unlock with Sitara Pass</button></div>`;
+  <p><span class="lock">🔒</span> ${what}</p><button class="btn primary small" data-paywall>✦ Unlock with Nakshi Pass</button></div>`;
 
 const PLANET_ABBR = { Sun: 'Su', Moon: 'Mo', Mars: 'Ma', Mercury: 'Me', Jupiter: 'Ju', Venus: 'Ve', Saturn: 'Sa', Rahu: 'Ra', Ketu: 'Ke' };
 const COLOUR_HEX = { Saffron: '#ff8a3d', White: '#f5f5f5', Red: '#e53935', Green: '#43a047', Yellow: '#fdd835', Black: '#222', 'Smoky grey': '#78737f', Grey: '#9e9e9e' };
@@ -252,7 +252,7 @@ async function renderToday() {
   if (META.aiEnabled && isPro() && !lastReading.narrative && !lastReading.aiTried) {
     lastReading.aiTried = true;
     api('/api/today', { method: 'POST', body: requestBody({ ai: true }) })
-      .then(({ narrative }) => { if (narrative) { lastReading.narrative = narrative; const n = $('#narrative'); if (n) { n.innerHTML = paragraphs(narrative); $('#narrativeTag').textContent = 'Your Jyotishi says'; } } })
+      .then(({ narrative }) => { if (narrative) { lastReading.narrative = narrative; const n = $('#narrative'); if (n) { n.innerHTML = paragraphs(narrative); $('#narrativeTag').textContent = 'Nakshi says'; } } })
       .catch(() => {});
   }
 }
@@ -288,9 +288,9 @@ function drawToday() {
   </div>
 
   <div class="card">
-    <div class="eyebrow" id="narrativeTag">${lastReading.narrative ? 'Your Jyotishi says' : META.aiEnabled ? 'Reading the sky…' : 'Your reading'}</div>
+    <div class="eyebrow" id="narrativeTag">${lastReading.narrative ? 'Nakshi says' : META.aiEnabled ? 'Reading the sky…' : 'Your reading'}</div>
     <div class="narrative" id="narrative">${lastReading.narrative ? paragraphs(lastReading.narrative) : ruleNarrative(r)}</div>
-    ${META.aiEnabled && !isPro() ? lockTeaser(`Your personal Jyotishi reading in ${profile.lang === 'hindi' ? 'हिंदी' : profile.lang === 'hinglish' ? 'Hinglish' : 'English'}, written for your chart`) : ''}
+    ${META.aiEnabled && !isPro() ? lockTeaser(`Nakshi's personal reading in ${profile.lang === 'hindi' ? 'हिंदी' : profile.lang === 'hinglish' ? 'Hinglish' : 'English'}, written for your chart`) : ''}
   </div>
 
   ${tarotSection(r.tarot)}
@@ -424,9 +424,9 @@ async function loadRashiGrid() {
 }
 
 async function share(r) {
-  const text = `My Sitara cosmic score today is ${r.scores.overall}/100 ✨\n${r.headline}\nMoon in my ${ordinal(r.moon.house)} house · Lucky colour: ${r.lucky.colour} · Lucky number: ${r.lucky.number}\nAffirmation: “${r.affirmation}”\nCheck yours 👉`;
+  const text = `My Nakshi cosmic score today is ${r.scores.overall}/100 ✨\n${r.headline}\nMoon in my ${ordinal(r.moon.house)} house · Lucky colour: ${r.lucky.colour} · Lucky number: ${r.lucky.number}\nAffirmation: “${r.affirmation}”\nCheck yours 👉`;
   try {
-    if (navigator.share) await navigator.share({ title: 'Sitara', text, url: location.origin });
+    if (navigator.share) await navigator.share({ title: 'Nakshi', text, url: location.origin });
     else { await navigator.clipboard.writeText(`${text} ${location.origin}`); toast('Copied — paste it in your WhatsApp status ✨'); }
   } catch { /* cancelled */ }
 }
@@ -595,23 +595,23 @@ async function shareConstellation(c) {
   g.font = '600 64px "Cormorant Garamond", Georgia, serif';
   g.fillText(`The ${c.nakshatra.name} Constellation`, 540, 120);
   g.fillStyle = '#a99fcb'; g.font = '32px Inter, sans-serif';
-  g.fillText(`${profile.name || 'My'} sky at birth · Sitara`, 540, 1260);
+  g.fillText(`${profile.name || 'My'} sky at birth · Nakshi`, 540, 1260);
   const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
   const file = new File([blob], 'my-constellation.png', { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'My birth constellation', text: 'My stars at birth ✨ via Sitara' }); return; } catch { /* cancelled */ }
+    try { await navigator.share({ files: [file], title: 'My birth constellation', text: 'My stars at birth ✨ via Nakshi' }); return; } catch { /* cancelled */ }
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
   toast('Saved — post it to your story ✨');
 }
 
-// ---------- SITARA PASS (paywall) ----------
+// ---------- NAKSHI PASS (paywall) ----------
 function updatePassBadge() {
   const b = $('#passBtn');
   if (!META?.pass?.enabled) { b.hidden = true; return; }
   b.hidden = false;
   b.classList.toggle('pro', PREMIUM);
-  b.textContent = PREMIUM ? '✦ Pro' : '✦ Sitara Pass';
+  b.textContent = PREMIUM ? '✦ Pro' : '✦ Nakshi Pass';
 }
 
 function loadRazorpay() {
@@ -639,7 +639,7 @@ function openPaywall() {
   const dlg = $('#paywall');
   const pass = store.get('pass');
   if (PREMIUM && pass) {
-    dlg.innerHTML = `<div class="pw-head"><div class="pw-orb"></div><h2 class="shimmer">Sitara Pass active</h2>
+    dlg.innerHTML = `<div class="pw-head"><div class="pw-orb"></div><h2 class="shimmer">Nakshi Pass active</h2>
       <p>Your cosmos is fully unlocked until <b>${fmtDate(pass.expiresAt)}</b>.</p></div>
       <p class="small muted" style="text-align:center">Renewing early adds 30 days on top — you never lose a day.</p>
       <div class="btn-row" style="justify-content:center"><button class="btn primary" id="pwRenew">Extend 30 days · ₹${META.pass.price}</button><button class="btn" id="pwClose">Close</button></div>`;
@@ -650,17 +650,17 @@ function openPaywall() {
   }
   const perDay = Math.round(META.pass.price / META.pass.days);
   dlg.innerHTML = `
-    <div class="pw-head"><div class="pw-orb"></div><p class="eyebrow">Sitara</p><h2 class="shimmer">Sitara Pass</h2>
+    <div class="pw-head"><div class="pw-orb"></div><p class="eyebrow">Nakshi</p><h2 class="shimmer">Nakshi Pass</h2>
       <p>Unlock the entire cosmos for ${META.pass.days} days</p></div>
     <div class="pw-price"><b>₹${META.pass.price}</b><span>for ${META.pass.days} days · about ₹${perDay} a day</span></div>
     <ul class="pw-list">
-      <li><span>🔮</span><div><b>Unlimited Ask the Jyotishi</b><small>Answers from your real Kundli, Dasha and today's sky (fair use: 30 questions a day)</small></div></li>
+      <li><span>🔮</span><div><b>Unlimited Ask Nakshi</b><small>Answers from your real Kundli, Dasha and today's sky (fair use: 30 questions a day)</small></div></li>
       <li><span>📜</span><div><b>Your personal daily reading</b><small>Written for your chart in English, Hinglish or हिंदी</small></div></li>
       <li><span>🃏</span><div><b>Full tarot of the day</b><small>Love, career and advice for your card, every morning</small></div></li>
       <li><span>🪐</span><div><b>Dasha timeline, Manglik & Sade Sati</b><small>The periods shaping your life, decade by decade</small></div></li>
       <li><span>🎧</span><div><b>Every premium subliminal + unlimited Sound Baths</b><small>New tracks added regularly, sessions up to 30 minutes</small></div></li>
     </ul>
-    <p class="pw-compare">A single sitting with an astrologer typically costs more than a month of Sitara Pass — and here, your astrologer is with you every single day.</p>
+    <p class="pw-compare">A single sitting with an astrologer typically costs more than a month of Nakshi Pass — and here, your astrologer is with you every single day.</p>
     <label>Email <small class="muted">(for your receipt and to restore access on a new phone)</small><input type="email" id="pwEmail" autocomplete="email" placeholder="you@example.com"></label>
     <p class="error" id="pwErr" hidden></p>
     <button class="btn primary pw-pay" id="pwPay">Unlock for ₹${META.pass.price} · UPI / Card</button>
@@ -682,7 +682,7 @@ function openPaywall() {
       const order = await api('/api/pass/order', { method: 'POST', body: { email } });
       const rzp = new window.Razorpay({
         key: order.keyId, amount: order.amount, currency: order.currency, order_id: order.orderId,
-        name: 'Sitara', description: `Sitara Pass · ${META.pass.days} days`,
+        name: 'Nakshi', description: `Nakshi Pass · ${META.pass.days} days`,
         prefill: { email, name: profile?.name || '' }, notes: { email },
         theme: { color: '#f4a24f', backdrop_color: '#07061a' },
         handler: async (r) => {
@@ -890,7 +890,7 @@ async function renderSubliminals() {
     <div class="aff-flow" id="bathText">&nbsp;</div>
     <label>Affirmations (one per line)<textarea id="bathAff">${esc(BATH_AFFIRMATIONS[bathCat].join('\n'))}</textarea></label>
     <div class="row">
-      <label class="grow">Length <select id="bathMin">${isPro() ? '<option>5</option><option selected>10</option><option>20</option><option>30</option>' : '<option selected>5</option>'}</select>${isPro() ? '' : '<small><a href="#" data-paywall>Sitara Pass unlocks 10–30 min sessions</a></small>'}</label>
+      <label class="grow">Length <select id="bathMin">${isPro() ? '<option>5</option><option selected>10</option><option>20</option><option>30</option>' : '<option selected>5</option>'}</select>${isPro() ? '' : '<small><a href="#" data-paywall>Nakshi Pass unlocks 10–30 min sessions</a></small>'}</label>
       <label class="check"><input type="checkbox" id="bathShow" checked> Show words</label>
     </div>
     <button class="btn primary" id="bathBtn">Begin ✦</button>
@@ -999,10 +999,10 @@ function renderAsk() {
   const view = $('#view-ask');
   const history = store.get('askHistory', []);
   view.innerHTML = `
-  <div class="hero"><h1>Ask the Jyotishi</h1><p class="muted">Answers grounded in your real chart and today's sky.</p></div>
-  ${!META.aiEnabled ? '<div class="card"><p class="muted">The AI Jyotishi is resting — the server owner needs to add an Anthropic API key. Your daily readings still work fully.</p></div>' : ''}
+  <div class="hero"><h1>Ask Nakshi</h1><p class="muted">Answers grounded in your real chart and today's sky.</p></div>
+  ${!META.aiEnabled ? '<div class="card"><p class="muted">Nakshi is resting — the server owner needs to add an Anthropic API key. Your daily readings still work fully.</p></div>' : ''}
   ${profile.mode !== 'birth' ? '<div class="card small muted">Tip: add your birth details for answers based on your full Kundli and Dasha.</div>' : ''}
-  ${META.aiEnabled && !isPro() ? '<div class="card small"><span class="pill gold">1 free question today</span> <a href="#" data-paywall>Sitara Pass</a> unlocks unlimited questions.</div>' : ''}
+  ${META.aiEnabled && !isPro() ? '<div class="card small"><span class="pill gold">1 free question today</span> <a href="#" data-paywall>Nakshi Pass</a> unlocks unlimited questions.</div>' : ''}
   <div class="qa" id="qa">${history.map((h) => `<div class="bubble q">${esc(h.q)}</div><div class="bubble a">${esc(h.a)}</div>`).join('')}</div>
   <div class="chips">${SUGGESTED.map((q) => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
   <div class="card">
@@ -1059,7 +1059,7 @@ async function renderStudio() {
       <label>Affirmations (one per line — shown to listeners)<textarea name="affirmations"></textarea></label>
       <label>Audio file (mp3 / m4a / wav, max 80 MB)<input type="file" name="audio" accept="audio/*"></label>
       <label>…or YouTube link<input name="youtubeUrl" placeholder="https://youtu.be/…"></label>
-      <label class="check"><input type="checkbox" name="premium" value="true"> ✦ Sitara Pass only (premium track)</label>
+      <label class="check"><input type="checkbox" name="premium" value="true"> ✦ Nakshi Pass only (premium track)</label>
       <p class="error" id="subErr" hidden></p>
       <button class="btn primary" id="subBtn">Publish ✦</button>
     </form>
@@ -1108,7 +1108,7 @@ async function boot() {
   };
   // Returning in the same session (no portal): begin the drone on the first touch.
   addEventListener('pointerdown', () => { if (soundPref() && !tanpuraOn() && !bath) { startTanpura(); syncSoundBtn(); } }, { once: true });
-  try { META = await api('/api/meta'); } catch { document.body.insertAdjacentHTML('beforeend', '<p class="error" style="text-align:center">Could not reach Sitara. Please refresh.</p>'); return; }
+  try { META = await api('/api/meta'); } catch { document.body.insertAdjacentHTML('beforeend', '<p class="error" style="text-align:center">Could not reach Nakshi. Please refresh.</p>'); return; }
   fillSelects();
   $('#passBtn').onclick = openPaywall;
   if (META.pass.enabled && store.get('pass')?.token) {

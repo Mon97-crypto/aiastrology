@@ -1,4 +1,4 @@
-# Taking Sitara live
+# Taking Nakshi live
 
 There are about 6 steps, and most people finish in one evening. All you need is a GitHub account, a card or UPI to pay for hosting, and your PAN and bank details for Razorpay.
 
@@ -9,7 +9,7 @@ Render runs Node apps without any server admin, gives you free HTTPS, and has a 
 1. Sign up at render.com with your GitHub account.
 2. Go to **New → Blueprint** and pick the `aiastrology` repository. Render reads `render.yaml` and creates:
    - a **Starter** web service in Singapore (always on, so there is no cold start for your users),
-   - a 5 GB **persistent disk** at `/var/data` for your subliminal audio, posts and Sitara Pass records,
+   - a 5 GB **persistent disk** at `/var/data` for your subliminal audio, posts and Nakshi Pass records,
    - a random `SESSION_SECRET`.
 3. Render then asks for the secret values:
    | Key | Where to get it |
@@ -17,17 +17,17 @@ Render runs Node apps without any server admin, gives you free HTTPS, and has a 
    | `ADMIN_PASSWORD` | Make one up. You type it into `/#studio` to post subliminals. |
    | `ANTHROPIC_API_KEY` | console.anthropic.com → API keys. Add credit and set a monthly spend limit. |
    | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Step 3. Leave them blank at first; the app runs fully unlocked until they are set. |
-4. Click **Apply**. In about 2 minutes you have a live URL at `https://sitara.onrender.com`.
+4. Click **Apply**. In about 2 minutes you have a live URL at `https://nakshi.onrender.com`.
 
 > The disk is essential. Without it, every redeploy wipes your uploads and everyone's passes. Do not use Render's Free plan: it sleeps when idle and cannot attach a disk.
 
-**Alternatives:** Railway (deploys from the `Dockerfile`; add a Volume mounted at `/data`), Fly.io (`fly launch` uses the Dockerfile; create a volume for `/data`), or any ₹400–₹800/month VPS (Hostinger, DigitalOcean Bangalore) running `docker run -p 80:3000 -v sitara:/data --env-file .env sitara`, with Caddy in front for HTTPS.
+**Alternatives:** Railway (deploys from the `Dockerfile`; add a Volume mounted at `/data`), Fly.io (`fly launch` uses the Dockerfile; create a volume for `/data`), or any ₹400–₹800/month VPS (Hostinger, DigitalOcean Bangalore) running `docker run -p 80:3000 -v nakshi:/data --env-file .env nakshi`, with Caddy in front for HTTPS.
 
 ## 2. Your own domain (₹500–₹900 a year)
 
-1. Buy `sitara.in` (or similar) from GoDaddy, Hostinger or Cloudflare Registrar.
+1. Buy `nakshi.in` (or similar) from GoDaddy, Hostinger or Cloudflare Registrar.
 2. In Render, open **Settings → Custom Domains → Add**, then copy the CNAME it shows into your registrar's DNS. HTTPS turns on automatically within minutes.
-3. Use an email on that domain, such as `support@sitara.in`. Zoho Mail's free plan works. Razorpay and your customers both trust it more than a Gmail address.
+3. Use an email on that domain, such as `support@nakshi.in`. Zoho Mail's free plan works. Razorpay and your customers both trust it more than a Gmail address.
 
 ## 3. Razorpay: collect ₹599
 
@@ -36,9 +36,9 @@ Render runs Node apps without any server admin, gives you free HTTPS, and has a 
 3. Under the business category, choose *Services → Others / Online services* and describe it as "Astrology content and wellness audio subscription". Some reviewers ask for clarification on astrology apps, so say plainly that it is digital content for entertainment and reflection.
 4. While your account is under review (usually 2–5 working days), test with the **Test Mode** keys:
    - Put `rzp_test_…` and its secret in Render.
-   - Open the app; the **Sitara Pass** badge appears.
+   - Open the app; the **Nakshi Pass** badge appears.
    - Pay with UPI ID `success@razorpay`, or with card `4111 1111 1111 1111`, any future date and any CVV.
-   - Check that you see "Welcome to Sitara Pass", that the tarot unlocks fully, and that the Kundli shows your dasha.
+   - Check that you see "Welcome to Nakshi Pass", that the tarot unlocks fully, and that the Kundli shows your dasha.
 5. Once you are activated, switch to **Live Mode** in Razorpay, generate live keys, swap them in Render and redeploy. Do one real ₹599 purchase yourself to check the live flow; you can refund your own test from the Razorpay dashboard.
 
 **How the pass works:** this is a one-time payment, not a subscription, so there is no e-mandate, RBI AFA paperwork or failed-renewal churn. When someone pays:

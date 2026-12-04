@@ -1,4 +1,4 @@
-// Sitara cosmos: 3D starfield, nebula drift, shooting stars, warp travel,
+// Nakshi cosmos: 3D starfield, nebula drift, shooting stars, warp travel,
 // stardust bursts and the portal intro. One rAF loop, paused when the tab is hidden.
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const STAR_COLOURS = ['255,255,255', '255,246,216', '207,198,255', '180,230,255', '255,214,170'];
