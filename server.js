@@ -94,9 +94,9 @@ function allowAI(req, limit) {
   return true;
 }
 
-/** True when the paywall is off, or the request carries a valid Tara Pass. */
+/** True when the paywall is off, or the request carries a valid Sitara Pass. */
 function isPremium(req) {
-  return !pay.paywallEnabled() || Boolean(pay.verifyToken(req.get('x-tara-pass')));
+  return !pay.paywallEnabled() || Boolean(pay.verifyToken(req.get('x-sitara-pass')));
 }
 
 function personSeed(body) {
@@ -178,7 +178,7 @@ app.post('/api/ask', async (req, res) => {
   if (question.length < 3) return bad(res, 'Ask a question first.');
   if (!aiEnabled()) return bad(res, 'The AI Jyotishi is not configured on this server yet.', 503);
   const premium = isPremium(req);
-  if (!premium && !allowAI(req, 1)) return bad(res, 'Your free question for today is used. Tara Pass unlocks unlimited questions ✨', 402);
+  if (!premium && !allowAI(req, 1)) return bad(res, 'Your free question for today is used. Sitara Pass unlocks unlimited questions ✨', 402);
   if (premium && !allowAI(req, 30)) return bad(res, 'You have asked 30 questions today — the stars reset at midnight ✨', 429);
   const p = profileFrom(req.body);
   if (!p) return bad(res, 'Set up your profile first.');
@@ -286,11 +286,11 @@ app.delete('/api/subliminals/:id', requireAdmin, (req, res) => {
   return s ? res.json({ ok: true }) : bad(res, 'Not found', 404);
 });
 
-// ---------- Tara Pass (payments) ----------
+// ---------- Sitara Pass (payments) ----------
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,100}\.[^\s@]{2,}$/;
 
 app.get('/api/pass/status', (req, res) => {
-  const t = pay.verifyToken(req.get('x-tara-pass'));
+  const t = pay.verifyToken(req.get('x-sitara-pass'));
   res.json({ enabled: pay.paywallEnabled(), premium: isPremium(req), expiresAt: t?.expiresAt ?? null });
 });
 
@@ -332,8 +332,8 @@ app.use((err, _req, res, _next) => {
 
 const PORT = Number(process.env.PORT) || 3000;
 app.listen(PORT, () => {
-  console.log(`✨ ManoTara running on http://localhost:${PORT}`);
+  console.log(`✨ Sitara running on http://localhost:${PORT}`);
   console.log(`   AI Jyotishi: ${aiEnabled() ? 'on' : 'off (set ANTHROPIC_API_KEY to enable)'}`);
   console.log(`   Studio: ${ADMIN_PASSWORD ? 'enabled at /#studio' : 'disabled (set ADMIN_PASSWORD to enable)'}`);
-  console.log(`   Tara Pass paywall: ${pay.paywallEnabled() ? `on (₹${pay.PRICE_PAISE / 100} / ${pay.PASS_DAYS} days)` : 'off — everything unlocked (set RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET)'}`);
+  console.log(`   Sitara Pass paywall: ${pay.paywallEnabled() ? `on (₹${pay.PRICE_PAISE / 100} / ${pay.PASS_DAYS} days)` : 'off — everything unlocked (set RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET)'}`);
 });
