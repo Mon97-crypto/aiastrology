@@ -1,5 +1,6 @@
 // ManoTara client — vanilla JS, no build step.
 import { initCosmos, burst, surge, yantra, portal, reveal, countUp } from './cosmos.js';
+import { startTanpura, stopTanpura, tanpuraOn } from './sound.js';
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -12,17 +13,25 @@ const store = {
 async function api(path, opts = {}) {
   const res = await fetch(path, {
     ...opts,
-    headers: { ...(opts.body && !(opts.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}), ...(opts.headers || {}) },
+    headers: {
+      ...(opts.body && !(opts.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
+      ...(store.get('pass')?.token ? { 'x-tara-pass': store.get('pass').token } : {}),
+      ...(opts.headers || {}),
+    },
     body: opts.body && !(opts.body instanceof FormData) ? JSON.stringify(opts.body) : opts.body,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  if (!res.ok) { const e = new Error(data.error || `Request failed (${res.status})`); e.status = res.status; throw e; }
   return data;
 }
 
 let META = null;
 let profile = store.get('profile');
 let lastReading = null;
+let PREMIUM = false;
+const isPro = () => !META?.pass?.enabled || PREMIUM;
+const lockTeaser = (what) => `<div class="locked-teaser"><div class="ghost-lines"><i></i><i></i><i></i></div>
+  <p><span class="lock">🔒</span> ${what}</p><button class="btn primary small" data-paywall>✦ Unlock with Tara Pass</button></div>`;
 
 const PLANET_ABBR = { Sun: 'Su', Moon: 'Mo', Mars: 'Ma', Mercury: 'Me', Jupiter: 'Ju', Venus: 'Ve', Saturn: 'Sa', Rahu: 'Ra', Ketu: 'Ke' };
 const COLOUR_HEX = { Saffron: '#ff8a3d', White: '#f5f5f5', Red: '#e53935', Green: '#43a047', Yellow: '#fdd835', Black: '#222', 'Smoky grey': '#78737f', Grey: '#9e9e9e' };
@@ -231,7 +240,8 @@ async function renderToday() {
   if (!lastReading) {
     view.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
     try {
-      const { reading } = await api('/api/today', { method: 'POST', body: requestBody() });
+      const { reading, premium } = await api('/api/today', { method: 'POST', body: requestBody() });
+      PREMIUM = premium; updatePassBadge();
       lastReading = { reading, narrative: null, day: fmtDate(new Date()) };
     } catch (e) {
       view.innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p><button class="btn" onclick="location.reload()">Try again</button></div>`;
@@ -239,7 +249,7 @@ async function renderToday() {
     }
   }
   drawToday();
-  if (META.aiEnabled && !lastReading.narrative && !lastReading.aiTried) {
+  if (META.aiEnabled && isPro() && !lastReading.narrative && !lastReading.aiTried) {
     lastReading.aiTried = true;
     api('/api/today', { method: 'POST', body: requestBody({ ai: true }) })
       .then(({ narrative }) => { if (narrative) { lastReading.narrative = narrative; const n = $('#narrative'); if (n) { n.innerHTML = paragraphs(narrative); $('#narrativeTag').textContent = 'Your Jyotishi says'; } } })
@@ -280,7 +290,10 @@ function drawToday() {
   <div class="card">
     <div class="eyebrow" id="narrativeTag">${lastReading.narrative ? 'Your Jyotishi says' : META.aiEnabled ? 'Reading the sky…' : 'Your reading'}</div>
     <div class="narrative" id="narrative">${lastReading.narrative ? paragraphs(lastReading.narrative) : ruleNarrative(r)}</div>
+    ${META.aiEnabled && !isPro() ? lockTeaser(`Your personal Jyotishi reading in ${profile.lang === 'hindi' ? 'हिंदी' : profile.lang === 'hinglish' ? 'Hinglish' : 'English'}, written for your chart`) : ''}
   </div>
+
+  ${tarotSection(r.tarot)}
 
   ${r.festivals.length ? `<div class="card"><h3>🪔 Special today</h3><ul class="list">${r.festivals.map((f) => `<li data-icon="✦">${esc(f)}</li>`).join('')}</ul></div>` : ''}
 
@@ -378,6 +391,8 @@ function drawToday() {
   }));
   countUp($('#scoreNum'), r.scores.overall);
 
+  wireTarot(r.tarot);
+
   // Japa counter
   $('#japaBtn').onclick = () => {
     const j = store.get('japa', { today: fmtDate(new Date()), count: 0, total: 0 }); j.count++; j.total++; store.set('japa', j);
@@ -415,6 +430,281 @@ async function share(r) {
     else { await navigator.clipboard.writeText(`${text} ${location.origin}`); toast('Copied — paste it in your WhatsApp status ✨'); }
   } catch { /* cancelled */ }
 }
+
+// ---------- TAROT ----------
+const ROMAN = ['0', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI'];
+const SUIT_COL = { Wands: ['#ff9a4d', '#5a1a0c'], Cups: ['#6fd3e6', '#0f2f5c'], Swords: ['#d7ddff', '#262a58'], Pentacles: ['#ffd76a', '#3a3410'], major: ['#f4c46b', '#2f1660'] };
+
+function emblem(suit, x, y, k, col) {
+  const st = `stroke="${col}" stroke-width="${1.6 * k}" fill="none" stroke-linecap="round"`;
+  if (suit === 'Wands') return `<g ${st}><line x1="${x}" y1="${y - 14 * k}" x2="${x}" y2="${y + 14 * k}"/><path d="M${x},${y - 8 * k} q${6 * k},${-3 * k} ${7 * k},${-8 * k} M${x},${y} q${-6 * k},${-3 * k} ${-7 * k},${-8 * k}"/></g>`;
+  if (suit === 'Cups') return `<g ${st}><path d="M${x - 9 * k},${y - 10 * k} Q${x},${y + 8 * k} ${x + 9 * k},${y - 10 * k} Z"/><line x1="${x}" y1="${y - 1 * k}" x2="${x}" y2="${y + 10 * k}"/><line x1="${x - 6 * k}" y1="${y + 11 * k}" x2="${x + 6 * k}" y2="${y + 11 * k}"/></g>`;
+  if (suit === 'Swords') return `<g ${st}><line x1="${x}" y1="${y - 15 * k}" x2="${x}" y2="${y + 9 * k}"/><line x1="${x - 7 * k}" y1="${y + 5 * k}" x2="${x + 7 * k}" y2="${y + 5 * k}"/><circle cx="${x}" cy="${y + 13 * k}" r="${2.5 * k}"/></g>`;
+  const star = [0, 1, 2, 3, 4].map((i) => { const a = -Math.PI / 2 + (i * 4 * Math.PI) / 5; return `${x + 9 * k * Math.cos(a)},${y + 9 * k * Math.sin(a)}`; }).join(' ');
+  return `<g ${st}><circle cx="${x}" cy="${y}" r="${12 * k}"/><polygon points="${star}"/></g>`;
+}
+
+function tarotFace(t) {
+  const [fg, bg] = SUIT_COL[t.suit || 'major'];
+  const W = 200; const H = 330;
+  let centre;
+  if (t.arcana === 'major') {
+    const rays = Array.from({ length: 24 }, (_, i) => { const a = (i * Math.PI) / 12; return `<line x1="${100 + 46 * Math.cos(a)}" y1="${165 + 46 * Math.sin(a)}" x2="${100 + (i % 2 ? 58 : 66) * Math.cos(a)}" y2="${165 + (i % 2 ? 58 : 66) * Math.sin(a)}"/>`; }).join('');
+    centre = `<g stroke="${fg}" stroke-width="1" opacity=".7">${rays}</g><circle cx="100" cy="165" r="40" fill="none" stroke="${fg}" stroke-width="1.2"/>
+      <text x="100" y="166" text-anchor="middle" dominant-baseline="central" font-size="40" fill="${fg}" font-family="Segoe UI Symbol, Noto Sans Symbols 2, serif">${t.symbol}︎</text>`;
+  } else if (t.number <= 10) {
+    const n = t.number; const rows = []; let left = n;
+    const perRow = n <= 3 ? 1 : n <= 6 ? 2 : 3;
+    while (left > 0) { rows.push(Math.min(perRow, left)); left -= perRow; }
+    const k = n <= 1 ? 2.2 : n <= 4 ? 1.3 : 1;
+    centre = rows.map((cnt, ri) => {
+      const y = 165 + (ri - (rows.length - 1) / 2) * (rows.length > 3 ? 36 : 46);
+      return Array.from({ length: cnt }, (_, ci) => emblem(t.suit, 100 + (ci - (cnt - 1) / 2) * 44, y, k, fg)).join('');
+    }).join('');
+  } else {
+    const crown = { Page: '✧', Knight: '♞', Queen: '♛', King: '♚' }[t.rank];
+    centre = `${emblem(t.suit, 100, 180, 2.4, fg)}<text x="100" y="112" text-anchor="middle" font-size="28" fill="${fg}" font-family="Segoe UI Symbol, serif">${crown}︎</text>`;
+  }
+  const top = t.arcana === 'major' ? ROMAN[t.number] : t.number <= 10 ? (t.number === 1 ? 'ACE' : String(t.number)) : t.rank.toUpperCase();
+  return `<svg viewBox="0 0 ${W} ${H}" class="tarot-svg" role="img" aria-label="${esc(t.name)}">
+    <defs><radialGradient id="tg${t.id}" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="${bg}"/><stop offset="1" stop-color="#07061a"/></radialGradient></defs>
+    <rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="14" fill="url(#tg${t.id})" stroke="${fg}" stroke-width="1.5"/>
+    <rect x="9" y="9" width="${W - 18}" height="${H - 18}" rx="9" fill="none" stroke="${fg}" stroke-opacity=".45" stroke-dasharray="1 3"/>
+    ${[[20, 20], [180, 20], [20, 310], [180, 310]].map(([x, y]) => `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="10" fill="${fg}">✦</text>`).join('')}
+    <text x="100" y="42" text-anchor="middle" font-size="16" letter-spacing="3" fill="${fg}" font-family="Cormorant Garamond, Georgia, serif" font-weight="700">${top}</text>
+    ${centre}
+    <text x="100" y="296" text-anchor="middle" font-size="${t.name.length > 16 ? 13 : 15}" fill="#fff6d8" font-family="Cormorant Garamond, Georgia, serif" font-weight="700" letter-spacing="1">${esc(t.name.toUpperCase())}</text>
+  </svg>`;
+}
+
+function tarotSection(t) {
+  if (!t) return '';
+  const seen = store.get('tarotSeen') === t.date;
+  const keys = (t.isReversed ? t.reversed : t.upright).split(', ');
+  return `<div class="card tarot-sec">
+    <div class="eyebrow">Tarot of the day · ${esc(t.date)}</div>
+    <div class="tarot-stage">
+      <button class="tarot-card ${seen ? 'flipped' : ''}" id="tarotCard" aria-label="Reveal your tarot card of the day">
+        <span class="tarot-inner">
+          <span class="tarot-back">${yantra(200)}<span class="tarot-tap">Tap to draw your card</span></span>
+          <span class="tarot-front ${t.isReversed ? 'rev' : ''}">${tarotFace(t)}</span>
+        </span>
+      </button>
+    </div>
+    <div class="tarot-info" id="tarotInfo" ${seen ? '' : 'hidden'}>
+      <h3 class="shimmer" style="justify-content:center">${esc(t.name)}${t.isReversed ? ' · Reversed' : ''}</h3>
+      <p class="small muted" style="text-align:center">${t.arcana === 'major' ? 'Major Arcana' : `Minor Arcana · ${t.suit}`} · ${esc(t.astro)}</p>
+      <div class="pills" style="justify-content:center">${keys.map((k) => `<span class="pill gold">${esc(k)}</span>`).join('')}</div>
+      <p>${esc(t.meaning)}${t.isReversed ? ` Reversed, it asks you to look honestly at: <b>${esc(t.reversed)}</b>.` : ''}</p>
+      ${t.locked ? lockTeaser('What this card means for your love life, career — and your advice for today')
+        : `<div class="tarot-grid"><div><b>💞 Love</b><p>${esc(t.love)}</p></div><div><b>💼 Career</b><p>${esc(t.career)}</p></div><div><b>✦ Advice</b><p>${esc(t.advice)}</p></div></div>`}
+      <p class="small muted" style="text-align:center">One card per day — the same card will greet you until tomorrow.</p>
+    </div>
+  </div>`;
+}
+
+function wireTarot(t) {
+  const card = $('#tarotCard');
+  if (!card || !t) return;
+  card.onclick = () => {
+    if (card.classList.contains('flipped')) return;
+    card.classList.add('flipped');
+    store.set('tarotSeen', t.date);
+    const b = card.getBoundingClientRect();
+    setTimeout(() => {
+      burst(b.left + b.width / 2, b.top + b.height / 2, { count: 70, power: 6 });
+      const info = $('#tarotInfo'); info.hidden = false; info.classList.add('reveal'); requestAnimationFrame(() => info.classList.add('in'));
+    }, 550);
+    if (navigator.vibrate) navigator.vibrate([20, 40, 60]);
+  };
+}
+
+// ---------- BIRTH CONSTELLATION ----------
+function seeded(str) {
+  let h = 1779033703 ^ str.length;
+  for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+  return () => { h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
+}
+const STAR_SIZE = { Sun: 5, Moon: 4.6, Jupiter: 4, Venus: 3.8, Saturn: 3.3, Mars: 3.3, Mercury: 3, Rahu: 2.6, Ketu: 2.6, Lagna: 4.2 };
+
+function constellationSvg(c) {
+  const C = 200;
+  const rnd = seeded(`${profile.birth.date}${profile.birth.time}`);
+  const pt = (lon, r) => { const a = (lon * Math.PI) / 180; return [C - r * Math.cos(a), C + r * Math.sin(a)]; };
+  const stars = Object.entries(c.planets).map(([name, p], i) => {
+    const r = 62 + ((p.longitude % 30) / 30) * 108 + (i % 2 ? 6 : -6);
+    const [x, y] = pt(p.longitude, r);
+    return { name, x, y, lon: p.longitude };
+  });
+  if (c.lagna) { const [x, y] = pt(c.lagna.longitude, 176); stars.push({ name: 'Lagna', x, y, lon: c.lagna.longitude }); }
+  // Gentle repulsion so clustered grahas stay readable while keeping their zodiac order.
+  for (let it = 0; it < 140; it++) {
+    for (let i = 0; i < stars.length; i++) {
+      for (let j = i + 1; j < stars.length; j++) {
+        const a = stars[i]; const b = stars[j];
+        let dx = b.x - a.x; let dy = b.y - a.y; let d = Math.hypot(dx, dy);
+        if (d < 0.01) { dx = 1; dy = 0; d = 1; }
+        if (d < 58) { const push = (58 - d) / 2; a.x -= (dx / d) * push; a.y -= (dy / d) * push; b.x += (dx / d) * push; b.y += (dy / d) * push; }
+      }
+    }
+    for (const st of stars) {
+      const dx = st.x - C; const dy = st.y - C; const d = Math.hypot(dx, dy);
+      if (d > 165) { st.x = C + (dx / d) * 165; st.y = C + (dy / d) * 165; }
+    }
+  }
+  const ordered = [...stars].sort((a, b) => a.lon - b.lon);
+  const edges = ordered.slice(1).map((s, i) => [ordered[i], s]);
+  const by = Object.fromEntries(stars.map((s) => [s.name, s]));
+  if (by.Lagna) { edges.push([by.Lagna, by.Moon], [by.Lagna, by.Sun]); }
+  const dust = Array.from({ length: 90 }, () => `<circle cx="${(rnd() * 400).toFixed(1)}" cy="${(rnd() * 400).toFixed(1)}" r="${(rnd() * 0.9 + 0.2).toFixed(2)}" fill="#fff" opacity="${(rnd() * 0.5 + 0.15).toFixed(2)}"/>`).join('');
+  const lines = edges.map(([a, b], i) => `<line class="cl" style="--i:${i}" pathLength="1" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="#f4c46b" stroke-opacity=".55" stroke-width="1"/>`).join('');
+  const nodes = stars.map((s, i) => {
+    const col = s.name === 'Lagna' ? '#ff8a3d' : PCOL[s.name];
+    const r = STAR_SIZE[s.name];
+    return `<g class="cs" style="--i:${i}"><circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="${r * 3.2}" fill="${col}" opacity=".16"/>
+      <circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="${r}" fill="#fff8ec"/><circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="${r * 0.6}" fill="${col}"/>
+      <text x="${s.x.toFixed(1)}" y="${(s.y + r + 12).toFixed(1)}" text-anchor="middle" font-size="10" letter-spacing="1.5" fill="#e9dcff" font-family="Inter, sans-serif">${s.name === 'Lagna' ? 'LAGNA' : `${GLYPH[s.name]}︎ ${s.name.toUpperCase()}`}</text></g>`;
+  }).join('');
+  return `<svg id="constSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" class="constellation" role="img" aria-label="Your birth constellation">
+    <defs><radialGradient id="cbg" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#2a1656"/><stop offset=".6" stop-color="#0f0b2c"/><stop offset="1" stop-color="#07061a"/></radialGradient></defs>
+    <rect width="400" height="400" rx="24" fill="url(#cbg)"/>${dust}
+    <circle cx="200" cy="200" r="186" fill="none" stroke="#f4c46b" stroke-opacity=".18" stroke-dasharray="1 5"/>${lines}${nodes}</svg>`;
+}
+
+function constellationCard(c) {
+  return `<div class="card glow const-card">
+    <div class="eyebrow">Your birth constellation</div>
+    <h3>The ${esc(c.nakshatra.name)} Constellation</h3>
+    <p class="small muted">Your nine grahas${c.lagna ? ' and rising sign' : ''}, joined in the order they stood around the zodiac at your first breath. No one else alive shares this exact pattern.</p>
+    ${constellationSvg(c)}
+    <div class="btn-row" style="justify-content:center;margin-top:10px"><button class="btn" id="saveConst">✦ Save / share my constellation</button></div>
+  </div>`;
+}
+
+async function shareConstellation(c) {
+  const svg = $('#constSvg');
+  const xml = new XMLSerializer().serializeToString(svg);
+  const img = new Image();
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`;
+  await img.decode();
+  const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#07061a'; g.fillRect(0, 0, 1080, 1350);
+  g.drawImage(img, 40, 180, 1000, 1000);
+  g.textAlign = 'center'; g.fillStyle = '#f4c46b';
+  g.font = '600 64px "Cormorant Garamond", Georgia, serif';
+  g.fillText(`The ${c.nakshatra.name} Constellation`, 540, 120);
+  g.fillStyle = '#a99fcb'; g.font = '32px Inter, sans-serif';
+  g.fillText(`${profile.name || 'My'} sky at birth · ManoTara`, 540, 1260);
+  const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+  const file = new File([blob], 'my-constellation.png', { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'My birth constellation', text: 'My stars at birth ✨ via ManoTara' }); return; } catch { /* cancelled */ }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+  toast('Saved — post it to your story ✨');
+}
+
+// ---------- TARA PASS (paywall) ----------
+function updatePassBadge() {
+  const b = $('#passBtn');
+  if (!META?.pass?.enabled) { b.hidden = true; return; }
+  b.hidden = false;
+  b.classList.toggle('pro', PREMIUM);
+  b.textContent = PREMIUM ? '✦ Pro' : '✦ Tara Pass';
+}
+
+function loadRazorpay() {
+  return new Promise((resolve, reject) => {
+    if (window.Razorpay) return resolve();
+    const sc = document.createElement('script');
+    sc.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    sc.onload = resolve; sc.onerror = () => reject(new Error('Could not load the payment window. Check your connection.'));
+    document.head.append(sc);
+  });
+}
+
+function activatePass({ token, expiresAt }) {
+  store.set('pass', { token, expiresAt });
+  PREMIUM = true; lastReading = null;
+  updatePassBadge();
+  $('#paywall').close();
+  for (let i = 0; i < 6; i++) setTimeout(() => burst(innerWidth * Math.random(), innerHeight * (0.2 + Math.random() * 0.5), { count: 60, power: 7 }), i * 180);
+  toast(`✦ Welcome to the inner circle — your pass is active until ${fmtDate(expiresAt)}`);
+  route();
+}
+
+function openPaywall() {
+  if (!META.pass.enabled) return;
+  const dlg = $('#paywall');
+  const pass = store.get('pass');
+  if (PREMIUM && pass) {
+    dlg.innerHTML = `<div class="pw-head"><div class="pw-orb"></div><h2 class="shimmer">Tara Pass active</h2>
+      <p>Your cosmos is fully unlocked until <b>${fmtDate(pass.expiresAt)}</b>.</p></div>
+      <p class="small muted" style="text-align:center">Renewing early adds 30 days on top — you never lose a day.</p>
+      <div class="btn-row" style="justify-content:center"><button class="btn primary" id="pwRenew">Extend 30 days · ₹${META.pass.price}</button><button class="btn" id="pwClose">Close</button></div>`;
+    $('#pwClose').onclick = () => dlg.close();
+    $('#pwRenew').onclick = () => { PREMIUM = false; openPaywall(); PREMIUM = true; };
+    dlg.showModal();
+    return;
+  }
+  const perDay = Math.round(META.pass.price / META.pass.days);
+  dlg.innerHTML = `
+    <div class="pw-head"><div class="pw-orb"></div><p class="eyebrow">ManoTara</p><h2 class="shimmer">Tara Pass</h2>
+      <p>Unlock the entire cosmos for ${META.pass.days} days</p></div>
+    <div class="pw-price"><b>₹${META.pass.price}</b><span>for ${META.pass.days} days · about ₹${perDay} a day</span></div>
+    <ul class="pw-list">
+      <li><span>🔮</span><div><b>Unlimited Ask the Jyotishi</b><small>Answers from your real Kundli, Dasha and today's sky (fair use: 30 questions a day)</small></div></li>
+      <li><span>📜</span><div><b>Your personal daily reading</b><small>Written for your chart in English, Hinglish or हिंदी</small></div></li>
+      <li><span>🃏</span><div><b>Full tarot of the day</b><small>Love, career and advice for your card, every morning</small></div></li>
+      <li><span>🪐</span><div><b>Dasha timeline, Manglik & Sade Sati</b><small>The periods shaping your life, decade by decade</small></div></li>
+      <li><span>🎧</span><div><b>Every premium subliminal + unlimited Sound Baths</b><small>New tracks added regularly, sessions up to 30 minutes</small></div></li>
+    </ul>
+    <p class="pw-compare">A single sitting with an astrologer typically costs more than a month of Tara Pass — and here, your astrologer is with you every single day.</p>
+    <label>Email <small class="muted">(for your receipt and to restore access on a new phone)</small><input type="email" id="pwEmail" autocomplete="email" placeholder="you@example.com"></label>
+    <p class="error" id="pwErr" hidden></p>
+    <button class="btn primary pw-pay" id="pwPay">Unlock for ₹${META.pass.price} · UPI / Card</button>
+    <p class="small muted" style="text-align:center">One-time payment · no auto-debit · 7-day full refund · secured by Razorpay<br><a href="/legal.html#terms" target="_blank">Terms</a> · <a href="/legal.html#refund" target="_blank">Refund policy</a><br>For reflection and guidance — not a substitute for medical, legal or financial advice.</p>
+    <details class="pw-restore"><summary>Already paid? Restore your pass</summary>
+      <label>Email used at payment<input type="email" id="rsEmail" autocomplete="email"></label>
+      <label>Razorpay payment ID <small class="muted">(starts with pay_, in your receipt email)</small><input id="rsPay" placeholder="pay_…"></label>
+      <button class="btn small" id="rsBtn">Restore</button>
+    </details>
+    <div class="btn-row" style="justify-content:center;margin-top:8px"><button class="btn small" id="pwClose">Maybe later</button></div>`;
+  const err = (m) => { $('#pwErr').textContent = m; $('#pwErr').hidden = false; };
+  $('#pwClose').onclick = () => dlg.close();
+  $('#pwPay').onclick = async () => {
+    const email = $('#pwEmail').value.trim();
+    if (!/^\S+@\S+\.\S{2,}$/.test(email)) { err('Please enter a valid email.'); return; }
+    const btn = $('#pwPay'); btn.disabled = true; btn.textContent = 'Opening secure payment…';
+    try {
+      await loadRazorpay();
+      const order = await api('/api/pass/order', { method: 'POST', body: { email } });
+      const rzp = new window.Razorpay({
+        key: order.keyId, amount: order.amount, currency: order.currency, order_id: order.orderId,
+        name: 'ManoTara', description: `Tara Pass · ${META.pass.days} days`,
+        prefill: { email, name: profile?.name || '' }, notes: { email },
+        theme: { color: '#f4a24f', backdrop_color: '#07061a' },
+        handler: async (r) => {
+          try {
+            const v = await api('/api/pass/verify', { method: 'POST', body: { orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature, email } });
+            activatePass(v);
+          } catch (e) { err(`${e.message} (Payment ID: ${r.razorpay_payment_id})`); }
+        },
+        modal: { ondismiss: () => { btn.disabled = false; btn.textContent = `Unlock for ₹${META.pass.price} · UPI / Card`; } },
+      });
+      rzp.on('payment.failed', (r) => err(r.error?.description || 'Payment failed. No money was taken — please try again.'));
+      rzp.open();
+    } catch (e) {
+      err(e.message); btn.disabled = false; btn.textContent = `Unlock for ₹${META.pass.price} · UPI / Card`;
+    }
+  };
+  $('#rsBtn').onclick = async () => {
+    try { activatePass(await api('/api/pass/restore', { method: 'POST', body: { email: $('#rsEmail').value, paymentId: $('#rsPay').value } })); } catch (e) { err(e.message); }
+  };
+  dlg.showModal();
+}
+document.addEventListener('click', (e) => { if (e.target.closest('[data-paywall]')) { e.preventDefault(); openPaywall(); } });
 
 // ---------- KUNDLI ----------
 const HOUSE_POS = { 1: [200, 110], 2: [100, 45], 3: [45, 100], 4: [110, 200], 5: [45, 300], 6: [100, 355], 7: [200, 290], 8: [300, 355], 9: [355, 300], 10: [290, 200], 11: [355, 100], 12: [300, 45] };
@@ -469,6 +759,8 @@ async function renderKundli() {
     ${c.moonUncertain ? '<p class="small error">The Moon changed sign on your birth date — add your birth time for an accurate Rashi.</p>' : ''}
   </div>
 
+  ${constellationCard(c)}
+
   ${westernDiff ? `<div class="card"><div class="eyebrow">Plot twist</div><h3>You're not really a ${c.westernSunSign} ☀️</h3>
     <p>Western astrology uses the tropical zodiac. Vedic astrology uses the actual star positions (sidereal), which have drifted ~24° due to precession. Your Vedic Sun is in <b>${c.sunSign.name} (${c.sunSign.english})</b> — and in Jyotish your Moon sign, <b>${c.moonSign.name}</b>, matters even more.</p></div>` : ''}
 
@@ -483,19 +775,21 @@ async function renderKundli() {
     ${Object.entries(c.planets).map(([k, p]) => `<tr><td>${k}${p.retrograde && k !== 'Rahu' && k !== 'Ketu' ? ' ℞' : ''}</td><td>${p.rashi}</td><td>${p.degree}</td><td>${p.nakshatra.name} ${p.nakshatra.pada}</td>${c.lagna ? `<td>${p.house}</td>` : ''}</tr>`).join('')}
   </table></div></div>
 
+  ${c.locked ? `<div class="card"><div class="eyebrow">Vimshottari Dasha · Manglik · Sade Sati</div><h3>🪐 The periods shaping your life</h3>${lockTeaser('Your current Mahadasha, the decades ahead, and your Manglik & Sade Sati analysis')}</div>` : ''}
   ${c.dasha ? `<div class="card"><div class="eyebrow">Vimshottari Dasha</div>
     <h3>🪐 ${c.dasha.maha} Mahadasha · ${c.dasha.antar} Antardasha</h3>
     <p>A chapter of ${esc(c.dasha.theme)}. Current sub-period ends ${fmtDate(c.dasha.antarEnd)}${c.dasha.nextAntar ? `, then ${c.dasha.nextAntar} Antardasha begins` : ''}.</p>
     <div class="timeline">${c.timeline.map((d) => `<div class="${now >= new Date(d.start) && now < new Date(d.end) ? 'current' : ''}"><span>${d.lord}</span><span class="muted">${new Date(d.start).getUTCFullYear()} – ${new Date(d.end).getUTCFullYear()}</span></div>`).join('')}</div>
   </div>` : ''}
 
-  <div class="grid2">
+  ${c.locked ? '' : `<div class="grid2">
     <div class="card"><h3>Manglik check</h3>
       <p>${c.manglik.fromLagna === null ? 'From Lagna: needs birth time.' : `From Lagna: <b>${c.manglik.fromLagna ? 'Mars dosha present' : 'No Mars dosha'}</b>.`}<br>From Moon: <b>${c.manglik.fromMoon ? 'Mars dosha present' : 'No Mars dosha'}</b>.</p>
       <p class="small muted">Classical rule: Mars in the 1st, 2nd, 4th, 7th, 8th or 12th. Many cancellations exist (e.g. both partners Manglik, Mars in own/exalted sign) — consult an astrologer before any marriage decision.</p></div>
     <div class="card"><h3>Sade Sati</h3><p>${c.sadeSati ? '<span class="pill bad">Active now</span> Saturn is transiting the 12th, 1st or 2nd from your Moon. Discipline, patience and Saturday seva help.' : '<span class="pill good">Not active</span> Saturn is not within one sign of your natal Moon.'}</p></div>
-  </div>`;
+  </div>`}`;
   reveal(view);
+  $('#saveConst').onclick = () => shareConstellation(c).catch(() => toast('Could not create the image on this device'));
 }
 
 // ---------- PANCHANG ----------
@@ -582,7 +876,7 @@ async function renderSubliminals() {
     ${Object.entries(cats).map(([k, c]) => `<button class="chip ${cat === k ? 'active' : ''}" data-filter="${k}">${CAT_EMOJI[k] || '✦'} ${esc(c.label)}</button>`).join('')}
   </div>
 
-  ${shown.length ? `<div class="subs">${shown.map((s) => `<button class="sub-card" data-id="${s.id}">
+  ${shown.length ? `<div class="subs">${shown.map((s) => `<button class="sub-card ${s.locked ? 'is-locked' : ''}" data-id="${s.id}" ${s.locked ? 'data-paywall' : ''}>${s.premium ? '<span class="sub-badge">✦ Pass</span>' : ''}
       <div class="sub-cover" style="background:linear-gradient(135deg,${PLANET_GRADIENT[s.planet] || PLANET_GRADIENT.Venus})">${CAT_EMOJI[s.category] || '✦'}</div>
       <div class="sub-body"><h4>${esc(s.title)}</h4><div class="small muted">${esc(cats[s.category]?.label || '')} · ${s.planet}${s.durationMin ? ` · ${s.durationMin} min` : ''}</div>
       <div class="small muted">▶ ${s.plays} · ♥ ${s.likes}</div></div></button>`).join('')}</div>`
@@ -596,7 +890,7 @@ async function renderSubliminals() {
     <div class="aff-flow" id="bathText">&nbsp;</div>
     <label>Affirmations (one per line)<textarea id="bathAff">${esc(BATH_AFFIRMATIONS[bathCat].join('\n'))}</textarea></label>
     <div class="row">
-      <label class="grow">Length <select id="bathMin"><option>5</option><option selected>10</option><option>20</option><option>30</option></select></label>
+      <label class="grow">Length <select id="bathMin">${isPro() ? '<option>5</option><option selected>10</option><option>20</option><option>30</option>' : '<option selected>5</option>'}</select>${isPro() ? '' : '<small><a href="#" data-paywall>Tara Pass unlocks 10–30 min sessions</a></small>'}</label>
       <label class="check"><input type="checkbox" id="bathShow" checked> Show words</label>
     </div>
     <button class="btn primary" id="bathBtn">Begin ✦</button>
@@ -604,7 +898,7 @@ async function renderSubliminals() {
 
   reveal(view);
   $$('[data-filter]', view).forEach((b) => { b.onclick = () => { store.set('subCat', b.dataset.filter); renderSubliminals(); }; });
-  $$('.sub-card', view).forEach((b) => { b.onclick = () => openPlayer(items.find((s) => s.id === b.dataset.id)); });
+  $$('.sub-card:not(.is-locked)', view).forEach((b) => { b.onclick = () => openPlayer(items.find((s) => s.id === b.dataset.id)); });
   $('#bathBtn').onclick = toggleBath;
 }
 
@@ -634,10 +928,13 @@ function openPlayer(s) {
 
 // Web Audio sound bath
 let bath = null;
+let resumeTanpuraAfterBath = false;
 function toggleBath() {
   if (bath) { stopBath(); return; }
   const lines = $('#bathAff').value.split('\n').map((s) => s.trim()).filter(Boolean);
   if (!lines.length) { toast('Add at least one affirmation'); return; }
+  resumeTanpuraAfterBath = tanpuraOn();
+  stopTanpura(0.8);
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   const master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
   master.gain.linearRampToValueAtTime(0.22, ctx.currentTime + 4);
@@ -688,6 +985,7 @@ function stopBath() {
   $('#bath')?.classList.remove('playing');
   if ($('#bathBtn')) $('#bathBtn').textContent = 'Begin ✦';
   toast(`🌀 Session complete · ${sessions} total`);
+  if (resumeTanpuraAfterBath) setTimeout(() => { startTanpura(); syncSoundBtn(); }, 2500);
 }
 window.addEventListener('hashchange', () => { if (bath && location.hash !== '#subliminals') stopBath(); });
 
@@ -704,6 +1002,7 @@ function renderAsk() {
   <div class="hero"><h1>Ask the Jyotishi</h1><p class="muted">Answers grounded in your real chart and today's sky.</p></div>
   ${!META.aiEnabled ? '<div class="card"><p class="muted">The AI Jyotishi is resting — the server owner needs to add an Anthropic API key. Your daily readings still work fully.</p></div>' : ''}
   ${profile.mode !== 'birth' ? '<div class="card small muted">Tip: add your birth details for answers based on your full Kundli and Dasha.</div>' : ''}
+  ${META.aiEnabled && !isPro() ? '<div class="card small"><span class="pill gold">1 free question today</span> <a href="#" data-paywall>Tara Pass</a> unlocks unlimited questions.</div>' : ''}
   <div class="qa" id="qa">${history.map((h) => `<div class="bubble q">${esc(h.q)}</div><div class="bubble a">${esc(h.a)}</div>`).join('')}</div>
   <div class="chips">${SUGGESTED.map((q) => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
   <div class="card">
@@ -725,6 +1024,7 @@ function renderAsk() {
       $('#askQ').value = '';
     } catch (e) {
       $('#pending').textContent = e.message; $('#pending').removeAttribute('id');
+      if (e.status === 402) openPaywall();
     }
     btn.disabled = false; btn.textContent = 'Ask ✦';
   };
@@ -759,6 +1059,7 @@ async function renderStudio() {
       <label>Affirmations (one per line — shown to listeners)<textarea name="affirmations"></textarea></label>
       <label>Audio file (mp3 / m4a / wav, max 80 MB)<input type="file" name="audio" accept="audio/*"></label>
       <label>…or YouTube link<input name="youtubeUrl" placeholder="https://youtu.be/…"></label>
+      <label class="check"><input type="checkbox" name="premium" value="true"> ✦ Tara Pass only (premium track)</label>
       <p class="error" id="subErr" hidden></p>
       <button class="btn primary" id="subBtn">Publish ✦</button>
     </form>
@@ -790,11 +1091,34 @@ async function renderStudio() {
 }
 
 // ---------- boot ----------
+function syncSoundBtn() {
+  const b = $('#soundBtn');
+  b.classList.toggle('on', tanpuraOn());
+  b.setAttribute('aria-pressed', String(tanpuraOn()));
+  b.title = tanpuraOn() ? 'Mute tanpura' : 'Play ambient tanpura';
+}
+const soundPref = () => store.get('sound', true);
+
 async function boot() {
   initCosmos();
-  const gate = portal();
+  const gate = portal(() => { if (soundPref()) { startTanpura(); syncSoundBtn(); } });
+  $('#soundBtn').onclick = () => {
+    if (tanpuraOn()) { stopTanpura(); store.set('sound', false); } else { startTanpura(); store.set('sound', true); }
+    syncSoundBtn();
+  };
+  // Returning in the same session (no portal): begin the drone on the first touch.
+  addEventListener('pointerdown', () => { if (soundPref() && !tanpuraOn() && !bath) { startTanpura(); syncSoundBtn(); } }, { once: true });
   try { META = await api('/api/meta'); } catch { document.body.insertAdjacentHTML('beforeend', '<p class="error" style="text-align:center">Could not reach ManoTara. Please refresh.</p>'); return; }
   fillSelects();
+  $('#passBtn').onclick = openPaywall;
+  if (META.pass.enabled && store.get('pass')?.token) {
+    api('/api/pass/status').then((st) => {
+      PREMIUM = st.premium;
+      if (!st.premium) store.set('pass', null);
+      updatePassBadge();
+    }).catch(() => {});
+  }
+  updatePassBadge();
   $$('.seg-btn').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
   $('#onboardForm').addEventListener('submit', saveOnboarding);
   $('#onboard').addEventListener('cancel', (e) => { if (!profile) e.preventDefault(); });

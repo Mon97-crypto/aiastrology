@@ -20,6 +20,24 @@ The app doesn't use canned horoscopes. Every reading is computed from the actual
 
 Tests (`npm test`) check the engine against real almanac dates: the Ram Mandir muhurat (Mrigashira, Shukla Dwadashi), Diwali 2025 (Amavasya), Guru Purnima 2025 (Purnima), Delhi sunrise and Rahu Kaal, Lagna at sunrise, and Dasha totals.
 
+## Tarot, tanpura and your constellation
+
+- **Tarot of the Day** (`lib/tarot.js`): all 78 cards, with Rider–Waite meanings and each card's Golden Dawn correspondence translated into Jyotish (for example, The Tower = Mars/Mangal). Your card is drawn from a hash of the date and your birth details. You get one card a day; it stays the same every time you open the app that day, changes at local midnight, and is reversed about 30% of the time. The card art is original SVG. The AI reading weaves the card into the day's sky.
+- **Ambient tanpura** (`public/sound.js`): synthesised live with Web Audio in the classic Pa–Sa–Sa–Sa cycle at Sa = 136.1 Hz, with a sweeping band-pass for the *jawari* buzz and a generated reverb. Nothing to download. It starts when you enter the portal, and the equaliser button in the top bar mutes it.
+- **Birth-chart constellation:** your nine grahas (plus the Lagna) placed by real sidereal longitude, joined in zodiac order and named after your Janma Nakshatra. You can download it as a 1080×1350 PNG for Instagram or WhatsApp.
+
+## Tara Pass (₹599 / 30 days)
+
+| Free forever | Tara Pass |
+|---|---|
+| Daily score, panchang, dos and don'ts, lucky items, best times | Everything free, plus: |
+| Tarot card and its upright/reversed meaning | Tarot for love, career and advice |
+| Kundli and constellation | Vimshottari dasha timeline, Manglik, Sade Sati |
+| Free subliminals; 5-minute Sound Bath | Premium subliminals; Sound Bath up to 30 minutes |
+| 1 Ask-the-Jyotishi question a day | Personal AI reading every day, plus 30 questions a day |
+
+Payments are one-time Razorpay orders: no auto-debit, verified by signature on the server, and restorable with email and payment ID. The paywall only switches on when `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are set. **See [DEPLOY.md](DEPLOY.md) for hosting, domain and Razorpay activation.** Policy pages are at `/legal.html`; fill in your details before going live.
+
 ## Engagement loop
 
 Daily 🔥 streak with milestones (3, 7, 27 nakshatras, 108 = a full mala) · cosmic score ring · live countdowns (Moon's next sign change, the current hora) · japa counter · "Everyone's day" grid for checking on friends · WhatsApp-ready share card · a daily subliminal matched to the planet you need · installable as an app (PWA).
@@ -34,10 +52,11 @@ npm install
 ADMIN_PASSWORD=your-password ANTHROPIC_API_KEY=sk-ant-... npm start
 ```
 
-Open http://localhost:3000. Post subliminals at **http://localhost:3000/#studio**. Without `ANTHROPIC_API_KEY`, everything still works except the AI narrative and the Ask tab. See `.env.example` for all settings.
+Open http://localhost:3000. To deploy, see **[DEPLOY.md](DEPLOY.md)**. Post subliminals at **http://localhost:3000/#studio**. Without `ANTHROPIC_API_KEY`, everything still works except the AI narrative and the Ask tab. See `.env.example` for all settings.
 
 ## Before production
 
 - Posts and audio are stored in `data/` as a JSON file plus uploads. Mount a persistent disk, or move to Postgres and S3/R2 once you grow.
 - Put it behind HTTPS (Render, Railway and Fly.io all work; set `DATA_DIR` to the persistent volume).
-- AI calls are capped per IP per day in memory (20 narratives, 15 questions). Narratives are cached per sign, star and day, so cost stays proportional to distinct charts rather than to page views.
+- AI narratives run only for Tara Pass holders and are cached per sign, star, dasha and day. Ask is limited to 1 question a day for free users and 30 a day for pass holders.
+- **AI costs:** the default model is `claude-opus-5-5` ($4 / $20 per million input/output tokens), which works out to roughly ₹1–2 per answer. Set `MANOTARA_MODEL=claude-sonnet-5-5` to halve that, or `claude-haiku-5-5` for the cheapest option.

@@ -177,7 +177,7 @@ export function yantra(size = 320, { petals = true } = {}) {
 
 // ---------- Portal intro ----------
 
-export function portal() {
+export function portal(onEnter) {
   const el = document.getElementById('portal');
   let seen = false;
   try { seen = sessionStorage.getItem('mt.portal') === '1'; } catch { /* ignore */ }
@@ -188,6 +188,7 @@ export function portal() {
   requestAnimationFrame(() => el.classList.add('open'));
   return new Promise((resolve) => {
     const enter = async () => {
+      try { onEnter?.(); } catch { /* audio blocked */ }
       try { sessionStorage.setItem('mt.portal', '1'); } catch { /* ignore */ }
       el.classList.add('entering');
       const r = el.querySelector('.portal-btn').getBoundingClientRect();

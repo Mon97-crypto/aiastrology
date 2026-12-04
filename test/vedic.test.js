@@ -60,3 +60,30 @@ test('daily reading produces bounded scores and flags Chandrashtama', () => {
   for (const v of Object.values(r.scores)) assert.ok(v >= 5 && v <= 98);
   assert.ok(r.remedy.mantra && r.affirmation && r.tara);
 });
+
+import { DECK, dailyCard, publicCard } from '../lib/tarot.js';
+import { verifyCheckoutSignature, issueToken, verifyToken } from '../lib/payments.js';
+import crypto from 'node:crypto';
+
+test('tarot deck has 78 unique cards and a stable daily draw', () => {
+  assert.equal(DECK.length, 78);
+  assert.equal(new Set(DECK.map((c) => c.name)).size, 78);
+  const a = dailyCard('1998-03-14T08:20@19.08,72.88', '2026-12-04');
+  const b = dailyCard('1998-03-14T08:20@19.08,72.88', '2026-12-04');
+  assert.deepEqual(a, b);
+  const week = new Set(['05', '06', '07', '08', '09', '10', '11'].map((d) => dailyCard('x', `2026-12-${d}`).name));
+  assert.ok(week.size >= 4, 'cards vary from day to day');
+  const locked = publicCard(a, false);
+  assert.ok(locked.locked && !locked.love && locked.meaning);
+});
+
+test('Razorpay signature check and pass tokens', () => {
+  const secret = 'test_secret';
+  const sig = crypto.createHmac('sha256', secret).update('order_1|pay_1').digest('hex');
+  assert.ok(verifyCheckoutSignature('order_1', 'pay_1', sig, secret));
+  assert.ok(!verifyCheckoutSignature('order_1', 'pay_2', sig, secret));
+  const token = issueToken({ id: 'abc', expiresAt: Date.now() + 60000 });
+  assert.equal(verifyToken(token).id, 'abc');
+  assert.equal(verifyToken(token.replace(/.$/, (c) => (c === '0' ? '1' : '0'))), null);
+  assert.equal(verifyToken(issueToken({ id: 'old', expiresAt: Date.now() - 1 })), null);
+});

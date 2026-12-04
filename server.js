@@ -3,13 +3,16 @@ import multer from 'multer';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { RASHIS, NAKSHATRAS, INDIAN_CITIES, SUBLIMINAL_CATEGORIES, PLANETS, MAHADASHA_THEMES } from './lib/knowledge.js';
-import { birthChart, panchang, currentDasha, westernSunSign, signIndex, siderealLongitude, fromLocal } from './lib/vedic.js';
+import { birthChart, panchang, currentDasha, westernSunSign, signIndex, siderealLongitude, fromLocal, localParts } from './lib/vedic.js';
 import { dailyReading, summarisePanchang } from './lib/horoscope.js';
 import { aiEnabled, narrate, answerQuestion } from './lib/ai.js';
 import * as store from './lib/store.js';
+import { dailyCard, publicCard } from './lib/tarot.js';
+import * as pay from './lib/payments.js';
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', 1); // behind Render/Railway/Cloudflare: use the real client IP for rate limits
 app.use(express.json({ limit: '100kb' }));
 app.use(express.static(path.resolve('public'), { extensions: ['html'] }));
 app.use('/media', express.static(store.UPLOAD_DIR, { maxAge: '7d' }));
@@ -91,10 +94,27 @@ function allowAI(req, limit) {
   return true;
 }
 
+/** True when the paywall is off, or the request carries a valid Tara Pass. */
+function isPremium(req) {
+  return !pay.paywallEnabled() || Boolean(pay.verifyToken(req.get('x-tara-pass')));
+}
+
+function personSeed(body) {
+  const b = parseBirth(body.birth);
+  if (b) return `${b.date}T${b.time}@${b.lat.toFixed(2)},${b.lon.toFixed(2)}`;
+  return `${body.moonSign}-${body.nakshatra ?? ''}-${String(body.name || '').toLowerCase().trim()}`;
+}
+
+function localDateStr(now, tz) {
+  const p = localParts(now, tz);
+  return `${p.y}-${String(p.m + 1).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`;
+}
+
 // ---------- astrology API ----------
 app.get('/api/meta', (_req, res) => {
   res.json({
     aiEnabled: aiEnabled(),
+    pass: { enabled: pay.paywallEnabled(), price: pay.PRICE_PAISE / 100, days: pay.PASS_DAYS },
     rashis: RASHIS, nakshatras: NAKSHATRAS.map((n) => ({ name: n.name, lord: n.lord })),
     cities: INDIAN_CITIES, categories: SUBLIMINAL_CATEGORIES, planets: PLANETS,
   });
@@ -104,7 +124,12 @@ app.post('/api/chart', (req, res) => {
   const birth = parseBirth(req.body);
   if (!birth) return bad(res, 'Please enter a valid birth date (YYYY-MM-DD).');
   try {
-    res.json(chartPayload(birthChart(birth)));
+    const payload = chartPayload(birthChart(birth));
+    if (!isPremium(req)) {
+      payload.locked = true;
+      payload.dasha = null; payload.timeline = []; payload.manglik = null;
+    }
+    res.json(payload);
   } catch (err) {
     bad(res, err.message);
   }
@@ -116,12 +141,17 @@ app.post('/api/today', async (req, res) => {
   const place = parsePlace(req.body.place);
   const lang = LANGS.includes(req.body.lang) ? req.body.lang : 'english';
   try {
-    const reading = dailyReading(p.profile, place);
+    const now = new Date();
+    const premium = isPremium(req);
+    const reading = dailyReading(p.profile, place, now);
+    const card = dailyCard(personSeed(req.body), localDateStr(now, place.tz));
+    reading.tarot = card;
     let narrative = null;
-    if (req.body.ai && aiEnabled() && allowAI(req, 20)) {
+    if (req.body.ai && premium && aiEnabled() && allowAI(req, 20)) {
       narrative = await narrate(reading, { name: String(req.body.name || '').slice(0, 40), lang });
     }
-    res.json({ reading, narrative, aiEnabled: aiEnabled() });
+    reading.tarot = publicCard(card, premium);
+    res.json({ reading, narrative, aiEnabled: aiEnabled(), premium });
   } catch (err) {
     bad(res, err.message);
   }
@@ -147,12 +177,17 @@ app.post('/api/ask', async (req, res) => {
   const question = String(req.body.question || '').trim();
   if (question.length < 3) return bad(res, 'Ask a question first.');
   if (!aiEnabled()) return bad(res, 'The AI Jyotishi is not configured on this server yet.', 503);
-  if (!allowAI(req, 15)) return bad(res, 'You have used today\'s questions. The stars reset at midnight ✨', 429);
+  const premium = isPremium(req);
+  if (!premium && !allowAI(req, 1)) return bad(res, 'Your free question for today is used. Tara Pass unlocks unlimited questions ✨', 402);
+  if (premium && !allowAI(req, 30)) return bad(res, 'You have asked 30 questions today — the stars reset at midnight ✨', 429);
   const p = profileFrom(req.body);
   if (!p) return bad(res, 'Set up your profile first.');
   const lang = LANGS.includes(req.body.lang) ? req.body.lang : 'english';
   try {
-    const reading = dailyReading(p.profile, parsePlace(req.body.place));
+    const place = parsePlace(req.body.place);
+    const now = new Date();
+    const reading = dailyReading(p.profile, place, now);
+    reading.tarot = dailyCard(personSeed(req.body), localDateStr(now, place.tz));
     const answer = await answerQuestion(question, { reading, chart: p.chart, lang, name: String(req.body.name || '').slice(0, 40) });
     if (!answer) return bad(res, 'The Jyotishi could not answer right now. Try again in a moment.', 502);
     res.json({ answer });
@@ -163,7 +198,7 @@ app.post('/api/ask', async (req, res) => {
 
 // ---------- subliminals ----------
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
-const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const SECRET = pay.SECRET;
 const sign = (exp) => crypto.createHmac('sha256', SECRET).update(`admin:${exp}`).digest('hex');
 
 function requireAdmin(req, res, next) {
@@ -207,16 +242,19 @@ function cleanFields(body) {
     affirmations,
     youtubeId: youtubeId(body.youtubeUrl),
     durationMin: num(body.durationMin, 0, 600),
+    premium: body.premium === true || body.premium === 'on' || body.premium === 'true',
   };
 }
 
+const lockSub = (s, premium) => (s.premium && !premium ? { ...s, audioFile: null, youtubeId: null, locked: true } : s);
 app.get('/api/subliminals', (req, res) => {
   const cat = req.query.category;
-  res.json(store.list().filter((s) => !cat || s.category === cat));
+  const premium = isPremium(req);
+  res.json(store.list().filter((s) => !cat || s.category === cat).map((s) => lockSub(s, premium)));
 });
 app.get('/api/subliminals/:id', (req, res) => {
   const s = store.get(req.params.id);
-  return s ? res.json(s) : bad(res, 'Not found', 404);
+  return s ? res.json(lockSub(s, isPremium(req))) : bad(res, 'Not found', 404);
 });
 app.post('/api/subliminals/:id/play', (req, res) => {
   const s = store.bump(req.params.id, 'plays');
@@ -248,6 +286,44 @@ app.delete('/api/subliminals/:id', requireAdmin, (req, res) => {
   return s ? res.json({ ok: true }) : bad(res, 'Not found', 404);
 });
 
+// ---------- Tara Pass (payments) ----------
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,100}\.[^\s@]{2,}$/;
+
+app.get('/api/pass/status', (req, res) => {
+  const t = pay.verifyToken(req.get('x-tara-pass'));
+  res.json({ enabled: pay.paywallEnabled(), premium: isPremium(req), expiresAt: t?.expiresAt ?? null });
+});
+
+app.post('/api/pass/order', async (req, res) => {
+  if (!pay.paywallEnabled()) return bad(res, 'Payments are not configured on this server.', 503);
+  const email = String(req.body.email || '').trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) return bad(res, 'Enter a valid email — your receipt and restore link use it.');
+  try {
+    const order = await pay.createOrder({ email });
+    res.json({ orderId: order.id, amount: order.amount, currency: order.currency, keyId: pay.publicKeyId() });
+  } catch (err) {
+    console.error('order failed:', err.message);
+    bad(res, 'Could not start the payment. Please try again.', 502);
+  }
+});
+
+app.post('/api/pass/verify', (req, res) => {
+  const { orderId, paymentId, signature, email, contact } = req.body;
+  if (!pay.verifyCheckoutSignature(String(orderId || ''), String(paymentId || ''), String(signature || ''))) {
+    return bad(res, 'Payment could not be verified. If money was debited, write to us with your payment ID.', 400);
+  }
+  const pass = pay.recordPass({ orderId, paymentId, email, contact });
+  res.json({ token: pay.issueToken(pass), expiresAt: pass.expiresAt });
+});
+
+app.post('/api/pass/restore', (req, res) => {
+  const pass = pay.restorePass(req.body.email, req.body.paymentId);
+  if (!pass) return bad(res, 'No active pass found for that email and payment ID.', 404);
+  res.json({ token: pay.issueToken(pass), expiresAt: pass.expiresAt });
+});
+
+app.get('/api/health', (_req, res) => res.json({ ok: true }));
+
 app.use('/api', (_req, res) => bad(res, 'Not found', 404));
 app.use((err, _req, res, _next) => {
   console.error(err);
@@ -259,4 +335,5 @@ app.listen(PORT, () => {
   console.log(`✨ ManoTara running on http://localhost:${PORT}`);
   console.log(`   AI Jyotishi: ${aiEnabled() ? 'on' : 'off (set ANTHROPIC_API_KEY to enable)'}`);
   console.log(`   Studio: ${ADMIN_PASSWORD ? 'enabled at /#studio' : 'disabled (set ADMIN_PASSWORD to enable)'}`);
+  console.log(`   Tara Pass paywall: ${pay.paywallEnabled() ? `on (₹${pay.PRICE_PAISE / 100} / ${pay.PASS_DAYS} days)` : 'off — everything unlocked (set RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET)'}`);
 });
