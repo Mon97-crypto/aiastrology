@@ -116,7 +116,11 @@ function updateStreak() {
   const yesterday = fmtDate(new Date(Date.now() - 86400000));
   const s = store.get('streak', { last: null, count: 0, best: 0 });
   if (s.last !== today) {
-    s.count = s.last === yesterday ? s.count + 1 : 1;
+    const dayBefore = fmtDate(new Date(Date.now() - 2 * 86400000));
+    const week = Math.floor(Date.now() / (7 * 86400000));
+    const saved = s.last === dayBefore && isInstalled() && store.get('saverWeek') !== week;
+    if (saved) { store.set('saverWeek', week); track('streak_saved'); setTimeout(() => toast(`🔥 Your streak saver kept your ${s.count + 1}-day streak alive`), 1200); }
+    s.count = s.last === yesterday || saved ? s.count + 1 : 1;
     s.best = Math.max(s.best, s.count);
     s.last = today;
     store.set('streak', s);
@@ -226,8 +230,8 @@ const isInstalled = () => matchMedia('(display-mode: standalone)').matches || na
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let installPrompt = null;
-addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; refreshFriendCard(); });
-addEventListener('appinstalled', () => { installPrompt = null; refreshFriendCard(); });
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; refreshFriendCard(); syncInstallBar(); });
+addEventListener('appinstalled', () => { installPrompt = null; track('install_click', 'installed'); refreshFriendCard(); syncInstallBar(); });
 
 function keyBytes(b64) {
   const s = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
@@ -297,6 +301,7 @@ function friendCard() {
   const how = isIOS()
     ? 'Open this page in <b>Safari</b>, tap <b>Share</b> <span class="kbd">⬆︎</span> and choose <b>Add to Home Screen</b> ➕'
     : 'Tap your browser menu <span class="kbd">⋮</span> and choose <b>Add to Home screen</b> or <b>Install app</b>';
+  if (inAppBrowser()) return `<div class="card friend" id="friendCard"><div class="friend-orb" aria-hidden="true">📲</div><div class="eyebrow">Make Astaara your friend</div><h3>Add me to your Home Screen 💫</h3><p>…and I'll send you cute good-mornings, affirmations and goodnights.</p><div class="btn-row" style="justify-content:center"><button class="btn primary" data-install>Show me how</button><button class="btn small" id="friendLater">Not now</button></div></div>`;
   return `<div class="card friend" id="friendCard">
     <div class="friend-orb" aria-hidden="true">📲</div>
     <div class="eyebrow">Make Astaara your friend</div>
@@ -340,6 +345,95 @@ function refreshFriendCard() {
   if (!html) { card.remove(); return; }
   card.outerHTML = html;
   wireFriend();
+}
+
+// ---------- INSTALL: Astaara lives on the home screen ----------
+// Installed people get notes and a weekly streak saver, and they come back far more often,
+// so the browser experience keeps (kindly) asking: a slim bar above the tabs, plus a full
+// sheet after the first tarot flip and then at most once a day.
+const inAppBrowser = () => /Instagram|FBAN|FBAV|FB_IAB|Line\/|Snapchat|Twitter|LinkedInApp|GSA\/|; wv\)/i.test(navigator.userAgent);
+const isAndroid = () => /android/i.test(navigator.userAgent);
+const installPlatform = () => (inAppBrowser() ? 'inapp' : isIOS() ? 'ios' : installPrompt ? 'prompt' : isAndroid() ? 'android' : 'desktop');
+
+function installSteps() {
+  const p = installPlatform();
+  if (p === 'inapp') {
+    const android = isAndroid();
+    return `<div class="ins-warn">⚠️ You're inside ${/Instagram/i.test(navigator.userAgent) ? 'Instagram' : 'an app'}'s browser, which can't add apps to your Home Screen.</div>
+      <ol class="ins-steps">
+        <li>${android ? 'Tap <b>Open in Chrome</b> below' : 'Tap <b>•••</b> (top right) → <b>Open in external browser</b> / <b>Open in Safari</b>'}</li>
+        <li>Then add Astaara to your Home Screen from there</li>
+      </ol>
+      <div class="btn-row ins-actions">${android ? `<a class="btn primary" id="insChrome" href="intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(location.origin)};end">Open in Chrome</a>` : ''}
+        <button class="btn" id="insCopy">Copy link</button></div>`;
+  }
+  if (p === 'ios') {
+    return `<ol class="ins-steps">
+        <li>Tap the <b>Share</b> button <span class="kbd">⬆︎</span> ${/CriOS/.test(navigator.userAgent) ? 'next to the address bar' : 'at the bottom of Safari'}</li>
+        <li>Scroll and tap <b>Add to Home Screen</b> <span class="kbd">➕</span></li>
+        <li>Tap <b>Add</b>, then open Astaara from your Home Screen ✨</li>
+      </ol>
+      ${/CriOS/.test(navigator.userAgent) ? '' : '<div class="ins-arrow" aria-hidden="true">⬇︎</div>'}`;
+  }
+  if (p === 'prompt') return '<div class="btn-row ins-actions"><button class="btn primary" id="insNow">Add Astaara to Home Screen</button></div>';
+  if (p === 'android') {
+    return `<ol class="ins-steps"><li>Tap your browser menu <span class="kbd">⋮</span></li><li>Tap <b>Add to Home screen</b> or <b>Install app</b></li><li>Open Astaara from your Home Screen ✨</li></ol>`;
+  }
+  return '<p class="muted">Open this page on your phone, or click the install icon in your browser\'s address bar.</p>';
+}
+
+function openInstallSheet(reason = 'auto') {
+  if (isInstalled() || !META) return;
+  const dlg = $('#installSheet');
+  if (dlg.open) return;
+  dlg.innerHTML = `
+    <div class="ins-head">
+      <div class="ins-icon"><img src="/icons/icon-192.png" alt="" width="84" height="84"></div>
+      <p class="eyebrow">One tap, and Astaara is yours</p>
+      <h2 class="shimmer">Keep Astaara on your Home Screen</h2>
+    </div>
+    <ul class="ins-perks">
+      <li><span>💌</span><div><b>Little notes from Astaara</b><small>Good morning with your stars, a love note at lunch, a goodnight</small></div></li>
+      <li><span>🔥</span><div><b>A weekly streak saver</b><small>Miss a day? Your streak survives, once a week</small></div></li>
+      <li><span>⚡</span><div><b>Opens instantly, full-screen</b><small>No browser bars. Just you and your sky</small></div></li>
+    </ul>
+    ${installSteps()}
+    <div class="btn-row" style="justify-content:center;margin-top:10px"><button class="btn small" id="insLater">Not now</button></div>`;
+  store.set('installAsked', fmtDate(new Date()));
+  track('install_sheet', installPlatform());
+  $('#insLater').onclick = () => dlg.close();
+  $('#insNow')?.addEventListener('click', promptInstall);
+  $('#insCopy')?.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(location.origin); toast('Link copied — paste it in Chrome or Safari ✨'); } catch { toast(location.origin); }
+  });
+  $('#insChrome')?.addEventListener('click', () => track('install_click', 'chrome'));
+  dlg.showModal();
+}
+
+async function promptInstall() {
+  if (!installPrompt) { openInstallSheet('button'); return; }
+  track('install_click', 'prompt');
+  installPrompt.prompt();
+  const choice = await installPrompt.userChoice.catch(() => null);
+  installPrompt = null;
+  $('#installSheet').close?.();
+  if (choice?.outcome === 'accepted') toast('Yay! Open Astaara from your Home Screen 💫');
+  syncInstallBar();
+}
+
+/** The slim bar above the tabs. Closing it hides it only until the next visit. */
+function syncInstallBar() {
+  const bar = $('#installBar');
+  const show = META && !isInstalled() && !sessionStorage.getItem('installBarClosed') && installPlatform() !== 'desktop';
+  bar.hidden = !show;
+  document.body.classList.toggle('has-install-bar', show);
+}
+
+/** Ask at good moments: after the first tarot flip, and then at most once a day. */
+function maybeAskInstall(moment) {
+  if (isInstalled() || installPlatform() === 'desktop') return;
+  if (store.get('installAsked') === fmtDate(new Date())) return;
+  if (moment === 'tarot' || (moment === 'open' && store.get('installAsked'))) setTimeout(() => openInstallSheet(moment), moment === 'tarot' ? 2600 : 1500);
 }
 
 // ---------- TODAY ----------
@@ -684,6 +778,7 @@ function wireTarot(t) {
     card.classList.add('flipped');
     store.set('tarotSeen', t.date);
     track('tarot_flip');
+    maybeAskInstall('tarot');
     const b = card.getBoundingClientRect();
     setTimeout(() => {
       burst(b.left + b.width / 2, b.top + b.height / 2, { count: 70, power: 6 });
@@ -932,7 +1027,10 @@ function drawMatch() {
   requestAnimationFrame(() => {
     box.querySelector('.reveal')?.classList.add('in');
     const arc = $('.match-ring .arc', box); arc.style.strokeDashoffset = arc.dataset.target;
-    countUp($('#matchNum'), r.total);
+    // Guna Milan can end in .5, so count up in half points (countUp() rounds to whole numbers).
+    const num = $('#matchNum'); const t0 = performance.now();
+    const step = (t) => { const k = Math.min(1, (t - t0) / 1400); num.textContent = String(Math.round(r.total * (1 - (1 - k) ** 3) * 2) / 2); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
     $$('.koota .fill', box).forEach((el) => { el.style.width = `${el.dataset.w}%`; });
   });
   box.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1109,6 +1207,7 @@ function openRestoreOnly(dlg) {
   };
   dlg.showModal();
 }
+document.addEventListener('click', (e) => { if (e.target.closest('[data-install]')) { e.preventDefault(); openInstallSheet('button'); } });
 document.addEventListener('click', (e) => { if (e.target.closest('[data-paywall]')) { e.preventDefault(); openPaywall(); } });
 
 // ---------- KUNDLI ----------
@@ -1551,6 +1650,9 @@ async function renderAnalytics(auth) {
         <p class="small muted">Tag links with <code>?utm_source=instagram</code> (or <code>?ref=creatorname</code>) so they show up here.</p></div>
     </div>
     <div class="grid2 dash-grid">
+      <div><h3>Home-screen installs, 7 days</h3>
+        ${[['Opened in a browser', a.install.browserOpens], ['Saw the install sheet', a.install.sawSheet], ['Tapped install', a.install.tapped], ['Opened from Home Screen', a.install.installedOpens]].map(([l, v]) => `<div class="hb" title="${l}: ${v}"><span class="hb-l">${l}</span><span class="hb-t"><i style="width:${Math.min(100, (v / Math.max(1, a.install.browserOpens, a.install.installedOpens)) * 100)}%"></i></span><b>${fmtN(v)}</b></div>`).join('')}
+        <p class="small muted">${a.install.inApp} saw it inside Instagram or another in-app browser, which can't install.</p></div>
       <div><h3>Astaara's notes</h3><p><b>${fmtP(a.notes.rate)}</b> of home-screen users turned them on <span class="muted small">(${a.notes.turnedOn} of ${a.notes.installedOpens}, 7 days)</span></p></div>
       <div><h3>Match 💞</h3><p><b>${fmtN(a.match.done)}</b> matched · <b>${fmtN(a.match.shared)}</b> shared · <b>${fmtN(a.match.invitesOpened)}</b> invite links opened <span class="muted small">(7 days)</span></p></div>
     </div>
@@ -1593,6 +1695,10 @@ async function boot() {
   try { META = await api('/api/meta'); } catch { document.body.insertAdjacentHTML('beforeend', '<p class="error" style="text-align:center">Could not reach Astaara. Please refresh.</p>'); return; }
   fillSelects();
   track('app_open', isInstalled() ? 'installed' : 'browser');
+  syncInstallBar();
+  $('#installBar .x').onclick = () => { sessionStorage.setItem('installBarClosed', '1'); syncInstallBar(); };
+  $('#installBar .btn').onclick = () => { track('install_click', 'bar'); installPrompt ? promptInstall() : openInstallSheet('bar'); };
+  maybeAskInstall('open');
   $('#passBtn').onclick = openPaywall;
   if (META.pass.enabled && store.get('pass')?.token) {
     api('/api/pass/status').then((st) => {

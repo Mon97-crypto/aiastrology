@@ -589,3 +589,32 @@ dialog.paywall { max-width: 520px; }
 .dtable { width: 100%; border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums; }
 .dtable th, .dtable td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .dtable th { color: var(--muted); font-weight: 600; font-size: .75rem; }
+
+/* Install: home-screen sheet and bar */
+dialog.install { max-width: 460px; text-align: center; }
+.ins-head h2 { margin: 4px 0 10px; }
+.ins-icon { width: 96px; height: 96px; margin: 4px auto 10px; border-radius: 24px; display: grid; place-items: center;
+  background: rgba(255, 255, 255, .06); box-shadow: 0 0 40px rgba(244, 196, 107, .35); animation: hover-card 4s ease-in-out infinite; }
+.ins-icon img { border-radius: 20px; }
+.ins-perks { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 8px; text-align: left; }
+.ins-perks li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); }
+.ins-perks li > span { font-size: 1.3rem; }
+.ins-perks small { display: block; color: var(--muted); font-size: .8rem; }
+.ins-steps { text-align: left; margin: 0 auto; padding: 12px 14px 12px 34px; border-radius: 14px; background: rgba(244, 196, 107, .07); border: 1px dashed rgba(244, 196, 107, .4); }
+.ins-steps li { margin: 6px 0; }
+.ins-actions { justify-content: center; margin-top: 12px; }
+.ins-warn { padding: 10px 12px; margin-bottom: 10px; border-radius: 12px; background: rgba(255, 138, 61, .12); border: 1px solid rgba(255, 138, 61, .4); font-size: .9rem; }
+.ins-arrow { font-size: 1.8rem; color: var(--gold); margin-top: 8px; animation: nudge 1.2s ease-in-out infinite; }
+@keyframes nudge { 50% { transform: translateY(8px); } }
+.install-bar { position: fixed; left: 8px; right: 8px; bottom: calc(66px + env(safe-area-inset-bottom)); z-index: 11;
+  display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border-radius: 14px;
+  background: linear-gradient(120deg, rgba(255, 138, 61, .95), rgba(91, 42, 140, .95)); box-shadow: 0 8px 30px rgba(0, 0, 0, .45); }
+.install-bar[hidden] { display: none; }
+.install-bar img { border-radius: 9px; flex: none; }
+.install-bar span { flex: 1; font-size: .84rem; line-height: 1.25; color: #fff; }
+.install-bar span b { display: block; font-size: .9rem; }
+.install-bar .btn { padding: 7px 12px; font-size: .82rem; background: #fff6d8; color: #2a1650; border: 0; }
+.install-bar .x { background: none; border: 0; color: #fff; opacity: .8; font-size: 1.1rem; padding: 4px 6px; cursor: pointer; }
+body.has-install-bar main { padding-bottom: 150px; }
+@media (prefers-reduced-motion: reduce) { .ins-icon, .ins-arrow { animation: none; } }
+body.has-install-bar .toast { bottom: calc(140px + env(safe-area-inset-bottom)); }

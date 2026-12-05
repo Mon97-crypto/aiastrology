@@ -72,6 +72,14 @@ First-party and anonymous (`lib/analytics.js`). Each device gets a random ID; th
 
 See **[STORES.md](STORES.md)**: Google Play via a Trusted Web Activity (the app serves `/.well-known/assetlinks.json` from `ANDROID_PACKAGE` and `ANDROID_CERT_SHA256`), and when to do the App Store. Store builds open with `?src=play` or `?src=ios`, which hides the website checkout as store rules require.
 
+## Home screen first
+
+Astaara is a web app (hosted on Render) that people install to their home screen. The browser version keeps nudging them to install:
+- **A slim install bar** above the tabs. ✕ hides it only until the next visit.
+- **A full install sheet** right after the first tarot flip, then at most once a day. It gives step-by-step help for iPhone Safari and Chrome, a one-tap native install on Android, and a "can't install here → Open in Chrome / copy link" path for Instagram, Facebook and other in-app browsers.
+- **Perks for installing:** Astaara's notes, a weekly 🔥 streak saver (one missed day a week won't break the streak), and full-screen launch. The manifest has screenshots, so Android shows its richer install dialog.
+- **The Studio dashboard** shows the install funnel: browser opens → saw the sheet → tapped install → opened from the home screen.
+
 ## Astaara, your friend (home-screen notes)
 
 When someone adds Astaara to their home screen, the Today page asks: *"Can I send you little notes? 🥺"*. If they say yes, Astaara sends Web Push notifications in their own time zone (`lib/friend.js`, `lib/notify.js`):
