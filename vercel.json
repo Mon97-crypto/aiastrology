@@ -8,10 +8,6 @@
       "destination": "/api/index"
     },
     {
-      "source": "/media/:path*",
-      "destination": "/api/index"
-    },
-    {
       "source": "/.well-known/assetlinks.json",
       "destination": "/api/index"
     }

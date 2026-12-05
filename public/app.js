@@ -71,8 +71,6 @@ const lockTeaser = (what) => `<div class="locked-teaser"><div class="ghost-lines
 
 const PLANET_ABBR = { Sun: 'Su', Moon: 'Mo', Mars: 'Ma', Mercury: 'Me', Jupiter: 'Ju', Venus: 'Ve', Saturn: 'Sa', Rahu: 'Ra', Ketu: 'Ke' };
 const COLOUR_HEX = { Saffron: '#ff8a3d', White: '#f5f5f5', Red: '#e53935', Green: '#43a047', Yellow: '#fdd835', Black: '#222', 'Smoky grey': '#78737f', Grey: '#9e9e9e' };
-const CAT_EMOJI = { 'glow-up': '✨', 'self-love': '🌸', love: '💞', confidence: '☀️', wealth: '💰', luck: '🍀', study: '📚', communication: '🗣️', fitness: '🔥', discipline: '⏳', calm: '🌊', sleep: '🌙', manifestation: '🌌', spirituality: '🕉️' };
-const PLANET_GRADIENT = { Sun: '#ff8a3d,#f4c46b', Moon: '#9fb4ff,#e8ecff', Mars: '#e53935,#ff8a65', Mercury: '#26a69a,#9ccc65', Jupiter: '#f4c46b,#ffe082', Venus: '#f06292,#f8bbd0', Saturn: '#283593,#5c6bc0', Rahu: '#4a148c,#7e57c2', Ketu: '#455a64,#90a4ae' };
 
 // ---------- time helpers (use the user's chosen place offset) ----------
 const tzNow = () => profile?.place?.tz ?? 330;
@@ -138,7 +136,7 @@ function updateStreak() {
 }
 
 // ---------- router ----------
-const VIEWS = ['today', 'match', 'kundli', 'panchang', 'audio', 'ask', 'studio'];
+const VIEWS = ['today', 'match', 'kundli', 'panchang', 'ask', 'studio'];
 let currentView = null;
 function route() {
   const raw = location.hash.slice(1).split('?')[0];
@@ -148,8 +146,8 @@ function route() {
   $$('.view').forEach((v) => { v.hidden = v.dataset.view !== name; });
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === name));
   window.scrollTo({ top: 0 });
-  if (!profile && !['studio', 'audio', 'match'].includes(name)) { openOnboarding(); return; }
-  ({ today: renderToday, match: renderMatch, kundli: renderKundli, panchang: renderPanchang, audio: renderAudio, ask: renderAsk, studio: renderStudio })[name]();
+  if (!profile && !['studio', 'match'].includes(name)) { openOnboarding(); return; }
+  ({ today: renderToday, match: renderMatch, kundli: renderKundli, panchang: renderPanchang, ask: renderAsk, studio: renderStudio })[name]();
 }
 
 // ---------- onboarding ----------
@@ -628,8 +626,7 @@ function drawToday() {
     <div class="eyebrow">Affirmation of the day</div>
     <div class="affirmation">“${esc(r.affirmation)}”</div>
     <div class="btn-row" style="justify-content:center">
-      <a class="btn primary" href="#audio" data-cat="${r.audioCategory}" id="goSub">🎧 ${esc(META.categories[r.audioCategory]?.label || 'Manifesting audio')} for today</a>
-      <button class="btn" id="shareBtn">Share my day ↗</button>
+      <button class="btn primary" id="shareBtn">Share my day ↗</button>
     </div>
   </div>
 
@@ -681,7 +678,6 @@ function drawToday() {
     if (navigator.vibrate) navigator.vibrate(j.count % 108 === 0 ? [80, 60, 80] : 12);
     if (j.count % 108 === 0) toast('📿 One mala complete — 108 chants!');
   };
-  $('#goSub').onclick = () => store.set('subCat', r.audioCategory);
   $('#shareBtn').onclick = () => share(r);
   loadRashiGrid();
 }
@@ -1157,7 +1153,6 @@ function openPaywall() {
       <li><span>📜</span><div><b>Your personal daily reading</b><small>Written for your chart in English, Hinglish or हिंदी</small></div></li>
       <li><span>🃏</span><div><b>Full tarot of the day</b><small>Love, career and advice for your card, every morning</small></div></li>
       <li><span>🪐</span><div><b>Dasha timeline, Manglik & Sade Sati</b><small>The periods shaping your life, decade by decade</small></div></li>
-      <li><span>🎧</span><div><b>All premium manifesting audio + unlimited Sound Baths</b><small>New tracks added regularly, sessions up to 30 minutes</small></div></li>
     </ul>
     <p class="pw-compare">A single sitting with an astrologer typically costs more than a month of Astaara Pass — and here, your astrologer is with you every single day.</p>
     <label>Email <small class="muted">(for your receipt and to restore access on a new phone)</small><input type="email" id="pwEmail" autocomplete="email" placeholder="you@example.com"></label>
@@ -1350,175 +1345,10 @@ async function renderPanchang(date) {
   $('#pDate').onchange = (e) => renderPanchang(e.target.value);
 }
 
-// ---------- MANIFESTING AUDIO ----------
-const BATH_AFFIRMATIONS = {
-  'glow-up': ['My skin glows with health.', 'I become more beautiful every day.', 'My face is clear, radiant and bright.', 'I carry myself with grace.'],
-  'self-love': ['I love and accept myself fully.', 'I am enough exactly as I am.', 'I speak to myself with kindness.', 'I deserve good things.'],
-  love: ['I attract a loving, loyal partner.', 'Love flows easily to me.', 'I am worthy of deep love.', 'My relationships are healthy and joyful.'],
-  confidence: ['I am confident and self-assured.', 'I speak up and people listen.', 'I trust myself completely.', 'I shine wherever I go.'],
-  wealth: ['Money flows to me easily.', 'I am a magnet for abundance.', 'My income grows every month.', 'I manage money wisely.'],
-  study: ['I understand everything I study.', 'My memory is sharp and clear.', 'I stay focused for hours.', 'I perform brilliantly in exams.'],
-  calm: ['I am safe and calm.', 'My breath slows and my mind relaxes.', 'I release all worry.', 'Peace lives in me.'],
-  sleep: ['My body is heavy and relaxed.', 'I fall asleep easily.', 'I sleep deeply through the night.', 'I wake up refreshed.'],
-  discipline: ['I do what I said I would do.', 'I love my daily routine.', 'Hard work feels natural to me.', 'I finish what I start.'],
-  fitness: ['My body is strong and energetic.', 'I love moving my body.', 'I become fitter every day.', 'I have endless stamina.'],
-};
-
-async function renderAudio() {
-  const view = $('#view-audio');
-  const cat = store.get('subCat', '');
-  view.innerHTML = '<div class="skeleton"></div>';
-  let items = [];
-  try { items = await api('/api/audio'); } catch { /* offline */ }
-  const cats = META.categories;
-  const recommended = lastReading?.reading.audioCategory;
-  const shown = cat ? items.filter((s) => s.category === cat) : items;
-  const bathCat = BATH_AFFIRMATIONS[cat] ? cat : BATH_AFFIRMATIONS[recommended] ? recommended : 'self-love';
-
-  view.innerHTML = `
-  <div class="hero"><h1>Manifesting audio</h1><p class="muted">Reprogram the mind. Align with the stars.</p></div>
-
-  <details class="card">
-    <summary><b>New here? What is manifesting audio?</b></summary>
-    <p>Manifesting audio is a track where positive affirmations are layered softly beneath music or nature sounds. You listen daily — your conscious mind relaxes while the repeated messages sink in.</p>
-    <p>India already knows this idea: <b>mantra japa</b>. Chanting “Om Namah Shivaya” 108 times works through repetition and intention. Manifesting audio is the modern, headphone-friendly cousin — repetition + belief + consistency.</p>
-    <p class="small muted">How to listen: once or twice a day, at low-to-medium volume, with headphones. Never while driving. Pair it with action — affirmations work best when you also do the work. They are a self-improvement practice, not a medical treatment.</p>
-  </details>
-
-  ${recommended ? `<div class="card glow"><div class="eyebrow">Cosmic match for today</div>
-    <p>${esc(lastReading.reading.remedy.planet)} needs support in your chart today, so your stars recommend <b>${esc(cats[recommended]?.label)}</b>.</p>
-    <button class="btn small" data-filter="${recommended}">Show ${esc(cats[recommended]?.label)}</button></div>` : ''}
-
-  <div class="chips">
-    <button class="chip ${!cat ? 'active' : ''}" data-filter="">All</button>
-    ${Object.entries(cats).map(([k, c]) => `<button class="chip ${cat === k ? 'active' : ''}" data-filter="${k}">${CAT_EMOJI[k] || '✦'} ${esc(c.label)}</button>`).join('')}
-  </div>
-
-  ${shown.length ? `<div class="subs">${shown.map((s) => `<button class="sub-card ${s.locked ? 'is-locked' : ''}" data-id="${s.id}" ${s.locked ? 'data-paywall' : ''}>${s.premium ? '<span class="sub-badge">✦ Pass</span>' : ''}
-      <div class="sub-cover" style="background:linear-gradient(135deg,${PLANET_GRADIENT[s.planet] || PLANET_GRADIENT.Venus})">${CAT_EMOJI[s.category] || '✦'}</div>
-      <div class="sub-body"><h4>${esc(s.title)}</h4><div class="small muted">${esc(cats[s.category]?.label || '')} · ${s.planet}${s.durationMin ? ` · ${s.durationMin} min` : ''}</div>
-      <div class="small muted">▶ ${s.plays} · ♥ ${s.likes}</div></div></button>`).join('')}</div>`
-    : `<div class="card"><p class="muted">${items.length ? 'No manifesting audio in this category yet.' : 'New manifesting audio is being channelled — check back soon.'} Meanwhile, try a Cosmic Sound Bath below ✨</p></div>`}
-
-  <div class="card bath" id="bath">
-    <div class="eyebrow">Create your own</div>
-    <h3 style="justify-content:center">Cosmic Sound Bath</h3>
-    <p class="small muted">A tanpura-style drone tuned to 136.1 Hz (the “Om” frequency) with a gentle theta binaural beat, while your affirmations are whispered just below hearing. Use headphones.</p>
-    <div class="orb-wrap">${yantra(260)}<div class="orb"></div></div>
-    <div class="aff-flow" id="bathText">&nbsp;</div>
-    <label>Affirmations (one per line)<textarea id="bathAff">${esc(BATH_AFFIRMATIONS[bathCat].join('\n'))}</textarea></label>
-    <div class="row">
-      <label class="grow">Length <select id="bathMin">${isPro() ? '<option>5</option><option selected>10</option><option>20</option><option>30</option>' : '<option selected>5</option>'}</select>${isPro() ? '' : '<small><a href="#" data-paywall>Astaara Pass unlocks 10–30 min sessions</a></small>'}</label>
-      <label class="check"><input type="checkbox" id="bathShow" checked> Show words</label>
-    </div>
-    <button class="btn primary" id="bathBtn">Begin ✦</button>
-  </div>`;
-
-  reveal(view);
-  $$('[data-filter]', view).forEach((b) => { b.onclick = () => { store.set('subCat', b.dataset.filter); renderAudio(); }; });
-  $$('.sub-card:not(.is-locked)', view).forEach((b) => { b.onclick = () => openPlayer(items.find((s) => s.id === b.dataset.id)); });
-  $('#bathBtn').onclick = toggleBath;
-}
-
-function openPlayer(s) {
-  track('audio_play', s.premium ? 'premium' : 'free');
-  const dlg = $('#player');
-  const liked = store.get('liked', []);
-  dlg.innerHTML = `
-    <h2>${esc(s.title)}</h2>
-    <p class="small muted">${esc(META.categories[s.category]?.label)} · ruled by ${s.planet} · ${esc(META.planets[s.planet]?.mantra || '')}</p>
-    ${s.youtubeId ? `<div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(s.youtubeId)}" title="${esc(s.title)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>` : ''}
-    ${s.hasAudio && !s.locked ? '<audio controls preload="metadata"></audio>' : ''}
-    ${s.description ? `<p>${esc(s.description)}</p>` : ''}
-    ${s.affirmations?.length ? `<details><summary>Affirmations in this track (${s.affirmations.length})</summary><ul class="list">${s.affirmations.map((a) => `<li data-icon="✦">${esc(a)}</li>`).join('')}</ul></details>` : ''}
-    <p class="small muted">Best time: during ${s.planet} hora or on ${META.planets[s.planet]?.day}. Listen at low volume, never while driving.</p>
-    <div class="btn-row"><button class="btn" id="likeBtn" ${liked.includes(s.id) ? 'disabled' : ''}>♥ ${liked.includes(s.id) ? 'Loved' : 'Love it'}</button><button class="btn" id="closePlayer">Close</button></div>`;
-  let counted = false;
-  const count = () => { if (!counted) { counted = true; api(`/api/audio/${s.id}/play`, { method: 'POST' }).catch(() => {}); } };
-  const audio = $('audio', dlg);
-  audio?.addEventListener('play', count);
-  if (audio) {
-    // Private files get a fresh, short-lived link each time the player opens.
-    api(`/api/audio/${s.id}/listen`)
-      .then(({ url }) => { audio.src = url; })
-      .catch((e) => { audio.insertAdjacentHTML('afterend', `<p class="error small">${esc(e.message)}</p>`); });
-  }
-  if (s.youtubeId) setTimeout(count, 15000);
-  $('#likeBtn').onclick = async () => {
-    try { await api(`/api/audio/${s.id}/like`, { method: 'POST' }); store.set('liked', [...liked, s.id]); $('#likeBtn').disabled = true; $('#likeBtn').textContent = '♥ Loved'; } catch { /* ignore */ }
-  };
-  $('#closePlayer').onclick = () => dlg.close();
-  dlg.addEventListener('close', () => { dlg.innerHTML = ''; }, { once: true });
-  dlg.showModal();
-}
-
-// Web Audio sound bath
-let bath = null;
-let resumeTanpuraAfterBath = false;
-function toggleBath() {
-  if (bath) { stopBath(); return; }
-  const lines = $('#bathAff').value.split('\n').map((s) => s.trim()).filter(Boolean);
-  if (!lines.length) { toast('Add at least one affirmation'); return; }
-  resumeTanpuraAfterBath = tanpuraOn();
-  stopTanpura(0.8);
-  const ctx = new (window.AudioContext || window.webkitAudioContext)();
-  const master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
-  master.gain.linearRampToValueAtTime(0.22, ctx.currentTime + 4);
-  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.connect(master);
-  const oscs = [];
-  const base = 136.1;
-  [[1, 0.5], [1.5, 0.28], [2, 0.22], [1.002, 0.25], [0.5, 0.3]].forEach(([mul, vol]) => {
-    const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = base * mul;
-    const g = ctx.createGain(); g.gain.value = vol * 0.35;
-    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.05 + Math.random() * 0.1;
-    const lg = ctx.createGain(); lg.gain.value = vol * 0.12; lfo.connect(lg); lg.connect(g.gain); lfo.start();
-    o.connect(g); g.connect(lp); o.start(); oscs.push(o, lfo);
-  });
-  // theta binaural beat: 200 Hz left, 206 Hz right
-  [[200, -1], [206, 1]].forEach(([f, pan]) => {
-    const o = ctx.createOscillator(); o.frequency.value = f;
-    const g = ctx.createGain(); g.gain.value = 0.05;
-    const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-    if (p) { p.pan.value = pan; o.connect(g); g.connect(p); p.connect(master); } else { o.connect(g); g.connect(master); }
-    o.start(); oscs.push(o);
-  });
-  let i = 0;
-  const speak = () => {
-    const line = lines[i % lines.length]; i++;
-    if ($('#bathShow')?.checked) { const t = $('#bathText'); t.style.opacity = 0; setTimeout(() => { t.textContent = line; t.style.opacity = 1; }, 600); }
-    if ('speechSynthesis' in window) {
-      const u = new SpeechSynthesisUtterance(line); u.volume = 0.12; u.rate = 0.85; u.pitch = 0.9;
-      speechSynthesis.speak(u);
-    }
-  };
-  speak();
-  const timer = setInterval(speak, 6000);
-  const minutes = Number($('#bathMin').value);
-  const stopper = setTimeout(stopBath, minutes * 60000);
-  bath = { ctx, master, oscs, timer, stopper };
-  $('#bath').classList.add('playing');
-  $('#bathBtn').textContent = 'End session';
-}
-function stopBath() {
-  if (!bath) return;
-  const { ctx, master, timer, stopper } = bath;
-  clearInterval(timer); clearTimeout(stopper);
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
-  master.gain.linearRampToValueAtTime(0, ctx.currentTime + 2);
-  setTimeout(() => ctx.close(), 2200);
-  bath = null;
-  const sessions = store.get('bathSessions', 0) + 1; store.set('bathSessions', sessions);
-  $('#bath')?.classList.remove('playing');
-  if ($('#bathBtn')) $('#bathBtn').textContent = 'Begin ✦';
-  toast(`🌀 Session complete · ${sessions} total`);
-  if (resumeTanpuraAfterBath) setTimeout(() => { startTanpura(); syncSoundBtn(); }, 2500);
-}
-window.addEventListener('hashchange', () => { if (bath && location.hash !== '#audio') stopBath(); });
-
 // ---------- ASK ----------
 const SUGGESTED = [
   'When will I get married?', 'Is this a good time to change jobs?', 'How can I reduce Sade Sati effects?',
-  'Which manifesting audio should I listen to this week?', 'What does my current Mahadasha mean for my career?', 'Is today good for a first date?',
+  'Which mantra will help me most this month?', 'What does my current Mahadasha mean for my career?', 'Is today good for a first date?',
 ];
 
 function renderAsk() {
@@ -1557,12 +1387,12 @@ function renderAsk() {
   };
 }
 
-// ---------- STUDIO (creator uploads) ----------
+// ---------- STUDIO (your private growth dashboard) ----------
 async function renderStudio() {
   const view = $('#view-studio');
   const token = store.get('adminToken');
   if (!token) {
-    view.innerHTML = `<div class="card"><h2>Creator Studio</h2><p class="muted">Post your manifesting audio here.</p>
+    view.innerHTML = `<div class="card"><h2>Studio</h2><p class="muted">Your private growth dashboard.</p>
       <label>Password<input type="password" id="adminPw" autocomplete="current-password"></label>
       <p class="error" id="loginErr" hidden></p><button class="btn primary" id="loginBtn">Enter</button></div>`;
     $('#loginBtn').onclick = async () => {
@@ -1573,63 +1403,10 @@ async function renderStudio() {
     };
     return;
   }
-  const items = await api('/api/audio').catch(() => []);
   view.innerHTML = `
   <div class="card" id="analyticsBox"><p class="muted">Loading growth numbers…</p></div>
-  <div class="card"><h2>New manifesting audio</h2>
-    <form id="subForm">
-      <label>Title<input name="title" required maxlength="120" placeholder="Desi Glow-Up · Clear Skin & Confidence"></label>
-      <div class="row">
-        <label class="grow">Category<select name="category">${Object.entries(META.categories).map(([k, c]) => `<option value="${k}">${esc(c.label)} (${c.planet})</option>`).join('')}</select></label>
-        <label style="width:110px">Minutes<input name="durationMin" type="number" min="1" max="600"></label>
-      </div>
-      <label>Description<textarea name="description" maxlength="1500" placeholder="What it does, how to listen, results to expect…"></textarea></label>
-      <label>Affirmations (one per line — shown to listeners)<textarea name="affirmations"></textarea></label>
-      ${META.uploads === 'none'
-        ? '<p class="small muted">To upload audio files here, connect <b>Vercel Blob</b> to this project. YouTube links work right away.</p>'
-        : `<label>Audio file (mp3 / m4a / wav, max ${META.uploads === 'blob' ? '200' : '80'} MB)<input type="file" name="audio" accept="audio/*"></label>`}
-      <label>…or YouTube link<input name="youtubeUrl" placeholder="https://youtu.be/…"></label>
-      <label class="check"><input type="checkbox" name="premium" value="true"> ✦ Astaara Pass only (premium track)</label>
-      <p class="error" id="subErr" hidden></p>
-      <button class="btn primary" id="subBtn">Publish ✦</button>
-    </form>
-  </div>
-  <div class="card"><h3>Published (${items.length})</h3>
-    ${items.map((s) => `<div class="timewin"><span>${CAT_EMOJI[s.category] || '✦'} ${esc(s.title)} <span class="small muted">▶ ${s.plays} ♥ ${s.likes}</span></span><button class="btn small" data-del="${s.id}">Delete</button></div>`).join('') || '<p class="muted">Nothing yet.</p>'}
-    <button class="btn small" id="logout" style="margin-top:8px">Log out</button>
-  </div>`;
-  const auth = { Authorization: `Bearer ${token}` };
-  renderAnalytics(auth);
-  $('#subForm').onsubmit = async (e) => {
-    e.preventDefault();
-    const btn = $('#subBtn'); btn.disabled = true; btn.textContent = 'Uploading…';
-    try {
-      const form = new FormData(e.target);
-      const file = form.get('audio');
-      if (META.uploads === 'blob' && file && file.size) {
-        // Straight from the browser to Vercel Blob, so large files never pass through the server.
-        const { upload } = await import('/vendor/blob-upload.js');
-        const blob = await upload(`audio/${file.name.replace(/[^\w.-]+/g, '-')}`, file, {
-          access: META.blobAccess || 'private', handleUploadUrl: '/api/audio/upload-token', clientPayload: token, multipart: file.size > 20 * 1024 * 1024,
-          onUploadProgress: ({ percentage }) => { btn.textContent = `Uploading… ${Math.round(percentage)}%`; },
-        });
-        form.delete('audio');
-        form.set('audioUrl', blob.url);
-      }
-      await api('/api/audio', { method: 'POST', body: form, headers: auth });
-      toast('Published ✨'); renderStudio();
-    } catch (err) {
-      if (/login/i.test(err.message)) { store.set('adminToken', null); renderStudio(); return; }
-      $('#subErr').textContent = err.message; $('#subErr').hidden = false; btn.disabled = false; btn.textContent = 'Publish ✦';
-    }
-  };
-  $$('[data-del]', view).forEach((b) => {
-    b.onclick = async () => {
-      if (!confirm('Delete this track permanently?')) return;
-      await api(`/api/audio/${b.dataset.del}`, { method: 'DELETE', headers: auth }).catch((e) => toast(e.message));
-      renderStudio();
-    };
-  });
+  <div class="btn-row" style="justify-content:center"><button class="btn small" id="logout">Log out</button></div>`;
+  renderAnalytics({ Authorization: `Bearer ${token}` });
   $('#logout').onclick = () => { store.set('adminToken', null); renderStudio(); };
 }
 
@@ -1664,7 +1441,10 @@ async function renderAnalytics(auth) {
   const box = $('#analyticsBox');
   if (!box) return;
   let a;
-  try { a = await api('/api/admin/analytics', { headers: auth }); } catch (e) { box.innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  try { a = await api('/api/admin/analytics', { headers: auth }); } catch (e) {
+    if (e.status === 401) { store.set('adminToken', null); renderStudio(); return; }
+    box.innerHTML = `<p class="error">${esc(e.message)}</p>`; return;
+  }
   const k = a.kpis;
   const top = a.funnel[0].users || 0;
   box.innerHTML = `
@@ -1727,7 +1507,7 @@ async function boot() {
     syncSoundBtn();
   };
   // Returning in the same session (no portal): begin the drone on the first touch.
-  addEventListener('pointerdown', () => { if (soundPref() && !tanpuraOn() && !bath) { startTanpura(); syncSoundBtn(); } }, { once: true });
+  addEventListener('pointerdown', () => { if (soundPref() && !tanpuraOn()) { startTanpura(); syncSoundBtn(); } }, { once: true });
   try { META = await api('/api/meta'); } catch (e) {
     const why = e.status === 404 ? 'The server part of Astaara is not running (the API returned 404).' : e.message;
     document.querySelector('main').insertAdjacentHTML('afterbegin', `<div class="card" style="text-align:center"><h2>Astaara could not start</h2><p class="error">${esc(why)}</p><p class="small muted">If you run this site, open <a href="/api/health">/api/health</a> to see what is wrong.</p><button class="btn primary" onclick="location.reload()">Try again</button></div>`);

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Astaara — Your Stars, Every Morning · Vedic Astrology, Tarot & Manifesting audio</title>
-  <meta name="description" content="Astaara: reprogram your mind with manifesting audio, read your stars with Vedic astrology. Daily rashifal, kundli, panchang and Astaara, your AI Jyotishi.">
+  <title>Astaara — Your Stars, Every Morning · Vedic Astrology, Tarot & Guna Milan</title>
+  <meta name="description" content="Astaara: your stars, every morning. Vedic astrology, tarot of the day and Guna Milan. Daily rashifal, kundli, panchang and Astaara, your AI Jyotishi.">
   <meta name="theme-color" content="#0a1230">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -56,7 +56,6 @@
     <section id="view-match" class="view" data-view="match" hidden></section>
     <section id="view-kundli" class="view" data-view="kundli" hidden></section>
     <section id="view-panchang" class="view" data-view="panchang" hidden></section>
-    <section id="view-audio" class="view" data-view="audio" hidden></section>
     <section id="view-ask" class="view" data-view="ask" hidden></section>
     <section id="view-studio" class="view" data-view="studio" hidden></section>
   </main>
@@ -65,7 +64,6 @@
     <a href="#today" data-tab="today"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h18M7 17a5 5 0 0 1 10 0M12 4v3M5.6 9.6 4 8M18.4 9.6 20 8M8 20.5h8"/></svg>Today</a>
     <a href="#match" data-tab="match"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg>Match</a>
     <a href="#kundli" data-tab="kundli"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17"/><path d="M12 3.5 20.5 12 12 20.5 3.5 12Z M3.5 3.5l17 17M20.5 3.5l-17 17"/></svg>Kundli</a>
-    <a href="#audio" data-tab="audio"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5v3M8 7.5v9M12 4.5v15M16 8.5v7M20 11v2"/></svg>Manifesting</a>
     <a href="#panchang" data-tab="panchang"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.2a8 8 0 1 0 4.8 12.6A6.6 6.6 0 0 1 15 4.2Z"/><path d="M19 3.5v3M17.5 5h3"/></svg>Panchang</a>
     <a href="#ask" data-tab="ask"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 13.5h17c-.9 3.5-4.3 6-8.5 6s-7.6-2.5-8.5-6Z"/><path d="M12 11c-1.7-1.4-1.7-3.5 0-6.2 1.7 2.7 1.7 4.8 0 6.2Z"/></svg>Ask</a>
   </nav>
@@ -138,7 +136,6 @@
     </form>
   </dialog>
 
-  <dialog id="player" class="sheet player"></dialog>
   <dialog id="paywall" class="sheet paywall"></dialog>
   <dialog id="installSheet" class="sheet install"></dialog>
   <div id="installBar" class="install-bar" hidden>

@@ -14,7 +14,7 @@
 - [ ] Store artwork:
   - the 512×512 icon (already made at `public/icons/icon-512.png`),
   - a 1024×500 feature graphic,
-  - 4–8 phone screenshots: Today, tarot, Match, Kundli and a manifesting track.
+  - 4–8 phone screenshots: Today, tarot, Match, Kundli and Panchang.
 
 ## Google Play: about 1–3 weeks, mostly waiting
 
@@ -60,7 +60,7 @@ Answer `init` with the same values as Option A. `build` produces `app-release-bu
 - **Data safety form.** Match it to your privacy policy:
   - Collected: name, approximate location (city), email and purchase history (only for pass holders), app interactions (anonymous analytics), and a device or other ID (the push token).
   - Not shared with third parties. Encrypted in transit. Users can request deletion by email.
-- **Wording:** avoid medical or guaranteed-result claims in the listing and in manifesting audio titles ("cures", "guaranteed", "100% results"). Play rejects misleading health claims.
+- **Wording:** avoid medical or guaranteed-result claims in the listing ("cures", "guaranteed", "100% results"). Play rejects misleading health claims.
 
 ### 5. Test, then launch
 1. Add your 12+ testers. Make sure they actually open the app over 14 days.
@@ -77,7 +77,7 @@ Google requires **Google Play Billing** for digital goods sold *inside* a Play a
 
 ## Apple App Store: plan it after Play
 **Why it is harder:**
-- **Guideline 4.2 (Minimum Functionality).** Apple regularly rejects web wrappers that feel "not sufficiently different from a mobile browsing experience". You need clearly native features. For Astaara that means a home-screen **widget** (today's card and score), **native push**, haptics and offline manifesting audio downloads.
+- **Guideline 4.2 (Minimum Functionality).** Apple regularly rejects web wrappers that feel "not sufficiently different from a mobile browsing experience". You need clearly native features. For Astaara that means a home-screen **widget** (today's card and score), **native push**, haptics and offline readings.
 - **In-app purchase (Guideline 3.1.1).** The pass must be sold through Apple's in-app purchase inside the iOS app. Razorpay links are not allowed. India has no exception yet; the CCI case against Apple is still pending ([Business Standard](https://www.business-standard.com/technology/tech-news/apple-vs-cci-india-s-probe-app-store-changes-126060400690_1.html)). Join Apple's Small Business Program to pay 15% instead of 30%.
 - **Costs:** the Apple Developer Program is $99 a year. You also need a Mac with Xcode, or a cloud Mac build service such as Codemagic.
 

@@ -11,12 +11,12 @@ Render runs Node apps without any server admin, gives you free HTTPS, and has a 
 1. Sign up at render.com with your GitHub account.
 2. Go to **New → Blueprint** and pick the `aiastrology` repository. Render reads `render.yaml` and creates:
    - a **Starter** web service in Singapore (always on, so there is no cold start for your users),
-   - a 5 GB **persistent disk** at `/var/data` for your manifesting audio, posts and Astaara Pass records,
+   - a 5 GB **persistent disk** at `/var/data` for Astaara Pass records, notification subscribers and analytics,
    - a random `SESSION_SECRET`.
 3. Render then asks for the secret values:
    | Key | Where to get it |
    |---|---|
-   | `ADMIN_PASSWORD` | Make one up. You type it into `/#studio` to post manifesting audio. |
+   | `ADMIN_PASSWORD` | Make one up. You type it into `/#studio` to see your growth dashboard. |
    | `ANTHROPIC_API_KEY` | console.anthropic.com → API keys. Add credit and set a monthly spend limit. |
    | `VAPID_SUBJECT` | `mailto:` plus your support email. iPhones won't deliver Astaara's notes without a real contact. |
    | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Step 3. Leave them blank at first; the app runs fully unlocked until they are set. |
@@ -36,7 +36,7 @@ Render runs Node apps without any server admin, gives you free HTTPS, and has a 
 
 1. Sign up at razorpay.com as an **Individual / Sole proprietor**. You will need your PAN, a bank account, and your website URL.
 2. Before you submit the website for review, open `https://your-domain/legal.html` and replace every `[bracketed]` placeholder with your real name, address, email and phone number. Razorpay's reviewers look for Terms, Privacy, Refund and Contact pages. The app already links all four from the footer and the paywall.
-3. Under the business category, choose *Services → Others / Online services* and describe it as "Astrology content and wellness audio subscription". Some reviewers ask for clarification on astrology apps, so say plainly that it is digital content for entertainment and reflection.
+3. Under the business category, choose *Services → Others / Online services* and describe it as "Astrology and tarot content subscription". Some reviewers ask for clarification on astrology apps, so say plainly that it is digital content for entertainment and reflection.
 4. While your account is under review (usually 2–5 working days), test with the **Test Mode** keys:
    - Put `rzp_test_…` and its secret in Render.
    - Open the app; the **Astaara Pass** badge appears.
@@ -55,7 +55,6 @@ Settings: `PASS_PRICE_PAISE=59900` and `PASS_DAYS=30` (for a ₹149 weekly pass,
 
 ## 4. Before you announce it
 
-- [ ] Post at least 6–10 manifesting audio in `/#studio` and mark the best half **Premium**. Free users need something good to taste first.
 - [ ] Set an Anthropic monthly spend limit (console → Limits) so a viral day can't surprise you.
 - [ ] Add your GSTIN to Razorpay once your turnover nears ₹20 lakh/year. Below that you don't need GST registration for services within India.
 - [ ] Open the site on your own phone and tap **Add to Home Screen**. It installs like an app, with the icon and full screen.
@@ -64,7 +63,7 @@ Settings: `PASS_PRICE_PAISE=59900` and `PASS_DAYS=30` (for a ₹149 weekly pass,
 
 ## 5. Backups
 
-Everything is in the disk folder. Once a week, use Render's shell (or `scp` on a VPS) to download `passes.json`, `manifesting audio.json` and `uploads/`. When you pass a few thousand users, move audio to Cloudflare R2 and passes to Postgres. The code keeps all storage in `lib/store.js` and `lib/payments.js`, which makes that swap straightforward.
+Everything is in the disk folder. Once a week, use Render's shell (or `scp` on a VPS) to download `kv.json`. When you pass a few thousand users, move audio to Cloudflare R2 and passes to Postgres. The code keeps all storage in `lib/store.js` and `lib/payments.js`, which makes that swap straightforward.
 
 ## 6. Running costs at a glance
 

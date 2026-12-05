@@ -1,15 +1,13 @@
 import './lib/env.js';
 import express from 'express';
-import multer from 'multer';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { RASHIS, NAKSHATRAS, INDIAN_CITIES, AUDIO_CATEGORIES, PLANETS, MAHADASHA_THEMES } from './lib/knowledge.js';
+import { RASHIS, NAKSHATRAS, INDIAN_CITIES, PLANETS, MAHADASHA_THEMES } from './lib/knowledge.js';
 import { birthChart, panchang, currentDasha, westernSunSign, signIndex, siderealLongitude, fromLocal, localParts } from './lib/vedic.js';
 import { dailyReading, summarisePanchang } from './lib/horoscope.js';
 import { aiEnabled, narrate, answerQuestion, matchReading } from './lib/ai.js';
 import { gunaMilan, personFrom, describe } from './lib/match.js';
 import * as analytics from './lib/analytics.js';
-import * as audios from './lib/audios.js';
 import { kvMode, flushLocal } from './lib/kv.js';
 import { dailyCard, publicCard } from './lib/tarot.js';
 import * as pay from './lib/payments.js';
@@ -43,7 +41,6 @@ app.get('/.well-known/assetlinks.json', (_req, res) => {
   res.json([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: pkg, sha256_cert_fingerprints: prints } }]);
 });
 app.use(express.static(path.resolve('public'), { extensions: ['html'] }));
-app.use('/media', express.static(audios.UPLOAD_DIR, { maxAge: '7d' }));
 
 const DEFAULT_PLACE = { lat: 28.6139, lon: 77.209, tz: 330 };
 
@@ -144,10 +141,8 @@ app.get('/api/meta', (_req, res) => {
     aiEnabled: aiEnabled(),
     pass: { enabled: pay.paywallEnabled(), price: pay.PRICE_PAISE / 100, days: pay.PASS_DAYS },
     push: { enabled: notify.pushEnabled(), key: notify.pushEnabled() ? notify.publicKey() : null },
-    uploads: audios.blobEnabled() ? 'blob' : process.env.VERCEL ? 'none' : 'local',
-    blobAccess: audios.blobAccess(),
     rashis: RASHIS, nakshatras: NAKSHATRAS.map((n) => ({ name: n.name, lord: n.lord })),
-    cities: INDIAN_CITIES, categories: AUDIO_CATEGORIES, planets: PLANETS,
+    cities: INDIAN_CITIES, planets: PLANETS,
   });
 });
 
@@ -228,7 +223,7 @@ app.post('/api/ask', async (req, res) => {
   }
 });
 
-// ---------- manifesting audio ----------
+// ---------- Studio login (private growth dashboard) ----------
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const sign = (exp) => crypto.createHmac('sha256', pay.SECRET).update(`admin:${exp}`).digest('hex');
 
@@ -248,122 +243,6 @@ app.post('/api/admin/login', (req, res) => {
   if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return bad(res, 'Wrong password.', 401);
   const exp = Date.now() + 7 * 86400000;
   res.json({ token: `${exp}.${sign(exp)}` });
-});
-
-// Local and Render: the Studio uploads through the server to the data disk.
-// Vercel: the browser uploads straight to Vercel Blob (no 4.5 MB request limit); the server
-// only hands out a short-lived upload token to a logged-in Studio admin.
-const upload = multer({
-  storage: process.env.VERCEL ? multer.memoryStorage() : multer.diskStorage({
-    destination: audios.UPLOAD_DIR,
-    filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase().replace(/[^.a-z0-9]/g, '')}`),
-  }),
-  limits: { fileSize: (process.env.VERCEL ? 4 : 80) * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => cb(null, /^audio\//.test(file.mimetype)),
-});
-
-app.post('/api/audio/upload-token', async (req, res) => {
-  if (!audios.blobEnabled()) return bad(res, 'Vercel Blob is not connected to this project.', 503);
-  const { handleUpload } = await import('@vercel/blob/client');
-  try {
-    const result = await handleUpload({
-      body: req.body, request: req,
-      onBeforeGenerateToken: async (_pathname, clientPayload) => {
-        if (!adminTokenOk(clientPayload)) throw new Error('Studio login required.');
-        return { allowedContentTypes: ['audio/*'], maximumSizeInBytes: 200 * 1024 * 1024, addRandomSuffix: true };
-      },
-    });
-    res.json(result);
-  } catch (err) {
-    bad(res, err.message, /login/i.test(err.message) ? 401 : 400);
-  }
-});
-
-const BLOB_URL_RE = /^https:\/\/[a-z0-9-]+\.(public|private)\.blob\.vercel-storage\.com\/([^?#]+)/i;
-/** Fields to store for an uploaded Blob file: its URL, path and whether it is private. */
-function blobFields(url) {
-  const m = String(url || '').match(BLOB_URL_RE);
-  return m ? { audioUrl: url, audioPath: decodeURIComponent(m[2]), audioAccess: m[1].toLowerCase() } : null;
-}
-
-function youtubeId(url) {
-  const m = String(url || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/))([\w-]{11})/);
-  return m ? m[1] : null;
-}
-
-function cleanFields(body) {
-  const category = AUDIO_CATEGORIES[body.category] ? body.category : 'self-love';
-  const affirmations = String(body.affirmations || '').split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 60).map((s) => s.slice(0, 200));
-  return {
-    title: String(body.title || '').trim().slice(0, 120),
-    description: String(body.description || '').trim().slice(0, 1500),
-    category,
-    planet: AUDIO_CATEGORIES[category].planet,
-    affirmations,
-    youtubeId: youtubeId(body.youtubeUrl),
-    durationMin: num(body.durationMin, 0, 600),
-    premium: body.premium === true || body.premium === 'on' || body.premium === 'true',
-  };
-}
-
-// Private file links are never sent in lists; players ask /listen for a short-lived link.
-const lockAudio = (s, premium) => {
-  const { audioUrl, audioPath, ...rest } = s;
-  const out = { ...rest, audioUrl: s.audioAccess === 'private' ? null : audioUrl, hasAudio: Boolean(s.audioFile || audioUrl || audioPath) };
-  return s.premium && !premium ? { ...out, audioFile: null, audioUrl: null, youtubeId: null, locked: true } : out;
-};
-app.get('/api/audio', async (req, res) => {
-  const cat = req.query.category;
-  const premium = isPremium(req);
-  res.json((await audios.list()).filter((s) => !cat || s.category === cat).map((s) => lockAudio(s, premium)));
-});
-app.get('/api/audio/:id', async (req, res) => {
-  const s = await audios.get(req.params.id);
-  return s ? res.json(lockAudio(s, isPremium(req))) : bad(res, 'Not found', 404);
-});
-app.get('/api/audio/:id/listen', async (req, res) => {
-  const s = await audios.get(req.params.id);
-  if (!s) return bad(res, 'Not found', 404);
-  if (s.premium && !isPremium(req)) return bad(res, 'This track is part of the Astaara Pass.', 402);
-  try {
-    const url = await audios.playUrl(s);
-    return url ? res.json({ url }) : bad(res, 'This track has no audio file.', 404);
-  } catch (err) {
-    console.error('listen link failed:', err.message);
-    bad(res, 'Could not open this track right now. Please try again.', 502);
-  }
-});
-app.post('/api/audio/:id/play', async (req, res) => {
-  const n = await audios.bump(req.params.id, 'plays');
-  return n === null ? bad(res, 'Not found', 404) : res.json({ plays: n });
-});
-app.post('/api/audio/:id/like', async (req, res) => {
-  const n = await audios.bump(req.params.id, 'likes');
-  return n === null ? bad(res, 'Not found', 404) : res.json({ likes: n });
-});
-
-app.post('/api/audio', requireAdmin, upload.single('audio'), async (req, res) => {
-  const fields = cleanFields(req.body);
-  if (!fields.title) return bad(res, 'Title is required.');
-  const blob = blobFields(req.body.audioUrl);
-  if (process.env.VERCEL && req.file) return bad(res, 'Connect Vercel Blob to upload audio files on Vercel.', 503);
-  if (!req.file && !blob && !fields.youtubeId) return bad(res, 'Upload an audio file or paste a YouTube link.');
-  res.status(201).json(await audios.create({ ...fields, audioFile: req.file?.filename ?? null, ...(blob || {}) }));
-});
-
-app.put('/api/audio/:id', requireAdmin, upload.single('audio'), async (req, res) => {
-  const existing = await audios.get(req.params.id);
-  if (!existing) return bad(res, 'Not found', 404);
-  const fields = cleanFields({ ...existing, ...req.body, affirmations: req.body.affirmations ?? existing.affirmations.join('\n') });
-  if (!req.body.youtubeUrl && existing.youtubeId) fields.youtubeId = existing.youtubeId;
-  if (req.file && !process.env.VERCEL) fields.audioFile = req.file.filename;
-  Object.assign(fields, blobFields(req.body.audioUrl) || {});
-  res.json(await audios.update(req.params.id, fields));
-});
-
-app.delete('/api/audio/:id', requireAdmin, async (req, res) => {
-  const s = await audios.remove(req.params.id);
-  return s ? res.json({ ok: true }) : bad(res, 'Not found', 404);
 });
 
 // ---------- Astaara Pass (payments) ----------
@@ -468,14 +347,14 @@ app.get('/api/cron/notes', async (req, res) => {
 });
 
 app.get('/api/health', (_req, res) => res.json({
-  ok: true, storage: kvMode, uploads: audios.blobEnabled() ? 'blob' : process.env.VERCEL ? 'none' : 'local',
-  ...(kvMode === 'memory' ? { warning: 'No database connected: passes, audio and analytics are not saved. Connect Neon (or Upstash) — see VERCEL.md step 2.' } : {}),
+  ok: true, storage: kvMode,
+  ...(kvMode === 'memory' ? { warning: 'No database connected: passes, notification subscribers and analytics are not saved. Connect Neon (or Upstash) — see VERCEL.md step 2.' } : {}),
 }));
 
 app.use('/api', (_req, res) => bad(res, 'Not found', 404));
 app.use((err, _req, res, _next) => {
   console.error(err);
-  bad(res, err.code === 'LIMIT_FILE_SIZE' ? 'Audio file is too large for a direct upload.' : `Something went wrong on the server: ${err.message}`, 500);
+  bad(res, `Something went wrong on the server: ${err.message}`, 500);
 });
 
 export default app;
