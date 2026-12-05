@@ -1,6 +1,7 @@
 // Astaara client — vanilla JS, no build step.
 import { initCosmos, burst, surge, yantra, portal, reveal, countUp } from './cosmos.js';
 import { startTanpura, stopTanpura, tanpuraOn } from './sound.js';
+import { initLux, ornaments } from './lux.js';
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -437,7 +438,7 @@ function maybeAskInstall(moment) {
 }
 
 // ---------- TODAY ----------
-const JHAROKHA = `<svg viewBox="0 -34 400 674" aria-hidden="true" focusable="false"><defs><linearGradient id="jhFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9b464"/><stop offset=".62" stop-color="#d9b464" stop-opacity=".65"/><stop offset="1" stop-color="#d9b464" stop-opacity="0"/></linearGradient></defs><path class="jh-glass" d="M18.0,640 V244.0 A43.6,43.6 0 0 1 25.3,174.0 A37.5,37.5 0 0 1 47.1,117.6 A34.8,34.8 0 0 1 83.5,74.8 A36.4,36.4 0 0 1 134.5,45.6 A41.8,41.8 0 0 1 200.0,30.0 A41.8,41.8 0 0 1 265.5,45.6 A36.4,36.4 0 0 1 316.5,74.8 A34.8,34.8 0 0 1 352.9,117.6 A37.5,37.5 0 0 1 374.7,174.0 A43.6,43.6 0 0 1 382.0,244.0 V640"/><path class="jh-line" stroke="url(#jhFade)" d="M6.0,640 V236.0 Q6.0,34.0 200.0,6.0 Q394.0,34.0 394.0,236.0 V640"/><path class="jh-line" stroke="url(#jhFade)" d="M18.0,640 V244.0 A43.6,43.6 0 0 1 25.3,174.0 A37.5,37.5 0 0 1 47.1,117.6 A34.8,34.8 0 0 1 83.5,74.8 A36.4,36.4 0 0 1 134.5,45.6 A41.8,41.8 0 0 1 200.0,30.0 A41.8,41.8 0 0 1 265.5,45.6 A36.4,36.4 0 0 1 316.5,74.8 A34.8,34.8 0 0 1 352.9,117.6 A37.5,37.5 0 0 1 374.7,174.0 A43.6,43.6 0 0 1 382.0,244.0 V640"/><path class="jh-inner" stroke="url(#jhFade)" d="M11.0,640 V240.0 Q11.0,42.0 200.0,16.0 Q389.0,42.0 389.0,240.0 V640"/><path class="jh-finial" d="M200,-30 c-7,10 -9,18 0,26 c9,-8 7,-16 0,-26Z M196,-2 h8 v6 h-8Z"/><path class="jh-finial" d="M44,26 l2.2,6 6,2.2 -6,2.2 -2.2,6 -2.2,-6 -6,-2.2 6,-2.2Z"/><path class="jh-finial" d="M356,26 l2.2,6 6,2.2 -6,2.2 -2.2,6 -2.2,-6 -6,-2.2 6,-2.2Z"/><path class="jh-finial" d="M70,70 l2.2,6 6,2.2 -6,2.2 -2.2,6 -2.2,-6 -6,-2.2 6,-2.2Z"/><path class="jh-finial" d="M330,70 l2.2,6 6,2.2 -6,2.2 -2.2,6 -2.2,-6 -6,-2.2 6,-2.2Z"/></svg>`;
+const JHAROKHA = `<svg viewBox="0 -34 400 674" aria-hidden="true" focusable="false"><defs><linearGradient id="jhFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9b464"/><stop offset=".62" stop-color="#d9b464" stop-opacity=".65"/><stop offset="1" stop-color="#d9b464" stop-opacity="0"/></linearGradient></defs><path class="jh-glass" d="M18.0,640 V244.0 A43.6,43.6 0 0 1 25.3,174.0 A37.5,37.5 0 0 1 47.1,117.6 A34.8,34.8 0 0 1 83.5,74.8 A36.4,36.4 0 0 1 134.5,45.6 A41.8,41.8 0 0 1 200.0,30.0 A41.8,41.8 0 0 1 265.5,45.6 A36.4,36.4 0 0 1 316.5,74.8 A34.8,34.8 0 0 1 352.9,117.6 A37.5,37.5 0 0 1 374.7,174.0 A43.6,43.6 0 0 1 382.0,244.0 V640"/><path class="jh-line" stroke="url(#jhFade)" d="M6.0,640 V236.0 Q6.0,34.0 200.0,6.0 Q394.0,34.0 394.0,236.0 V640"/><path class="jh-line" stroke="url(#jhFade)" d="M18.0,640 V244.0 A43.6,43.6 0 0 1 25.3,174.0 A37.5,37.5 0 0 1 47.1,117.6 A34.8,34.8 0 0 1 83.5,74.8 A36.4,36.4 0 0 1 134.5,45.6 A41.8,41.8 0 0 1 200.0,30.0 A41.8,41.8 0 0 1 265.5,45.6 A36.4,36.4 0 0 1 316.5,74.8 A34.8,34.8 0 0 1 352.9,117.6 A37.5,37.5 0 0 1 374.7,174.0 A43.6,43.6 0 0 1 382.0,244.0 V640"/><path class="jh-inner" stroke="url(#jhFade)" d="M11.0,640 V240.0 Q11.0,42.0 200.0,16.0 Q389.0,42.0 389.0,240.0 V640"/><path class="jh-finial" d="M200,-30 c-7,10 -9,18 0,26 c9,-8 7,-16 0,-26Z M196,-2 h8 v6 h-8Z"/><path class="mirror" style="--d:2.93s" d="M7.3,199.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:0.83s" d="M392.7,199.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.76s" d="M11.4,169.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.66s" d="M388.6,169.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.59s" d="M18.1,141.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.49s" d="M381.9,141.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.42s" d="M27.6,116.7 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.32s" d="M372.4,116.7 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:0.25s" d="M39.7,93.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.15s" d="M360.3,93.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.08s" d="M54.5,73.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.98s" d="M345.5,73.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.91s" d="M72.0,55.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.81s" d="M328.0,55.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.74s" d="M92.2,40.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:0.64s" d="M307.8,40.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.57s" d="M115.1,26.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.47s" d="M284.9,26.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.40s" d="M140.7,16.2 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.30s" d="M259.3,16.2 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.23s" d="M169.0,7.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.13s" d="M231.0,7.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.36s" d="M6.0,266.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.63s" d="M394.0,266.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.61s" d="M6.0,312.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:0.87s" d="M394.0,312.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.85s" d="M6.0,358.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.11s" d="M394.0,358.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.09s" d="M6.0,404.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.36s" d="M394.0,404.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:0.34s" d="M6.0,450.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.60s" d="M394.0,450.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.58s" d="M6.0,496.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.84s" d="M394.0,496.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.82s" d="M6.0,542.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.09s" d="M394.0,542.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.07s" d="M6.0,588.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.33s" d="M394.0,588.0 l3,4 -3,4 -3,-4Z"/></svg>`;
 const GLYPH = { Sun: '☉', Moon: '☽', Mars: '♂', Mercury: '☿', Jupiter: '♃', Venus: '♀', Saturn: '♄', Rahu: '☊', Ketu: '☋' };
 const PCOL = { Sun: '#ffb347', Moon: '#e8ecff', Mars: '#ff6b6b', Mercury: '#7ee0b5', Jupiter: '#ffe082', Venus: '#ffb3d1', Saturn: '#8fa8ff', Rahu: '#b388ff', Ketu: '#b0bec5' };
 const ORBIT = { Moon: 116, Sun: 104, Mercury: 93, Venus: 82, Mars: 71, Jupiter: 60, Saturn: 49, Rahu: 38, Ketu: 38 };
@@ -477,10 +478,12 @@ function skyWheel(gochara, moonSign) {
 function ring(score) {
   const r = 64; const c = 2 * Math.PI * r;
   return `<div class="ring"><svg width="150" height="150" viewBox="0 0 150 150">
-    <defs><linearGradient id="rg" x1="0" x2="1"><stop offset="0" stop-color="#b08a3e"/><stop offset="1" stop-color="#d9b464"/></linearGradient></defs>
+    <defs><radialGradient id="rubyG" cx=".35" cy=".3"><stop offset="0" stop-color="#ffb3a6"/><stop offset=".5" stop-color="#b3192f"/><stop offset="1" stop-color="#4a0612"/></radialGradient><linearGradient id="rg" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#7a5418"/><stop offset=".45" stop-color="#f6e2a6"/><stop offset=".7" stop-color="#c9993f"/><stop offset="1" stop-color="#f2d58c"/></linearGradient></defs>
     <circle cx="75" cy="75" r="${r}" stroke="rgba(255,255,255,.08)" stroke-width="12" fill="none"/>
     <circle cx="75" cy="75" r="${r}" stroke="url(#rg)" stroke-width="12" fill="none" stroke-linecap="round"
-      class="arc" stroke-dasharray="${c}" stroke-dashoffset="${c}" data-target="${c * (1 - score / 100)}"/></svg>
+      class="arc" stroke-dasharray="${c}" stroke-dashoffset="${c}" data-target="${c * (1 - score / 100)}"/>
+    <circle class="track-in" cx="75" cy="75" r="54"/>
+    <g class="gem-orbit" data-rot="${score * 3.6}"><circle class="gem" cx="139" cy="75" r="7" fill="url(#rubyG)" stroke="#f2d58c" stroke-width="1.2"/></g></svg>
     <div class="val"><div><b id="scoreNum">0</b><small>Cosmic score</small></div></div></div>`;
 }
 
@@ -535,6 +538,7 @@ function drawToday() {
   $('#view-today').innerHTML = `
   <div class="hero sky-hero">
     <div class="jharokha">${JHAROKHA}</div>
+    ${ornaments()}
     <div class="sky-wheel">${skyWheel(r.gochara, META.rashis.findIndex((x) => x.name === r.moonSign.name))}</div>
     <p class="sky-caption">The sky above you, right now · <span class="muted">your Rashi glows</span></p>
     <div class="date">${p.vara.name} · ${p.tithi.paksha} ${p.tithi.name} · ${fmtDate(new Date())}</div>
@@ -654,6 +658,7 @@ function drawToday() {
   reveal(view);
   requestAnimationFrame(() => requestAnimationFrame(() => {
     const arc = $('.ring .arc', view); if (arc) arc.style.strokeDashoffset = arc.dataset.target;
+    const gem = $('.ring .gem-orbit', view); if (gem) gem.style.transform = `rotate(${gem.dataset.rot}deg)`;
     $$('.bar .fill', view).forEach((f) => { f.style.width = `${f.dataset.w}%`; });
   }));
   countUp($('#scoreNum'), r.scores.overall);
@@ -1000,9 +1005,11 @@ function drawMatch() {
   <div class="card glow match-result reveal">
     <div class="match-names"><span>${esc(A)}</span><span class="match-heart">✦</span><span>${esc(B)}</span></div>
     <div class="ring match-ring"><svg width="150" height="150" viewBox="0 0 150 150">
-      <defs><linearGradient id="mg" x1="0" x2="1"><stop offset="0" stop-color="#c8553d"/><stop offset="1" stop-color="#d9b464"/></linearGradient></defs>
+      <defs><radialGradient id="rubyG2" cx=".35" cy=".3"><stop offset="0" stop-color="#ffb3a6"/><stop offset=".5" stop-color="#b3192f"/><stop offset="1" stop-color="#4a0612"/></radialGradient><linearGradient id="mg" x1="0" x2="1"><stop offset="0" stop-color="#8e2a1c"/><stop offset=".55" stop-color="#c8553d"/><stop offset="1" stop-color="#f2d58c"/></linearGradient></defs>
       <circle cx="75" cy="75" r="64" stroke="rgba(255,255,255,.08)" stroke-width="12" fill="none"/>
-      <circle cx="75" cy="75" r="64" stroke="url(#mg)" stroke-width="12" fill="none" stroke-linecap="round" class="arc" stroke-dasharray="${circ}" stroke-dashoffset="${circ}" data-target="${circ * (1 - r.total / 36)}"/></svg>
+      <circle cx="75" cy="75" r="64" stroke="url(#mg)" stroke-width="12" fill="none" stroke-linecap="round" class="arc" stroke-dasharray="${circ}" stroke-dashoffset="${circ}" data-target="${circ * (1 - r.total / 36)}"/>
+      <circle class="track-in" cx="75" cy="75" r="54"/>
+      <g class="gem-orbit" data-rot="${(r.total / 36) * 360}"><circle class="gem" cx="139" cy="75" r="7" fill="url(#rubyG2)" stroke="#f2d58c" stroke-width="1.2"/></g></svg>
       <div class="val"><div><b id="matchNum">0</b><small>out of 36</small></div></div></div>
     <h2>${esc(r.verdict.label)}</h2>
     <p>${esc(r.verdict.text)}</p>
@@ -1029,6 +1036,7 @@ function drawMatch() {
   requestAnimationFrame(() => {
     box.querySelector('.reveal')?.classList.add('in');
     const arc = $('.match-ring .arc', box); arc.style.strokeDashoffset = arc.dataset.target;
+    const gem = $('.match-ring .gem-orbit', box); gem.style.transform = `rotate(${gem.dataset.rot}deg)`;
     // Guna Milan can end in .5, so count up in half points (countUp() rounds to whole numbers).
     const num = $('#matchNum'); const t0 = performance.now();
     const step = (t) => { const k = Math.min(1, (t - t0) / 1400); num.textContent = String(Math.round(r.total * (1 - (1 - k) ** 3) * 2) / 2); if (k < 1) requestAnimationFrame(step); };
@@ -1687,6 +1695,8 @@ const soundPref = () => store.get('sound', true);
 
 async function boot() {
   initCosmos();
+  initLux();
+  $('.portal')?.insertAdjacentHTML('beforeend', ornaments());
   const gate = portal(() => { if (soundPref()) { startTanpura(); syncSoundBtn(); } });
   $('#soundBtn').onclick = () => {
     if (tanpuraOn()) { stopTanpura(); store.set('sound', false); } else { startTanpura(); store.set('sound', true); }

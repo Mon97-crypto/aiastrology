@@ -22,6 +22,12 @@ Indian miniature paintings and palace ceilings showed the night sky as lapis-laz
 
 - **Type:** Rozha One for display and Mukta for body text. Both cover Latin and Devanagari, so Hindi readings look native.
 - **Signature element:** a gold **jharokha** (a cusped Mughal palace window) frames your live sky on Today, and it is the doorway you step through on the welcome screen.
+- **Materials:** the background is lapis stone with gold pyrite flecks. Gold type and buttons are 24-carat foil whose highlight follows your finger or tilt, and drifts on its own otherwise. Panels are grained lacquer with filigree corners. A ruby sits at the tip of each score ring.
+- **Floating elements** (`public/lux.js`):
+  - gold-leaf flakes that tumble in 3D and flash when they face you,
+  - a star lantern and a crescent with a bell, swaying on gold threads beside the window,
+  - mirror-work that glints along the arch.
+  All of it stops for reduced-motion users, and the moving light is throttled so it stays smooth on phones.
 - **Details:** tab icons are gold line drawings (the Kundli icon is the North-Indian diamond chart, Ask is a diya). Panels have a gold hairline with an inner rule, like a manuscript border.
 
 ## How the astrology works
