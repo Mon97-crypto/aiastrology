@@ -139,6 +139,7 @@ app.get('/api/meta', (_req, res) => {
     pass: { enabled: pay.paywallEnabled(), price: pay.PRICE_PAISE / 100, days: pay.PASS_DAYS },
     push: { enabled: notify.pushEnabled(), key: notify.pushEnabled() ? notify.publicKey() : null },
     uploads: audios.blobEnabled() ? 'blob' : process.env.VERCEL ? 'none' : 'local',
+    blobAccess: audios.blobAccess(),
     rashis: RASHIS, nakshatras: NAKSHATRAS.map((n) => ({ name: n.name, lord: n.lord })),
     cities: INDIAN_CITIES, categories: AUDIO_CATEGORIES, planets: PLANETS,
   });
@@ -272,7 +273,12 @@ app.post('/api/audio/upload-token', async (req, res) => {
   }
 });
 
-const BLOB_URL_RE = /^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\//i;
+const BLOB_URL_RE = /^https:\/\/[a-z0-9-]+\.(public|private)\.blob\.vercel-storage\.com\/([^?#]+)/i;
+/** Fields to store for an uploaded Blob file: its URL, path and whether it is private. */
+function blobFields(url) {
+  const m = String(url || '').match(BLOB_URL_RE);
+  return m ? { audioUrl: url, audioPath: decodeURIComponent(m[2]), audioAccess: m[1].toLowerCase() } : null;
+}
 
 function youtubeId(url) {
   const m = String(url || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/))([\w-]{11})/);
@@ -294,7 +300,12 @@ function cleanFields(body) {
   };
 }
 
-const lockAudio = (s, premium) => (s.premium && !premium ? { ...s, audioFile: null, audioUrl: null, youtubeId: null, locked: true } : s);
+// Private file links are never sent in lists; players ask /listen for a short-lived link.
+const lockAudio = (s, premium) => {
+  const { audioUrl, audioPath, ...rest } = s;
+  const out = { ...rest, audioUrl: s.audioAccess === 'private' ? null : audioUrl, hasAudio: Boolean(s.audioFile || audioUrl || audioPath) };
+  return s.premium && !premium ? { ...out, audioFile: null, audioUrl: null, youtubeId: null, locked: true } : out;
+};
 app.get('/api/audio', async (req, res) => {
   const cat = req.query.category;
   const premium = isPremium(req);
@@ -303,6 +314,18 @@ app.get('/api/audio', async (req, res) => {
 app.get('/api/audio/:id', async (req, res) => {
   const s = await audios.get(req.params.id);
   return s ? res.json(lockAudio(s, isPremium(req))) : bad(res, 'Not found', 404);
+});
+app.get('/api/audio/:id/listen', async (req, res) => {
+  const s = await audios.get(req.params.id);
+  if (!s) return bad(res, 'Not found', 404);
+  if (s.premium && !isPremium(req)) return bad(res, 'This track is part of the Astaara Pass.', 402);
+  try {
+    const url = await audios.playUrl(s);
+    return url ? res.json({ url }) : bad(res, 'This track has no audio file.', 404);
+  } catch (err) {
+    console.error('listen link failed:', err.message);
+    bad(res, 'Could not open this track right now. Please try again.', 502);
+  }
 });
 app.post('/api/audio/:id/play', async (req, res) => {
   const n = await audios.bump(req.params.id, 'plays');
@@ -316,10 +339,10 @@ app.post('/api/audio/:id/like', async (req, res) => {
 app.post('/api/audio', requireAdmin, upload.single('audio'), async (req, res) => {
   const fields = cleanFields(req.body);
   if (!fields.title) return bad(res, 'Title is required.');
-  const audioUrl = BLOB_URL_RE.test(String(req.body.audioUrl || '')) ? String(req.body.audioUrl) : null;
+  const blob = blobFields(req.body.audioUrl);
   if (process.env.VERCEL && req.file) return bad(res, 'Connect Vercel Blob to upload audio files on Vercel.', 503);
-  if (!req.file && !audioUrl && !fields.youtubeId) return bad(res, 'Upload an audio file or paste a YouTube link.');
-  res.status(201).json(await audios.create({ ...fields, audioFile: req.file?.filename ?? null, audioUrl }));
+  if (!req.file && !blob && !fields.youtubeId) return bad(res, 'Upload an audio file or paste a YouTube link.');
+  res.status(201).json(await audios.create({ ...fields, audioFile: req.file?.filename ?? null, ...(blob || {}) }));
 });
 
 app.put('/api/audio/:id', requireAdmin, upload.single('audio'), async (req, res) => {
@@ -328,7 +351,7 @@ app.put('/api/audio/:id', requireAdmin, upload.single('audio'), async (req, res)
   const fields = cleanFields({ ...existing, ...req.body, affirmations: req.body.affirmations ?? existing.affirmations.join('\n') });
   if (!req.body.youtubeUrl && existing.youtubeId) fields.youtubeId = existing.youtubeId;
   if (req.file && !process.env.VERCEL) fields.audioFile = req.file.filename;
-  if (BLOB_URL_RE.test(String(req.body.audioUrl || ''))) fields.audioUrl = String(req.body.audioUrl);
+  Object.assign(fields, blobFields(req.body.audioUrl) || {});
   res.json(await audios.update(req.params.id, fields));
 });
 

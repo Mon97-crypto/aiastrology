@@ -1428,14 +1428,21 @@ function openPlayer(s) {
     <h2>${esc(s.title)}</h2>
     <p class="small muted">${esc(META.categories[s.category]?.label)} · ruled by ${s.planet} · ${esc(META.planets[s.planet]?.mantra || '')}</p>
     ${s.youtubeId ? `<div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(s.youtubeId)}" title="${esc(s.title)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>` : ''}
-    ${s.audioUrl || s.audioFile ? `<audio controls preload="metadata" src="${esc(s.audioUrl || `/media/${encodeURIComponent(s.audioFile)}`)}"></audio>` : ''}
+    ${s.hasAudio && !s.locked ? '<audio controls preload="metadata"></audio>' : ''}
     ${s.description ? `<p>${esc(s.description)}</p>` : ''}
     ${s.affirmations?.length ? `<details><summary>Affirmations in this track (${s.affirmations.length})</summary><ul class="list">${s.affirmations.map((a) => `<li data-icon="✦">${esc(a)}</li>`).join('')}</ul></details>` : ''}
     <p class="small muted">Best time: during ${s.planet} hora or on ${META.planets[s.planet]?.day}. Listen at low volume, never while driving.</p>
     <div class="btn-row"><button class="btn" id="likeBtn" ${liked.includes(s.id) ? 'disabled' : ''}>♥ ${liked.includes(s.id) ? 'Loved' : 'Love it'}</button><button class="btn" id="closePlayer">Close</button></div>`;
   let counted = false;
   const count = () => { if (!counted) { counted = true; api(`/api/audio/${s.id}/play`, { method: 'POST' }).catch(() => {}); } };
-  $('audio', dlg)?.addEventListener('play', count);
+  const audio = $('audio', dlg);
+  audio?.addEventListener('play', count);
+  if (audio) {
+    // Private files get a fresh, short-lived link each time the player opens.
+    api(`/api/audio/${s.id}/listen`)
+      .then(({ url }) => { audio.src = url; })
+      .catch((e) => { audio.insertAdjacentHTML('afterend', `<p class="error small">${esc(e.message)}</p>`); });
+  }
   if (s.youtubeId) setTimeout(count, 15000);
   $('#likeBtn').onclick = async () => {
     try { await api(`/api/audio/${s.id}/like`, { method: 'POST' }); store.set('liked', [...liked, s.id]); $('#likeBtn').disabled = true; $('#likeBtn').textContent = '♥ Loved'; } catch { /* ignore */ }
@@ -1603,7 +1610,7 @@ async function renderStudio() {
         // Straight from the browser to Vercel Blob, so large files never pass through the server.
         const { upload } = await import('/vendor/blob-upload.js');
         const blob = await upload(`audio/${file.name.replace(/[^\w.-]+/g, '-')}`, file, {
-          access: 'public', handleUploadUrl: '/api/audio/upload-token', clientPayload: token, multipart: file.size > 20 * 1024 * 1024,
+          access: META.blobAccess || 'private', handleUploadUrl: '/api/audio/upload-token', clientPayload: token, multipart: file.size > 20 * 1024 * 1024,
           onUploadProgress: ({ percentage }) => { btn.textContent = `Uploading… ${Math.round(percentage)}%`; },
         });
         form.delete('audio');

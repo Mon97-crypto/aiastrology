@@ -19,7 +19,7 @@ Astaara runs on Vercel as a static site plus one server function. The static fil
    - **Upstash:** Storage → Create → **Upstash → Redis**, free plan. It adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
 
    If both are connected, Upstash is used.
-2. **Storage → Create → Blob.** Connect it to this project. It adds `BLOB_READ_WRITE_TOKEN` automatically.
+2. **Storage → Create → Blob.** Connect it to this project. It adds `BLOB_READ_WRITE_TOKEN` automatically. A **Private** store (the default) is recommended: listeners get a signed link that expires after 6 hours, and premium tracks only get a link with an active Astaara Pass. If you made a **Public** store, add `BLOB_ACCESS=public`.
 
 ## 3. Environment variables (Settings → Environment Variables)
 
@@ -54,6 +54,6 @@ Settings → Domains → add `astaara.in` (or yours) and follow the DNS steps. H
 ## Good to know
 - **Neon free tier:** 0.5 GB storage, which is plenty for passes, subscribers and analytics for a long time. Neon pauses when idle, so the first request after a quiet spell takes about a second longer.
 - **Upstash free tier:** 500k commands a month. Each app open or analytics event uses a handful. Around 2–3k daily users, move to pay-as-you-go (about $0.20 per 100k commands).
-- **Premium audio on Blob** lives at long, unguessable public URLs. The app only shows them to pass holders, but a link a pass holder shares will keep working.
+- **Audio links:** with a private Blob store, nobody gets a permanent link. Each time the player opens, the server checks the pass and issues a link that expires in 6 hours.
 - **Local runs and Render** still work unchanged. Without `KV_REST_API_URL`, everything is stored in `DATA_DIR/kv.json` and uploads go to `DATA_DIR/uploads`.
 - **Updating the upload helper:** `public/vendor/blob-upload.js` is a pre-built browser bundle of `@vercel/blob/client`. Run `npm run build:blob-client` after upgrading `@vercel/blob`.
