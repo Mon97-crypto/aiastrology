@@ -9,6 +9,7 @@ import { aiEnabled, narrate, answerQuestion } from './lib/ai.js';
 import * as store from './lib/store.js';
 import { dailyCard, publicCard } from './lib/tarot.js';
 import * as pay from './lib/payments.js';
+import * as notify from './lib/notify.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -115,6 +116,7 @@ app.get('/api/meta', (_req, res) => {
   res.json({
     aiEnabled: aiEnabled(),
     pass: { enabled: pay.paywallEnabled(), price: pay.PRICE_PAISE / 100, days: pay.PASS_DAYS },
+    push: { enabled: notify.pushEnabled(), key: notify.pushEnabled() ? notify.publicKey() : null },
     rashis: RASHIS, nakshatras: NAKSHATRAS.map((n) => ({ name: n.name, lord: n.lord })),
     cities: INDIAN_CITIES, categories: SUBLIMINAL_CATEGORIES, planets: PLANETS,
   });
@@ -151,6 +153,7 @@ app.post('/api/today', async (req, res) => {
       narrative = await narrate(reading, { name: String(req.body.name || '').slice(0, 40), lang });
     }
     reading.tarot = publicCard(card, premium);
+    reading.natal = { moonSign: p.profile.moonSign, nakshatra: p.profile.nakshatra ?? null };
     res.json({ reading, narrative, aiEnabled: aiEnabled(), premium });
   } catch (err) {
     bad(res, err.message);
@@ -322,6 +325,33 @@ app.post('/api/pass/restore', (req, res) => {
   res.json({ token: pay.issueToken(pass), expiresAt: pass.expiresAt });
 });
 
+// ---------- Astaara the friend (home-screen push notifications) ----------
+const hits = new Map();
+function limited(req, name, max) {
+  const key = `${name}:${new Date().toISOString().slice(0, 10)}:${req.ip}`;
+  const n = (hits.get(key) || 0) + 1;
+  if (hits.size > 50000) hits.clear();
+  hits.set(key, n);
+  return n > max;
+}
+
+app.post('/api/push/subscribe', async (req, res) => {
+  if (!notify.pushEnabled()) return bad(res, 'Notifications are switched off on this server.', 404);
+  if (limited(req, 'push-sub', 60)) return bad(res, 'Too many requests, try again tomorrow.', 429);
+  try {
+    const sub = notify.upsert(req.body);
+    if (req.body.welcome && !limited(req, 'push-welcome', 5)) await notify.sendWelcome(sub);
+    res.json({ ok: true, cadence: sub.cadence });
+  } catch (err) {
+    bad(res, err.message);
+  }
+});
+
+app.post('/api/push/unsubscribe', (req, res) => {
+  notify.remove(req.body?.endpoint);
+  res.json({ ok: true });
+});
+
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
 app.use('/api', (_req, res) => bad(res, 'Not found', 404));
@@ -335,5 +365,7 @@ app.listen(PORT, () => {
   console.log(`✨ Astaara running on http://localhost:${PORT}`);
   console.log(`   AI Jyotishi: ${aiEnabled() ? 'on' : 'off (set ANTHROPIC_API_KEY to enable)'}`);
   console.log(`   Studio: ${ADMIN_PASSWORD ? 'enabled at /#studio' : 'disabled (set ADMIN_PASSWORD to enable)'}`);
+  notify.startScheduler();
+  console.log(`   Friend notifications: ${notify.pushEnabled() ? `on (${notify.stats().subscribers} subscribed)` : 'off (PUSH=off)'}`);
   console.log(`   Astaara Pass paywall: ${pay.paywallEnabled() ? `on (₹${pay.PRICE_PAISE / 100} / ${pay.PASS_DAYS} days)` : 'off — everything unlocked (set RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET)'}`);
 });

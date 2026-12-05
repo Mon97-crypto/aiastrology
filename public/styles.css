@@ -513,3 +513,14 @@ dialog.paywall { max-width: 520px; }
   .pass-btn { padding: 5px 9px; font-size: .72rem; }
   .streak { padding: 3px 8px; font-size: .78rem; }
 }
+
+/* Astaara the friend: home-screen notes invite */
+.friend { position: relative; text-align: center; overflow: hidden;
+  background: linear-gradient(160deg, rgba(255, 179, 209, .12), rgba(91, 42, 140, .22)); border-color: rgba(255, 179, 209, .35); }
+.friend h3 { margin: 4px 0 6px; text-align: center; }
+.friend p { margin: 6px auto 12px; max-width: 34em; }
+.friend .btn-row { justify-content: center; }
+.friend-orb { font-size: 2.4rem; line-height: 1; margin: 2px auto 6px; animation: hover-card 4s ease-in-out infinite; filter: drop-shadow(0 0 14px rgba(255, 179, 209, .6)); }
+.friend-steps { padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .05); border: 1px dashed var(--line); }
+.kbd { display: inline-block; padding: 0 6px; border-radius: 6px; border: 1px solid var(--line); background: rgba(255, 255, 255, .08); font-size: .85em; }
+@media (prefers-reduced-motion: reduce) { .friend-orb { animation: none; } }

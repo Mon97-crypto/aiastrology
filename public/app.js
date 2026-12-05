@@ -140,6 +140,9 @@ function openOnboarding() {
     }
     if (profile.mode === 'rashi') { f.elements.moonSign.value = profile.moonSign; f.elements.nakshatra.value = profile.nakshatra ?? ''; }
   }
+  const notesOk = META.push?.enabled && pushSupported() && isInstalled();
+  $('#notesField').hidden = !notesOk;
+  if (notesOk) { const n = store.get('notes'); f.elements.notes.value = n?.on && Notification.permission === 'granted' ? n.cadence : 'off'; }
   $('#onboardError').hidden = true;
   $('#onboard').showModal();
 }
@@ -169,11 +172,137 @@ function saveOnboarding(e) {
     next.moonSign = Number(f.elements.moonSign.value);
     next.nakshatra = f.elements.nakshatra.value === '' ? '' : Number(f.elements.nakshatra.value);
   }
+  if (!$('#notesField').hidden) {
+    // Runs inside the tap on "Reveal my day", so the permission prompt is allowed.
+    const want = f.elements.notes.value; const prev = store.get('notes');
+    if (want === 'off' && prev?.on) disableNotes();
+    else if (want !== 'off' && (!prev?.on || prev.cadence !== want || Notification.permission !== 'granted')) {
+      enableNotes(want, !prev?.on).then((ok) => toast(ok ? 'Astaara will send you little notes 💌' : 'Allow notifications for Astaara in your phone settings first')).catch(() => {});
+    }
+  }
   profile = next;
   store.set('profile', profile);
   $('#onboard').close();
   lastReading = null;
   if (!location.hash || location.hash === '#today') route(); else location.hash = '#today';
+}
+
+// ---------- ASTAARA THE FRIEND (notes for people who add the app to their home screen) ----------
+const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let installPrompt = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; refreshFriendCard(); });
+addEventListener('appinstalled', () => { installPrompt = null; refreshFriendCard(); });
+
+function keyBytes(b64) {
+  const s = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(s, (c) => c.charCodeAt(0));
+}
+
+function friendPayload(extra = {}) {
+  const natal = lastReading?.reading?.natal || {};
+  const nak = natal.nakshatra ?? (profile?.nakshatra === '' ? null : profile?.nakshatra);
+  return {
+    name: profile?.name, lang: profile?.lang, place: profile?.place,
+    moonSign: natal.moonSign ?? profile?.moonSign, nakshatra: nak,
+    streak: store.get('streak', { count: 0 }).count, cadence: store.get('notes')?.cadence, ...extra,
+  };
+}
+
+async function pushSubscription() {
+  const reg = await navigator.serviceWorker.ready;
+  return (await reg.pushManager.getSubscription())
+    || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(META.push.key) });
+}
+
+/** Must be called straight from a tap: the permission prompt needs a user gesture. */
+async function enableNotes(cadence = 'friendly', welcome = true) {
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') return false;
+  const sub = await pushSubscription();
+  store.set('notes', { on: true, cadence });
+  await api('/api/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON(), ...friendPayload({ cadence }), welcome } });
+  return true;
+}
+
+async function disableNotes() {
+  store.set('notes', { on: false, cadence: 'off' });
+  try {
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (sub) { await api('/api/push/unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint } }).catch(() => {}); await sub.unsubscribe(); }
+  } catch { /* already gone */ }
+}
+
+/** On every open, tell Astaara you came by (streak, city, sign) so tonight's note fits your day. */
+async function syncNotes() {
+  if (!META.push?.enabled || !pushSupported() || !store.get('notes')?.on || Notification.permission !== 'granted') return;
+  try {
+    const sub = await pushSubscription();
+    await api('/api/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON(), ...friendPayload() } });
+  } catch { /* offline: try next time */ }
+}
+
+function friendCard() {
+  if (!META.push?.enabled || (store.get('friendSnooze') || 0) > Date.now()) return '';
+  const notes = store.get('notes');
+  if (isInstalled()) {
+    if (!pushSupported() || notes?.on || notes?.cadence === 'off' || Notification.permission === 'denied') return '';
+    return `<div class="card friend glow" id="friendCard">
+      <div class="friend-orb" aria-hidden="true">💌</div>
+      <div class="eyebrow">Astaara wants to be your friend</div>
+      <h3>Can I send you little notes? 🥺</h3>
+      <p>A good-morning with your stars, a love note at lunch, a tiny check-in in the evening and a goodnight. Never spam.</p>
+      <div class="btn-row"><button class="btn primary" id="friendYes">Yes, send me love notes 💫</button><button class="btn small" id="friendLater">Maybe later</button></div>
+      <p class="small muted">To write them, Astaara keeps your first name, city, Moon sign and streak on our server. Change or stop them any time in ☸.</p>
+    </div>`;
+  }
+  if (!pushSupported() && !isIOS()) return '';
+  const how = isIOS()
+    ? 'Open this page in <b>Safari</b>, tap <b>Share</b> <span class="kbd">⬆︎</span> and choose <b>Add to Home Screen</b> ➕'
+    : 'Tap your browser menu <span class="kbd">⋮</span> and choose <b>Add to Home screen</b> or <b>Install app</b>';
+  return `<div class="card friend" id="friendCard">
+    <div class="friend-orb" aria-hidden="true">📲</div>
+    <div class="eyebrow">Make Astaara your friend</div>
+    <h3>Add me to your Home Screen 💫</h3>
+    <p>…and I'll send you cute good-mornings, affirmations and goodnights, written from your own stars.</p>
+    ${installPrompt ? '<div class="btn-row"><button class="btn primary" id="friendInstall">Add Astaara to Home Screen</button><button class="btn small" id="friendLater">Not now</button></div>'
+      : `<p class="friend-steps">${how}</p><button class="btn small" id="friendLater">Not now</button>`}
+  </div>`;
+}
+
+function wireFriend() {
+  const card = $('#friendCard');
+  if (!card) return;
+  $('#friendLater', card)?.addEventListener('click', () => { store.set('friendSnooze', Date.now() + 3 * 86400000); card.remove(); });
+  $('#friendInstall', card)?.addEventListener('click', async () => {
+    installPrompt?.prompt();
+    const choice = await installPrompt?.userChoice.catch(() => null);
+    installPrompt = null;
+    if (choice?.outcome === 'accepted') card.innerHTML = '<div class="friend-orb">🌙</div><h3>Yay! Open me from your Home Screen</h3><p>Then I can say good morning tomorrow 💌</p>';
+    else refreshFriendCard();
+  });
+  $('#friendYes', card)?.addEventListener('click', (e) => {
+    const btn = e.currentTarget; btn.disabled = true;
+    enableNotes('friendly').then((ok) => {
+      if (ok) {
+        const rr = btn.getBoundingClientRect(); burst(rr.left + rr.width / 2, rr.top + rr.height / 2, { count: 70, power: 6 });
+        card.innerHTML = '<div class="friend-orb">💫</div><h3>We\'re friends now 🥹</h3><p>Check your notifications — I just said hi. See you tomorrow morning ☀️</p>';
+      } else {
+        store.set('notes', { on: false, cadence: 'off' });
+        card.innerHTML = '<p class="muted">No worries 💛 If you change your mind, turn notes on in ☸ settings (and allow notifications for Astaara in your phone\'s Settings).</p>';
+      }
+    }).catch((err) => { btn.disabled = false; toast(err.message || 'Could not turn on notes'); });
+  });
+}
+
+function refreshFriendCard() {
+  const card = $('#friendCard');
+  if (!card || !META) return;
+  const html = friendCard();
+  if (!html) { card.remove(); return; }
+  card.outerHTML = html;
+  wireFriend();
 }
 
 // ---------- TODAY ----------
@@ -243,6 +372,7 @@ async function renderToday() {
       const { reading, premium } = await api('/api/today', { method: 'POST', body: requestBody() });
       PREMIUM = premium; updatePassBadge();
       lastReading = { reading, narrative: null, day: fmtDate(new Date()) };
+      syncNotes();
     } catch (e) {
       view.innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p><button class="btn" onclick="location.reload()">Try again</button></div>`;
       return;
@@ -294,6 +424,8 @@ function drawToday() {
   </div>
 
   ${tarotSection(r.tarot)}
+
+  ${friendCard()}
 
   ${r.festivals.length ? `<div class="card"><h3>🪔 Special today</h3><ul class="list">${r.festivals.map((f) => `<li data-icon="✦">${esc(f)}</li>`).join('')}</ul></div>` : ''}
 
@@ -392,6 +524,7 @@ function drawToday() {
   countUp($('#scoreNum'), r.scores.overall);
 
   wireTarot(r.tarot);
+  wireFriend();
 
   // Japa counter
   $('#japaBtn').onclick = () => {
@@ -1125,6 +1258,7 @@ async function boot() {
   $('#profileBtn').onclick = openOnboarding;
   window.addEventListener('hashchange', route);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'open') location.href = e.data.url; });
   await gate;
   route();
 }

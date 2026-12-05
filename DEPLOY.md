@@ -16,6 +16,7 @@ Render runs Node apps without any server admin, gives you free HTTPS, and has a 
    |---|---|
    | `ADMIN_PASSWORD` | Make one up. You type it into `/#studio` to post subliminals. |
    | `ANTHROPIC_API_KEY` | console.anthropic.com → API keys. Add credit and set a monthly spend limit. |
+   | `VAPID_SUBJECT` | `mailto:` plus your support email. iPhones won't deliver Astaara's notes without a real contact. |
    | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Step 3. Leave them blank at first; the app runs fully unlocked until they are set. |
 4. Click **Apply**. In about 2 minutes you have a live URL at `https://astaara.onrender.com`.
 
@@ -56,6 +57,7 @@ Settings: `PASS_PRICE_PAISE=59900` and `PASS_DAYS=30` (for a ₹149 weekly pass,
 - [ ] Set an Anthropic monthly spend limit (console → Limits) so a viral day can't surprise you.
 - [ ] Add your GSTIN to Razorpay once your turnover nears ₹20 lakh/year. Below that you don't need GST registration for services within India.
 - [ ] Open the site on your own phone and tap **Add to Home Screen**. It installs like an app, with the icon and full screen.
+- [ ] On your own phone: add Astaara to the Home Screen, open it from there, tap **Yes, send me love notes**, and check that the "Hi! It's Astaara 💫" welcome arrives. On iPhone this needs iOS 16.4 or newer.
 - [ ] Check `https://your-domain/api/health`. It should show `{"ok":true}`.
 
 ## 5. Backups

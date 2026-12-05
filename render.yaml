@@ -20,6 +20,8 @@ services:
         sync: false            # you will be asked for these in the dashboard
       - key: ANTHROPIC_API_KEY
         sync: false
+      - key: VAPID_SUBJECT     # e.g. mailto:support@astaara.in — needed for iPhone notifications
+        sync: false
       - key: RAZORPAY_KEY_ID
         sync: false
       - key: RAZORPAY_KEY_SECRET

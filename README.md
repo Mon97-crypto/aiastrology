@@ -38,6 +38,23 @@ Tests (`npm test`) check the engine against real almanac dates: the Ram Mandir m
 
 Payments are one-time Razorpay orders: no auto-debit, verified by signature on the server, and restorable with email and payment ID. The paywall only switches on when `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are set. **See [DEPLOY.md](DEPLOY.md) for hosting, domain and Razorpay activation.** Policy pages are at `/legal.html`; fill in your details before going live.
 
+## Astaara, your friend (home-screen notes)
+
+When someone adds Astaara to their home screen, the Today page asks: *"Can I send you little notes? 🥺"*. If they say yes, Astaara sends Web Push notifications in their own time zone (`lib/friend.js`, `lib/notify.js`):
+
+| When (local) | What |
+|---|---|
+| ~7:30 am | Good morning with their actual sky: Chandrashtama warnings, festivals, a bright or slow day, and "your tarot card is waiting" |
+| ~12:45 pm | Today's affirmation as a love note, or a Rahu Kaal heads-up before it starts |
+| ~6:30 pm | A cute check-in (water, breathing, Sound Bath), or "Venus hour at 7:10 pm, text someone you like 😉" |
+| ~9:30 pm | Goodnight and "proud of you" if they visited today; otherwise "Astaara missed you 🥺", and their 🔥 streak ends at midnight |
+
+- Each person gets a random 0–25 minute offset, so notes feel human and the load is spread out. Lines vary day to day, in English or Hinglish (Hindi readers get Hinglish).
+- "Gentle" mode sends only the morning and goodnight notes. Notes can be changed or switched off in ☸.
+- They are free for everyone, because they are the habit that keeps people coming back to the Astaara Pass.
+- Phones: Android (Chrome) works anywhere. iPhone needs iOS 16.4+ and the app opened from the home screen.
+- VAPID keys are generated once into `DATA_DIR/.vapid.json`. Keep that disk, or every subscription breaks. Set `VAPID_SUBJECT` to your real email.
+
 ## Engagement loop
 
 Daily 🔥 streak with milestones (3, 7, 27 nakshatras, 108 = a full mala) · cosmic score ring · live countdowns (Moon's next sign change, the current hora) · japa counter · "Everyone's day" grid for checking on friends · WhatsApp-ready share card · a daily subliminal matched to the planet you need · installable as an app (PWA).

@@ -8,6 +8,11 @@
   <meta name="theme-color" content="#0d0b1f">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Astaara">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Tiro+Devanagari+Hindi&display=swap" rel="stylesheet">
@@ -109,6 +114,13 @@
       </div>
 
       <label>Where are you today? <select name="city"></select></label>
+      <label id="notesField" hidden>💌 Little notes from Astaara
+        <select name="notes">
+          <option value="friendly">Friendly — morning, a love note, a check-in, goodnight</option>
+          <option value="gentle">Gentle — just good morning and goodnight</option>
+          <option value="off">Off</option>
+        </select>
+      </label>
       <label>Reading language
         <select name="lang">
           <option value="english">English</option>
