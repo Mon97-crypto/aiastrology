@@ -39,15 +39,15 @@ test('people can be given by birth date or by Rashi and star', () => {
   assert.equal(personFrom({ moonSign: 0, nakshatra: 20 }).sign, 9); // Uttara Ashadha cannot be in Mesha → fixed
 });
 
-test('analytics counts devices, sources and next-day retention', () => {
+test('analytics counts devices, sources and next-day retention', async () => {
   const d0 = new Date('2026-12-01T06:00:00Z'); const d1 = new Date('2026-12-02T06:00:00Z');
-  assert.equal(analytics.track('bad id!', 'app_open'), false);
-  assert.equal(analytics.track('aaaaaaaaaaaaaaaa', 'not_an_event'), false);
-  analytics.track('aaaaaaaaaaaaaaaa', 'app_open', { k: 'browser', source: 'instagram' }, d0);
-  analytics.track('aaaaaaaaaaaaaaaa', 'app_open', { k: 'browser' }, d0);
-  analytics.track('bbbbbbbbbbbbbbbb', 'app_open', { source: 'whatsapp' }, d0);
-  analytics.track('aaaaaaaaaaaaaaaa', 'tarot_flip', {}, d1);
-  const r = analytics.report(new Date('2026-12-02T10:00:00Z'));
+  assert.equal(await analytics.track('bad id!', 'app_open'), false);
+  assert.equal(await analytics.track('aaaaaaaaaaaaaaaa', 'not_an_event'), false);
+  await analytics.track('aaaaaaaaaaaaaaaa', 'app_open', { k: 'browser', source: 'instagram' }, d0);
+  await analytics.track('aaaaaaaaaaaaaaaa', 'app_open', { k: 'browser' }, d0);
+  await analytics.track('bbbbbbbbbbbbbbbb', 'app_open', { source: 'whatsapp' }, d0);
+  await analytics.track('aaaaaaaaaaaaaaaa', 'tarot_flip', {}, d1);
+  const r = await analytics.report(new Date('2026-12-02T10:00:00Z'));
   const day0 = r.series.find((d) => d.date === '2026-12-01');
   assert.equal(day0.active, 2);
   assert.equal(day0.newUsers, 2);

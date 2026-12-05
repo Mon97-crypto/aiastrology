@@ -1,5 +1,7 @@
 # Taking Astaara live
 
+> **Deploying on Vercel?** Follow [VERCEL.md](VERCEL.md) for hosting. The domain, Razorpay and launch-checklist steps below apply to both.
+
 There are about 6 steps, and most people finish in one evening. All you need is a GitHub account, a card or UPI to pay for hosting, and your PAN and bank details for Razorpay.
 
 ## 1. Host the app on Render (recommended, about $7–8/month)
@@ -9,12 +11,12 @@ Render runs Node apps without any server admin, gives you free HTTPS, and has a 
 1. Sign up at render.com with your GitHub account.
 2. Go to **New → Blueprint** and pick the `aiastrology` repository. Render reads `render.yaml` and creates:
    - a **Starter** web service in Singapore (always on, so there is no cold start for your users),
-   - a 5 GB **persistent disk** at `/var/data` for your subliminal audio, posts and Astaara Pass records,
+   - a 5 GB **persistent disk** at `/var/data` for your manifesting audio, posts and Astaara Pass records,
    - a random `SESSION_SECRET`.
 3. Render then asks for the secret values:
    | Key | Where to get it |
    |---|---|
-   | `ADMIN_PASSWORD` | Make one up. You type it into `/#studio` to post subliminals. |
+   | `ADMIN_PASSWORD` | Make one up. You type it into `/#studio` to post manifesting audio. |
    | `ANTHROPIC_API_KEY` | console.anthropic.com → API keys. Add credit and set a monthly spend limit. |
    | `VAPID_SUBJECT` | `mailto:` plus your support email. iPhones won't deliver Astaara's notes without a real contact. |
    | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Step 3. Leave them blank at first; the app runs fully unlocked until they are set. |
@@ -53,7 +55,7 @@ Settings: `PASS_PRICE_PAISE=59900` and `PASS_DAYS=30` (for a ₹149 weekly pass,
 
 ## 4. Before you announce it
 
-- [ ] Post at least 6–10 subliminals in `/#studio` and mark the best half **Premium**. Free users need something good to taste first.
+- [ ] Post at least 6–10 manifesting audio in `/#studio` and mark the best half **Premium**. Free users need something good to taste first.
 - [ ] Set an Anthropic monthly spend limit (console → Limits) so a viral day can't surprise you.
 - [ ] Add your GSTIN to Razorpay once your turnover nears ₹20 lakh/year. Below that you don't need GST registration for services within India.
 - [ ] Open the site on your own phone and tap **Add to Home Screen**. It installs like an app, with the icon and full screen.
@@ -62,7 +64,7 @@ Settings: `PASS_PRICE_PAISE=59900` and `PASS_DAYS=30` (for a ₹149 weekly pass,
 
 ## 5. Backups
 
-Everything is in the disk folder. Once a week, use Render's shell (or `scp` on a VPS) to download `passes.json`, `subliminals.json` and `uploads/`. When you pass a few thousand users, move audio to Cloudflare R2 and passes to Postgres. The code keeps all storage in `lib/store.js` and `lib/payments.js`, which makes that swap straightforward.
+Everything is in the disk folder. Once a week, use Render's shell (or `scp` on a VPS) to download `passes.json`, `manifesting audio.json` and `uploads/`. When you pass a few thousand users, move audio to Cloudflare R2 and passes to Postgres. The code keeps all storage in `lib/store.js` and `lib/payments.js`, which makes that swap straightforward.
 
 ## 6. Running costs at a glance
 

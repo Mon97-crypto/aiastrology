@@ -1,0 +1,54 @@
+# Deploying Astaara on Vercel
+
+Astaara runs on Vercel as a static site plus one server function. The static files in `public/` are served by Vercel's CDN, and every `/api/*` request runs the Express app in `api/index.js`. Three Vercel add-ons give it what a normal server keeps on its own disk.
+
+| What | Vercel product | Why |
+|---|---|---|
+| Passes, notification subscribers, analytics, the audio library, keys | **Upstash for Redis** (Marketplace, free tier) | Vercel functions have no permanent disk |
+| Manifesting audio files | **Vercel Blob** | Files upload straight from the Studio, up to 200 MB (no 4.5 MB request limit) |
+| Astaara's notes | **A call to `/api/cron/notes` every 10 minutes** | Vercel functions can't run a background timer |
+
+## 1. Import the project
+1. Go to vercel.com → **Add New → Project** and import the GitHub repo.
+2. The settings come from `vercel.json`. Framework preset should be **Other**, with no build command and `public` as the output directory.
+3. Don't deploy yet. Add storage first.
+
+## 2. Add storage (about 2 minutes)
+1. **Storage → Create → Upstash (Marketplace) → Redis.** Choose the free plan and connect it to this project. It adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` automatically.
+2. **Storage → Create → Blob.** Connect it to this project. It adds `BLOB_READ_WRITE_TOKEN` automatically.
+
+## 3. Environment variables (Settings → Environment Variables)
+
+| Name | Value |
+|---|---|
+| `ADMIN_PASSWORD` | Your Studio password (`/#studio`) |
+| `SESSION_SECRET` | A long random string. Optional: one is generated and kept in Redis if you skip it. |
+| `CRON_SECRET` | A long random string. It protects the notes endpoint. |
+| `VAPID_SUBJECT` | `mailto:` plus your support email. iPhones need a real one. |
+| `ANTHROPIC_API_KEY` | For Astaara's AI readings and Ask. |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | When you're ready to sell the pass. Leave them empty and everything stays unlocked. |
+
+Then **Deploy**. Open `https://your-app.vercel.app/api/health`. It should show `"storage":"redis","uploads":"blob"`.
+
+## 4. Turn on Astaara's notes
+Something has to call `/api/cron/notes` every 10 minutes. Each person's notes go out at their local morning, lunch, evening and night, and a note stays due for an hour, so a 10-minute rhythm is plenty.
+
+**Option A: Vercel Pro (Cron Jobs).** Add this to `vercel.json` and redeploy. Vercel sends your `CRON_SECRET` with each call automatically.
+```json
+"crons": [{ "path": "/api/cron/notes", "schedule": "*/10 * * * *" }]
+```
+The Hobby plan only allows daily cron jobs, and a deployment with this schedule fails on Hobby. That's why it isn't in `vercel.json` by default.
+
+**Option B: free, on any plan.** Create a job at cron-job.org:
+- URL: `https://your-domain/api/cron/notes`
+- Every 10 minutes, method GET
+- One custom header: `Authorization: Bearer <your CRON_SECRET>`
+
+## 5. Domain
+Settings → Domains → add `astaara.in` (or yours) and follow the DNS steps. HTTPS is automatic.
+
+## Good to know
+- **Upstash free tier:** 500k commands a month. Each app open or analytics event uses a handful. Around 2–3k daily users, move to pay-as-you-go (about $0.20 per 100k commands).
+- **Premium audio on Blob** lives at long, unguessable public URLs. The app only shows them to pass holders, but a link a pass holder shares will keep working.
+- **Local runs and Render** still work unchanged. Without `KV_REST_API_URL`, everything is stored in `DATA_DIR/kv.json` and uploads go to `DATA_DIR/uploads`.
+- **Updating the upload helper:** `public/vendor/blob-upload.js` is a pre-built browser bundle of `@vercel/blob/client`. Run `npm run build:blob-client` after upgrading `@vercel/blob`.

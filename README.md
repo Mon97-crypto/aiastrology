@@ -4,7 +4,7 @@
 
 *Astaara* (अस्तारा) blends *astro* with *taara* (तारा, star): global enough for anyone, unmistakably Indian in the double "aa". Astaara is also a persona: the Jyotishi who writes your morning reading and answers your questions, so people come back to talk to *her*, not to "an app". Tagline: *Your stars, every morning.* Astaara is a mobile-first web app with two parts:
 
-1. **Subliminals:** a library where the creator posts subliminal audio (uploads or YouTube links), with an explainer that presents subliminals as the modern cousin of *mantra japa*. It also has a built-in **Cosmic Sound Bath** that generates a personal subliminal in the browser: a tanpura-style 136.1 Hz drone, a theta binaural beat, and affirmations whispered just below hearing.
+1. **Manifesting audio:** a library where the creator posts manifesting audio (uploads or YouTube links), with an explainer that presents manifesting audio as the modern cousin of *mantra japa*. It also has a built-in **Cosmic Sound Bath** that generates a personal manifesting track in the browser: a tanpura-style 136.1 Hz drone, a theta binaural beat, and affirmations whispered just below hearing.
 2. **Vedic AI astrology:** daily Rashifal, Janma Kundli, Panchang and an AI Jyotishi. Every reading starts from real planetary positions computed live.
 
 ## Look and feel: "Sheesh Mahal at midnight"
@@ -37,7 +37,7 @@ The app doesn't use canned horoscopes. Every reading is computed from the actual
 | Layer | What it does |
 |---|---|
 | `lib/vedic.js` | Computes sidereal positions of all 9 grahas (astronomy-engine plus the **Lahiri/Chitrapaksha ayanamsa**, the Indian government standard), the mean node for Rahu/Ketu, retrogression, Lagna, Tithi/Nakshatra/Yoga/Karana with end times, sunrise/sunset, Rahu Kaal, Yamaganda, Gulika, Abhijit, Brahma Muhurta, the Hora table and **Vimshottari Dasha** |
-| `lib/horoscope.js` | Daily engine based on classical **Gochara** from the natal Moon (Phaladeepika ch. 26) with **Vedha** obstruction, **Tarabala**, **Chandrashtama**, **Sade Sati**, Ashtama/Kantaka Shani and Jupiter seasons. It also produces scores, lucky colour/number, Disha Shool, best horas per goal, a remedy with a beej mantra (108-count japa counter), an affirmation and a matching subliminal. It flags festivals such as Ekadashi, Purnima, Amavasya, Pradosh, Sankashti, Guru-Pushya, Panchak and Bhadra |
+| `lib/horoscope.js` | Daily engine based on classical **Gochara** from the natal Moon (Phaladeepika ch. 26) with **Vedha** obstruction, **Tarabala**, **Chandrashtama**, **Sade Sati**, Ashtama/Kantaka Shani and Jupiter seasons. It also produces scores, lucky colour/number, Disha Shool, best horas per goal, a remedy with a beej mantra (108-count japa counter), an affirmation and a matching manifesting audio. It flags festivals such as Ekadashi, Purnima, Amavasya, Pradosh, Sankashti, Guru-Pushya, Panchak and Bhadra |
 | `lib/knowledge.js` | The knowledge bank: rashis, 27 nakshatras, graha karakas, mantras, charities, gochara/vedha tables, transit results, dasha themes and taras |
 | `lib/ai.js` | *Optional.* Claude turns the computed reading into a warm narrative (English, Hinglish or हिंदी) and answers "Ask the Jyotishi" questions. It is instructed to treat the computed data as ground truth, never to make fear-based predictions, and not to push paid remedies |
 
@@ -56,7 +56,7 @@ Tests (`npm test`) check the engine against real almanac dates: the Ram Mandir m
 | Daily score, panchang, dos and don'ts, lucky items, best times | Everything free, plus: |
 | Tarot card and its upright/reversed meaning | Tarot for love, career and advice |
 | Kundli and constellation | Vimshottari dasha timeline, Manglik, Sade Sati |
-| Free subliminals; 5-minute Sound Bath | Premium subliminals; Sound Bath up to 30 minutes |
+| Free manifesting audio; 5-minute Sound Bath | Premium manifesting audio; Sound Bath up to 30 minutes |
 | 1 Ask-the-Jyotishi question a day | Personal AI reading every day, plus 30 questions a day |
 
 Payments are one-time Razorpay orders: no auto-debit, verified by signature on the server, and restorable with email and payment ID. The paywall only switches on when `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are set. **See [DEPLOY.md](DEPLOY.md) for hosting, domain and Razorpay activation.** Policy pages are at `/legal.html`; fill in your details before going live.
@@ -122,7 +122,7 @@ When someone adds Astaara to their home screen, the Today page asks: *"Can I sen
 
 ## Engagement loop
 
-Daily 🔥 streak with milestones (3, 7, 27 nakshatras, 108 = a full mala) · cosmic score ring · live countdowns (Moon's next sign change, the current hora) · japa counter · "Everyone's day" grid for checking on friends · WhatsApp-ready share card · a daily subliminal matched to the planet you need · installable as an app (PWA).
+Daily 🔥 streak with milestones (3, 7, 27 nakshatras, 108 = a full mala) · cosmic score ring · live countdowns (Moon's next sign change, the current hora) · japa counter · "Everyone's day" grid for checking on friends · WhatsApp-ready share card · daily manifesting audio matched to the planet you need · installable as an app (PWA).
 
 ## Run it
 
@@ -134,11 +134,9 @@ npm install
 ADMIN_PASSWORD=your-password ANTHROPIC_API_KEY=sk-ant-... npm start
 ```
 
-Open http://localhost:3000. To deploy, see **[DEPLOY.md](DEPLOY.md)**. Post subliminals at **http://localhost:3000/#studio**. Without `ANTHROPIC_API_KEY`, everything still works except the AI narrative and the Ask tab. See `.env.example` for all settings.
+Open http://localhost:3000. To deploy, see **[DEPLOY.md](DEPLOY.md)**. Post manifesting audio at **http://localhost:3000/#studio**. Without `ANTHROPIC_API_KEY`, everything still works except the AI narrative and the Ask tab. See `.env.example` for all settings.
 
 ## Before production
 
-- Posts and audio are stored in `data/` as a JSON file plus uploads. Mount a persistent disk, or move to Postgres and S3/R2 once you grow.
-- Put it behind HTTPS (Render, Railway and Fly.io all work; set `DATA_DIR` to the persistent volume).
-- AI narratives run only for Astaara Pass holders and are cached per sign, star, dasha and day. Ask is limited to 1 question a day for free users and 30 a day for pass holders.
-- **AI costs:** the daily narrative uses `claude-opus-5-5` but is cached, so you pay once per sign, nakshatra and dasha combination per day, not once per user. The Ask chat uses `claude-haiku-5-5` ($0.10 / $0.50 per million input/output tokens), roughly ₹0.05 per answer, so even a pass holder who asks 30 questions every day costs about ₹45 a month. Override with `ASTAARA_MODEL` / `ASTAARA_CHAT_MODEL`.
+- **Hosting:** **Vercel** (see [VERCEL.md](VERCEL.md): Upstash Redis + Vercel Blob + a 10-minute call for notes), or **Render** with a persistent disk (see [DEPLOY.md](DEPLOY.md)).
+- **Storage:** everything that must persist goes through `lib/kv.js`: passes, notification subscribers, analytics, the audio library and shared keys. It uses Redis on Vercel and a local file (`DATA_DIR/kv.json`) elsewhere.

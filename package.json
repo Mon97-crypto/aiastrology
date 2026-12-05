@@ -1,13 +1,14 @@
 {
   "name": "astaara",
   "version": "0.1.0",
-  "description": "Astaara — subliminals + Vedic AI astrology. Reprogram your mind, read your stars.",
+  "description": "Astaara \u2014 manifesting audio + Vedic AI astrology. Reprogram your mind, read your stars.",
   "type": "module",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "build:blob-client": "echo \"export { upload } from '@vercel/blob/client';\" | esbuild --bundle --format=esm --platform=browser --minify --outfile=public/vendor/blob-upload.js"
   },
   "engines": {
     "node": ">=20"
@@ -16,9 +17,13 @@
   "private": true,
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",
+    "@vercel/blob": "^2.9.0",
     "astronomy-engine": "^2.1.19",
     "express": "^5.1.0",
     "multer": "^2.0.2",
     "web-push": "^3.6.7"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
   }
 }

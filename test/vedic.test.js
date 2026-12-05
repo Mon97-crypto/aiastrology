@@ -62,8 +62,10 @@ test('daily reading produces bounded scores and flags Chandrashtama', () => {
 });
 
 import { DECK, dailyCard, publicCard } from '../lib/tarot.js';
-import { verifyCheckoutSignature, issueToken, verifyToken } from '../lib/payments.js';
 import crypto from 'node:crypto';
+import os from 'node:os';
+import fs from 'node:fs';
+import path from 'node:path';
 
 test('tarot deck has 78 unique cards and a stable daily draw', () => {
   assert.equal(DECK.length, 78);
@@ -77,7 +79,10 @@ test('tarot deck has 78 unique cards and a stable daily draw', () => {
   assert.ok(locked.locked && !locked.love && locked.meaning);
 });
 
-test('Razorpay signature check and pass tokens', () => {
+test('Razorpay signature check and pass tokens', async () => {
+  process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'astaara-pay-'));
+  const { verifyCheckoutSignature, issueToken, verifyToken, init, recordPass, restorePass, PASS_DAYS } = await import('../lib/payments.js');
+  await init();
   const secret = 'test_secret';
   const sig = crypto.createHmac('sha256', secret).update('order_1|pay_1').digest('hex');
   assert.ok(verifyCheckoutSignature('order_1', 'pay_1', sig, secret));
@@ -86,4 +91,12 @@ test('Razorpay signature check and pass tokens', () => {
   assert.equal(verifyToken(token).id, 'abc');
   assert.equal(verifyToken(token.replace(/.$/, (c) => (c === '0' ? '1' : '0'))), null);
   assert.equal(verifyToken(issueToken({ id: 'old', expiresAt: Date.now() - 1 })), null);
+
+  // Passes are stored, restorable by email + payment ID, and renewing early adds on top.
+  const first = await recordPass({ orderId: 'o1', paymentId: 'pay_A', email: 'Meera@Example.com' });
+  assert.equal(await recordPass({ orderId: 'o1', paymentId: 'pay_A', email: 'meera@example.com' }).then((p) => p.id), first.id);
+  assert.equal((await restorePass('meera@example.com', 'pay_A')).id, first.id);
+  assert.equal(await restorePass('someone@else.com', 'pay_A'), null);
+  const renewal = await recordPass({ orderId: 'o2', paymentId: 'pay_B', email: 'meera@example.com' });
+  assert.equal(renewal.expiresAt, first.expiresAt + PASS_DAYS * 86400000);
 });

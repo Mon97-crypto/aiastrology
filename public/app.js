@@ -135,7 +135,7 @@ function updateStreak() {
 }
 
 // ---------- router ----------
-const VIEWS = ['today', 'match', 'kundli', 'panchang', 'subliminals', 'ask', 'studio'];
+const VIEWS = ['today', 'match', 'kundli', 'panchang', 'audio', 'ask', 'studio'];
 let currentView = null;
 function route() {
   const raw = location.hash.slice(1).split('?')[0];
@@ -145,8 +145,8 @@ function route() {
   $$('.view').forEach((v) => { v.hidden = v.dataset.view !== name; });
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === name));
   window.scrollTo({ top: 0 });
-  if (!profile && !['studio', 'subliminals', 'match'].includes(name)) { openOnboarding(); return; }
-  ({ today: renderToday, match: renderMatch, kundli: renderKundli, panchang: renderPanchang, subliminals: renderSubliminals, ask: renderAsk, studio: renderStudio })[name]();
+  if (!profile && !['studio', 'audio', 'match'].includes(name)) { openOnboarding(); return; }
+  ({ today: renderToday, match: renderMatch, kundli: renderKundli, panchang: renderPanchang, audio: renderAudio, ask: renderAsk, studio: renderStudio })[name]();
 }
 
 // ---------- onboarding ----------
@@ -625,7 +625,7 @@ function drawToday() {
     <div class="eyebrow">Affirmation of the day</div>
     <div class="affirmation">“${esc(r.affirmation)}”</div>
     <div class="btn-row" style="justify-content:center">
-      <a class="btn primary" href="#subliminals" data-cat="${r.subliminalCategory}" id="goSub">🎧 ${esc(META.categories[r.subliminalCategory]?.label || 'Subliminals')} for today</a>
+      <a class="btn primary" href="#audio" data-cat="${r.audioCategory}" id="goSub">🎧 ${esc(META.categories[r.audioCategory]?.label || 'Manifesting audio')} for today</a>
       <button class="btn" id="shareBtn">Share my day ↗</button>
     </div>
   </div>
@@ -678,7 +678,7 @@ function drawToday() {
     if (navigator.vibrate) navigator.vibrate(j.count % 108 === 0 ? [80, 60, 80] : 12);
     if (j.count % 108 === 0) toast('📿 One mala complete — 108 chants!');
   };
-  $('#goSub').onclick = () => store.set('subCat', r.subliminalCategory);
+  $('#goSub').onclick = () => store.set('subCat', r.audioCategory);
   $('#shareBtn').onclick = () => share(r);
   loadRashiGrid();
 }
@@ -1154,7 +1154,7 @@ function openPaywall() {
       <li><span>📜</span><div><b>Your personal daily reading</b><small>Written for your chart in English, Hinglish or हिंदी</small></div></li>
       <li><span>🃏</span><div><b>Full tarot of the day</b><small>Love, career and advice for your card, every morning</small></div></li>
       <li><span>🪐</span><div><b>Dasha timeline, Manglik & Sade Sati</b><small>The periods shaping your life, decade by decade</small></div></li>
-      <li><span>🎧</span><div><b>Every premium subliminal + unlimited Sound Baths</b><small>New tracks added regularly, sessions up to 30 minutes</small></div></li>
+      <li><span>🎧</span><div><b>All premium manifesting audio + unlimited Sound Baths</b><small>New tracks added regularly, sessions up to 30 minutes</small></div></li>
     </ul>
     <p class="pw-compare">A single sitting with an astrologer typically costs more than a month of Astaara Pass — and here, your astrologer is with you every single day.</p>
     <label>Email <small class="muted">(for your receipt and to restore access on a new phone)</small><input type="email" id="pwEmail" autocomplete="email" placeholder="you@example.com"></label>
@@ -1347,7 +1347,7 @@ async function renderPanchang(date) {
   $('#pDate').onchange = (e) => renderPanchang(e.target.value);
 }
 
-// ---------- SUBLIMINALS ----------
+// ---------- MANIFESTING AUDIO ----------
 const BATH_AFFIRMATIONS = {
   'glow-up': ['My skin glows with health.', 'I become more beautiful every day.', 'My face is clear, radiant and bright.', 'I carry myself with grace.'],
   'self-love': ['I love and accept myself fully.', 'I am enough exactly as I am.', 'I speak to myself with kindness.', 'I deserve good things.'],
@@ -1361,24 +1361,24 @@ const BATH_AFFIRMATIONS = {
   fitness: ['My body is strong and energetic.', 'I love moving my body.', 'I become fitter every day.', 'I have endless stamina.'],
 };
 
-async function renderSubliminals() {
-  const view = $('#view-subliminals');
+async function renderAudio() {
+  const view = $('#view-audio');
   const cat = store.get('subCat', '');
   view.innerHTML = '<div class="skeleton"></div>';
   let items = [];
-  try { items = await api('/api/subliminals'); } catch { /* offline */ }
+  try { items = await api('/api/audio'); } catch { /* offline */ }
   const cats = META.categories;
-  const recommended = lastReading?.reading.subliminalCategory;
+  const recommended = lastReading?.reading.audioCategory;
   const shown = cat ? items.filter((s) => s.category === cat) : items;
   const bathCat = BATH_AFFIRMATIONS[cat] ? cat : BATH_AFFIRMATIONS[recommended] ? recommended : 'self-love';
 
   view.innerHTML = `
-  <div class="hero"><h1>Subliminals</h1><p class="muted">Reprogram the mind. Align with the stars.</p></div>
+  <div class="hero"><h1>Manifesting audio</h1><p class="muted">Reprogram the mind. Align with the stars.</p></div>
 
   <details class="card">
-    <summary><b>New here? What is a subliminal?</b></summary>
-    <p>A subliminal is an audio track where positive affirmations are layered softly beneath music or nature sounds. You listen daily — your conscious mind relaxes while the repeated messages sink in.</p>
-    <p>India already knows this idea: <b>mantra japa</b>. Chanting “Om Namah Shivaya” 108 times works through repetition and intention. Subliminals are the modern, headphone-friendly cousin — repetition + belief + consistency.</p>
+    <summary><b>New here? What is manifesting audio?</b></summary>
+    <p>Manifesting audio is a track where positive affirmations are layered softly beneath music or nature sounds. You listen daily — your conscious mind relaxes while the repeated messages sink in.</p>
+    <p>India already knows this idea: <b>mantra japa</b>. Chanting “Om Namah Shivaya” 108 times works through repetition and intention. Manifesting audio is the modern, headphone-friendly cousin — repetition + belief + consistency.</p>
     <p class="small muted">How to listen: once or twice a day, at low-to-medium volume, with headphones. Never while driving. Pair it with action — affirmations work best when you also do the work. They are a self-improvement practice, not a medical treatment.</p>
   </details>
 
@@ -1395,7 +1395,7 @@ async function renderSubliminals() {
       <div class="sub-cover" style="background:linear-gradient(135deg,${PLANET_GRADIENT[s.planet] || PLANET_GRADIENT.Venus})">${CAT_EMOJI[s.category] || '✦'}</div>
       <div class="sub-body"><h4>${esc(s.title)}</h4><div class="small muted">${esc(cats[s.category]?.label || '')} · ${s.planet}${s.durationMin ? ` · ${s.durationMin} min` : ''}</div>
       <div class="small muted">▶ ${s.plays} · ♥ ${s.likes}</div></div></button>`).join('')}</div>`
-    : `<div class="card"><p class="muted">${items.length ? 'No subliminals in this category yet.' : 'New subliminals are being channelled — check back soon.'} Meanwhile, try a Cosmic Sound Bath below ✨</p></div>`}
+    : `<div class="card"><p class="muted">${items.length ? 'No manifesting audio in this category yet.' : 'New manifesting audio is being channelled — check back soon.'} Meanwhile, try a Cosmic Sound Bath below ✨</p></div>`}
 
   <div class="card bath" id="bath">
     <div class="eyebrow">Create your own</div>
@@ -1412,30 +1412,30 @@ async function renderSubliminals() {
   </div>`;
 
   reveal(view);
-  $$('[data-filter]', view).forEach((b) => { b.onclick = () => { store.set('subCat', b.dataset.filter); renderSubliminals(); }; });
+  $$('[data-filter]', view).forEach((b) => { b.onclick = () => { store.set('subCat', b.dataset.filter); renderAudio(); }; });
   $$('.sub-card:not(.is-locked)', view).forEach((b) => { b.onclick = () => openPlayer(items.find((s) => s.id === b.dataset.id)); });
   $('#bathBtn').onclick = toggleBath;
 }
 
 function openPlayer(s) {
-  track('sub_play', s.premium ? 'premium' : 'free');
+  track('audio_play', s.premium ? 'premium' : 'free');
   const dlg = $('#player');
   const liked = store.get('liked', []);
   dlg.innerHTML = `
     <h2>${esc(s.title)}</h2>
     <p class="small muted">${esc(META.categories[s.category]?.label)} · ruled by ${s.planet} · ${esc(META.planets[s.planet]?.mantra || '')}</p>
     ${s.youtubeId ? `<div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(s.youtubeId)}" title="${esc(s.title)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>` : ''}
-    ${s.audioFile ? `<audio controls preload="metadata" src="/media/${encodeURIComponent(s.audioFile)}"></audio>` : ''}
+    ${s.audioUrl || s.audioFile ? `<audio controls preload="metadata" src="${esc(s.audioUrl || `/media/${encodeURIComponent(s.audioFile)}`)}"></audio>` : ''}
     ${s.description ? `<p>${esc(s.description)}</p>` : ''}
-    ${s.affirmations?.length ? `<details><summary>Affirmations in this subliminal (${s.affirmations.length})</summary><ul class="list">${s.affirmations.map((a) => `<li data-icon="✦">${esc(a)}</li>`).join('')}</ul></details>` : ''}
+    ${s.affirmations?.length ? `<details><summary>Affirmations in this track (${s.affirmations.length})</summary><ul class="list">${s.affirmations.map((a) => `<li data-icon="✦">${esc(a)}</li>`).join('')}</ul></details>` : ''}
     <p class="small muted">Best time: during ${s.planet} hora or on ${META.planets[s.planet]?.day}. Listen at low volume, never while driving.</p>
     <div class="btn-row"><button class="btn" id="likeBtn" ${liked.includes(s.id) ? 'disabled' : ''}>♥ ${liked.includes(s.id) ? 'Loved' : 'Love it'}</button><button class="btn" id="closePlayer">Close</button></div>`;
   let counted = false;
-  const count = () => { if (!counted) { counted = true; api(`/api/subliminals/${s.id}/play`, { method: 'POST' }).catch(() => {}); } };
+  const count = () => { if (!counted) { counted = true; api(`/api/audio/${s.id}/play`, { method: 'POST' }).catch(() => {}); } };
   $('audio', dlg)?.addEventListener('play', count);
   if (s.youtubeId) setTimeout(count, 15000);
   $('#likeBtn').onclick = async () => {
-    try { await api(`/api/subliminals/${s.id}/like`, { method: 'POST' }); store.set('liked', [...liked, s.id]); $('#likeBtn').disabled = true; $('#likeBtn').textContent = '♥ Loved'; } catch { /* ignore */ }
+    try { await api(`/api/audio/${s.id}/like`, { method: 'POST' }); store.set('liked', [...liked, s.id]); $('#likeBtn').disabled = true; $('#likeBtn').textContent = '♥ Loved'; } catch { /* ignore */ }
   };
   $('#closePlayer').onclick = () => dlg.close();
   dlg.addEventListener('close', () => { dlg.innerHTML = ''; }, { once: true });
@@ -1503,12 +1503,12 @@ function stopBath() {
   toast(`🌀 Session complete · ${sessions} total`);
   if (resumeTanpuraAfterBath) setTimeout(() => { startTanpura(); syncSoundBtn(); }, 2500);
 }
-window.addEventListener('hashchange', () => { if (bath && location.hash !== '#subliminals') stopBath(); });
+window.addEventListener('hashchange', () => { if (bath && location.hash !== '#audio') stopBath(); });
 
 // ---------- ASK ----------
 const SUGGESTED = [
   'When will I get married?', 'Is this a good time to change jobs?', 'How can I reduce Sade Sati effects?',
-  'Which subliminal should I listen to this week?', 'What does my current Mahadasha mean for my career?', 'Is today good for a first date?',
+  'Which manifesting audio should I listen to this week?', 'What does my current Mahadasha mean for my career?', 'Is today good for a first date?',
 ];
 
 function renderAsk() {
@@ -1552,7 +1552,7 @@ async function renderStudio() {
   const view = $('#view-studio');
   const token = store.get('adminToken');
   if (!token) {
-    view.innerHTML = `<div class="card"><h2>Creator Studio</h2><p class="muted">Post your subliminals here.</p>
+    view.innerHTML = `<div class="card"><h2>Creator Studio</h2><p class="muted">Post your manifesting audio here.</p>
       <label>Password<input type="password" id="adminPw" autocomplete="current-password"></label>
       <p class="error" id="loginErr" hidden></p><button class="btn primary" id="loginBtn">Enter</button></div>`;
     $('#loginBtn').onclick = async () => {
@@ -1563,10 +1563,10 @@ async function renderStudio() {
     };
     return;
   }
-  const items = await api('/api/subliminals').catch(() => []);
+  const items = await api('/api/audio').catch(() => []);
   view.innerHTML = `
   <div class="card" id="analyticsBox"><p class="muted">Loading growth numbers…</p></div>
-  <div class="card"><h2>New subliminal</h2>
+  <div class="card"><h2>New manifesting audio</h2>
     <form id="subForm">
       <label>Title<input name="title" required maxlength="120" placeholder="Desi Glow-Up · Clear Skin & Confidence"></label>
       <div class="row">
@@ -1575,7 +1575,9 @@ async function renderStudio() {
       </div>
       <label>Description<textarea name="description" maxlength="1500" placeholder="What it does, how to listen, results to expect…"></textarea></label>
       <label>Affirmations (one per line — shown to listeners)<textarea name="affirmations"></textarea></label>
-      <label>Audio file (mp3 / m4a / wav, max 80 MB)<input type="file" name="audio" accept="audio/*"></label>
+      ${META.uploads === 'none'
+        ? '<p class="small muted">To upload audio files here, connect <b>Vercel Blob</b> to this project. YouTube links work right away.</p>'
+        : `<label>Audio file (mp3 / m4a / wav, max ${META.uploads === 'blob' ? '200' : '80'} MB)<input type="file" name="audio" accept="audio/*"></label>`}
       <label>…or YouTube link<input name="youtubeUrl" placeholder="https://youtu.be/…"></label>
       <label class="check"><input type="checkbox" name="premium" value="true"> ✦ Astaara Pass only (premium track)</label>
       <p class="error" id="subErr" hidden></p>
@@ -1592,7 +1594,19 @@ async function renderStudio() {
     e.preventDefault();
     const btn = $('#subBtn'); btn.disabled = true; btn.textContent = 'Uploading…';
     try {
-      await api('/api/subliminals', { method: 'POST', body: new FormData(e.target), headers: auth });
+      const form = new FormData(e.target);
+      const file = form.get('audio');
+      if (META.uploads === 'blob' && file && file.size) {
+        // Straight from the browser to Vercel Blob, so large files never pass through the server.
+        const { upload } = await import('/vendor/blob-upload.js');
+        const blob = await upload(`audio/${file.name.replace(/[^\w.-]+/g, '-')}`, file, {
+          access: 'public', handleUploadUrl: '/api/audio/upload-token', clientPayload: token, multipart: file.size > 20 * 1024 * 1024,
+          onUploadProgress: ({ percentage }) => { btn.textContent = `Uploading… ${Math.round(percentage)}%`; },
+        });
+        form.delete('audio');
+        form.set('audioUrl', blob.url);
+      }
+      await api('/api/audio', { method: 'POST', body: form, headers: auth });
       toast('Published ✨'); renderStudio();
     } catch (err) {
       if (/login/i.test(err.message)) { store.set('adminToken', null); renderStudio(); return; }
@@ -1601,8 +1615,8 @@ async function renderStudio() {
   };
   $$('[data-del]', view).forEach((b) => {
     b.onclick = async () => {
-      if (!confirm('Delete this subliminal permanently?')) return;
-      await api(`/api/subliminals/${b.dataset.del}`, { method: 'DELETE', headers: auth }).catch((e) => toast(e.message));
+      if (!confirm('Delete this track permanently?')) return;
+      await api(`/api/audio/${b.dataset.del}`, { method: 'DELETE', headers: auth }).catch((e) => toast(e.message));
       renderStudio();
     };
   });
