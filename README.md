@@ -139,4 +139,4 @@ Open http://localhost:3000. To deploy, see **[DEPLOY.md](DEPLOY.md)**. Post mani
 ## Before production
 
 - **Hosting:** **Vercel** (see [VERCEL.md](VERCEL.md): Upstash Redis + Vercel Blob + a 10-minute call for notes), or **Render** with a persistent disk (see [DEPLOY.md](DEPLOY.md)).
-- **Storage:** everything that must persist goes through `lib/kv.js`: passes, notification subscribers, analytics, the audio library and shared keys. It uses Redis on Vercel and a local file (`DATA_DIR/kv.json`) elsewhere.
+- **Storage:** everything that must persist goes through `lib/kv.js`: passes, notification subscribers, analytics, the audio library and shared keys. It uses Neon Postgres or Upstash Redis on Vercel (`lib/kv-postgres.js` turns the same commands into SQL), and a local file (`DATA_DIR/kv.json`) elsewhere. To test the Postgres backend locally, run `TEST_PG_URL=postgres://… npm test`.

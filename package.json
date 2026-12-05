@@ -1,7 +1,7 @@
 {
   "name": "astaara",
   "version": "0.1.0",
-  "description": "Astaara \u2014 manifesting audio + Vedic AI astrology. Reprogram your mind, read your stars.",
+  "description": "Astaara — manifesting audio + Vedic AI astrology. Reprogram your mind, read your stars.",
   "type": "module",
   "main": "server.js",
   "scripts": {
@@ -17,6 +17,7 @@
   "private": true,
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",
+    "@neondatabase/serverless": "^1.2.2",
     "@vercel/blob": "^2.9.0",
     "astronomy-engine": "^2.1.19",
     "express": "^5.1.0",
@@ -24,6 +25,7 @@
     "web-push": "^3.6.7"
   },
   "devDependencies": {
-    "esbuild": "^0.25.0"
+    "esbuild": "^0.25.0",
+    "pg": "^8.13.1"
   }
 }

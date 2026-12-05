@@ -4,7 +4,7 @@ Astaara runs on Vercel as a static site plus one server function. The static fil
 
 | What | Vercel product | Why |
 |---|---|---|
-| Passes, notification subscribers, analytics, the audio library, keys | **Upstash for Redis** (Marketplace, free tier) | Vercel functions have no permanent disk |
+| Passes, notification subscribers, analytics, the audio library, keys | **Neon Postgres** or **Upstash Redis** (both have free tiers in the Marketplace) | Vercel functions have no permanent disk |
 | Manifesting audio files | **Vercel Blob** | Files upload straight from the Studio, up to 200 MB (no 4.5 MB request limit) |
 | Astaara's notes | **A call to `/api/cron/notes` every 10 minutes** | Vercel functions can't run a background timer |
 
@@ -14,7 +14,11 @@ Astaara runs on Vercel as a static site plus one server function. The static fil
 3. Don't deploy yet. Add storage first.
 
 ## 2. Add storage (about 2 minutes)
-1. **Storage → Create → Upstash (Marketplace) → Redis.** Choose the free plan and connect it to this project. It adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` automatically.
+1. **A database: pick one.**
+   - **Neon:** Storage → Create → **Neon** (Serverless Postgres), free plan, connected to this project. It adds `DATABASE_URL`. Astaara creates its three small tables (`kv_strings`, `kv_hash`, `kv_set`) on first use.
+   - **Upstash:** Storage → Create → **Upstash → Redis**, free plan. It adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
+
+   If both are connected, Upstash is used.
 2. **Storage → Create → Blob.** Connect it to this project. It adds `BLOB_READ_WRITE_TOKEN` automatically.
 
 ## 3. Environment variables (Settings → Environment Variables)
@@ -28,7 +32,7 @@ Astaara runs on Vercel as a static site plus one server function. The static fil
 | `ANTHROPIC_API_KEY` | For Astaara's AI readings and Ask. |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | When you're ready to sell the pass. Leave them empty and everything stays unlocked. |
 
-Then **Deploy**. Open `https://your-app.vercel.app/api/health`. It should show `"storage":"redis","uploads":"blob"`.
+Then **Deploy**. Open `https://your-app.vercel.app/api/health`. It should show `"storage":"postgres"` (Neon) or `"storage":"redis"` (Upstash), plus `"uploads":"blob"`.
 
 ## 4. Turn on Astaara's notes
 Something has to call `/api/cron/notes` every 10 minutes. Each person's notes go out at their local morning, lunch, evening and night, and a note stays due for an hour, so a 10-minute rhythm is plenty.
@@ -48,6 +52,7 @@ The Hobby plan only allows daily cron jobs, and a deployment with this schedule 
 Settings → Domains → add `astaara.in` (or yours) and follow the DNS steps. HTTPS is automatic.
 
 ## Good to know
+- **Neon free tier:** 0.5 GB storage, which is plenty for passes, subscribers and analytics for a long time. Neon pauses when idle, so the first request after a quiet spell takes about a second longer.
 - **Upstash free tier:** 500k commands a month. Each app open or analytics event uses a handful. Around 2–3k daily users, move to pay-as-you-go (about $0.20 per 100k commands).
 - **Premium audio on Blob** lives at long, unguessable public URLs. The app only shows them to pass holders, but a link a pass holder shares will keep working.
 - **Local runs and Render** still work unchanged. Without `KV_REST_API_URL`, everything is stored in `DATA_DIR/kv.json` and uploads go to `DATA_DIR/uploads`.

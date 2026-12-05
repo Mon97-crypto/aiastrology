@@ -440,7 +440,7 @@ app.get('/api/cron/notes', async (req, res) => {
 
 app.get('/api/health', (_req, res) => res.json({
   ok: true, storage: kvMode, uploads: audios.blobEnabled() ? 'blob' : process.env.VERCEL ? 'none' : 'local',
-  ...(kvMode === 'memory' ? { warning: 'No Upstash Redis connected: passes, audio and analytics are not saved. See VERCEL.md step 2.' } : {}),
+  ...(kvMode === 'memory' ? { warning: 'No database connected: passes, audio and analytics are not saved. Connect Neon (or Upstash) — see VERCEL.md step 2.' } : {}),
 }));
 
 app.use('/api', (_req, res) => bad(res, 'Not found', 404));
@@ -456,7 +456,7 @@ if (!process.env.VERCEL) {
   app.listen(PORT, async () => {
     await ready;
     console.log(`✨ Astaara running on http://localhost:${PORT}`);
-    console.log(`   Storage: ${kvMode === 'redis' ? 'Upstash Redis' : 'local file (DATA_DIR/kv.json)'}`);
+    console.log(`   Storage: ${{ redis: 'Upstash Redis', postgres: 'Postgres (Neon)', file: 'local file (DATA_DIR/kv.json)' }[kvMode] || kvMode}`);
     console.log(`   AI Jyotishi: ${aiEnabled() ? 'on' : 'off (set ANTHROPIC_API_KEY to enable)'}`);
     console.log(`   Studio: ${ADMIN_PASSWORD ? 'enabled at /#studio' : 'disabled (set ADMIN_PASSWORD to enable)'}`);
     notify.startScheduler();
