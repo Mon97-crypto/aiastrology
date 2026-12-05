@@ -154,7 +154,7 @@ function fillSelects() {
   const cityOpts = META.cities.map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('');
   f.elements.birthCity.innerHTML = cityOpts;
   f.elements.city.innerHTML = cityOpts;
-  f.elements.moonSign.innerHTML = META.rashis.map((r, i) => `<option value="${i}">${r.symbol} ${r.name} (${r.english})</option>`).join('');
+  f.elements.moonSign.innerHTML = META.rashis.map((r, i) => `<option value="${i}">${r.symbol}\uFE0E ${r.name} (${r.english})</option>`).join('');
   f.elements.nakshatra.innerHTML = '<option value="">I don\'t know</option>' + META.nakshatras.map((n, i) => `<option value="${i}">${n.name}</option>`).join('');
 }
 
@@ -437,6 +437,7 @@ function maybeAskInstall(moment) {
 }
 
 // ---------- TODAY ----------
+const JHAROKHA = `<svg viewBox="0 -34 400 674" aria-hidden="true" focusable="false"><defs><linearGradient id="jhFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9b464"/><stop offset=".62" stop-color="#d9b464" stop-opacity=".65"/><stop offset="1" stop-color="#d9b464" stop-opacity="0"/></linearGradient></defs><path class="jh-glass" d="M18.0,640 V244.0 A43.6,43.6 0 0 1 25.3,174.0 A37.5,37.5 0 0 1 47.1,117.6 A34.8,34.8 0 0 1 83.5,74.8 A36.4,36.4 0 0 1 134.5,45.6 A41.8,41.8 0 0 1 200.0,30.0 A41.8,41.8 0 0 1 265.5,45.6 A36.4,36.4 0 0 1 316.5,74.8 A34.8,34.8 0 0 1 352.9,117.6 A37.5,37.5 0 0 1 374.7,174.0 A43.6,43.6 0 0 1 382.0,244.0 V640"/><path class="jh-line" stroke="url(#jhFade)" d="M6.0,640 V236.0 Q6.0,34.0 200.0,6.0 Q394.0,34.0 394.0,236.0 V640"/><path class="jh-line" stroke="url(#jhFade)" d="M18.0,640 V244.0 A43.6,43.6 0 0 1 25.3,174.0 A37.5,37.5 0 0 1 47.1,117.6 A34.8,34.8 0 0 1 83.5,74.8 A36.4,36.4 0 0 1 134.5,45.6 A41.8,41.8 0 0 1 200.0,30.0 A41.8,41.8 0 0 1 265.5,45.6 A36.4,36.4 0 0 1 316.5,74.8 A34.8,34.8 0 0 1 352.9,117.6 A37.5,37.5 0 0 1 374.7,174.0 A43.6,43.6 0 0 1 382.0,244.0 V640"/><path class="jh-inner" stroke="url(#jhFade)" d="M11.0,640 V240.0 Q11.0,42.0 200.0,16.0 Q389.0,42.0 389.0,240.0 V640"/><path class="jh-finial" d="M200,-30 c-7,10 -9,18 0,26 c9,-8 7,-16 0,-26Z M196,-2 h8 v6 h-8Z"/><path class="jh-finial" d="M44,26 l2.2,6 6,2.2 -6,2.2 -2.2,6 -2.2,-6 -6,-2.2 6,-2.2Z"/><path class="jh-finial" d="M356,26 l2.2,6 6,2.2 -6,2.2 -2.2,6 -2.2,-6 -6,-2.2 6,-2.2Z"/><path class="jh-finial" d="M70,70 l2.2,6 6,2.2 -6,2.2 -2.2,6 -2.2,-6 -6,-2.2 6,-2.2Z"/><path class="jh-finial" d="M330,70 l2.2,6 6,2.2 -6,2.2 -2.2,6 -2.2,-6 -6,-2.2 6,-2.2Z"/></svg>`;
 const GLYPH = { Sun: '☉', Moon: '☽', Mars: '♂', Mercury: '☿', Jupiter: '♃', Venus: '♀', Saturn: '♄', Rahu: '☊', Ketu: '☋' };
 const PCOL = { Sun: '#ffb347', Moon: '#e8ecff', Mars: '#ff6b6b', Mercury: '#7ee0b5', Jupiter: '#ffe082', Venus: '#ffb3d1', Saturn: '#8fa8ff', Rahu: '#b388ff', Ketu: '#b0bec5' };
 const ORBIT = { Moon: 116, Sun: 104, Mercury: 93, Venus: 82, Mars: 71, Jupiter: 60, Saturn: 49, Rahu: 38, Ketu: 38 };
@@ -463,7 +464,7 @@ function skyWheel(gochara, moonSign) {
       <text x="${x}" y="${y - 11}" text-anchor="middle" class="pglyph" fill="${PCOL[name]}">${GLYPH[name]}</text></g>`;
   }).join('');
   return `<svg viewBox="0 0 340 340" role="img" aria-label="The sidereal sky right now with all nine grahas">
-    <defs><radialGradient id="core"><stop offset="0" stop-color="#fff6d8" stop-opacity=".9"/><stop offset=".35" stop-color="#ff8a3d" stop-opacity=".35"/><stop offset="1" stop-color="#5b2a8c" stop-opacity="0"/></radialGradient></defs>
+    <defs><radialGradient id="core"><stop offset="0" stop-color="#f6ecd2" stop-opacity=".9"/><stop offset=".35" stop-color="#b08a3e" stop-opacity=".35"/><stop offset="1" stop-color="#1a2b5e" stop-opacity="0"/></radialGradient></defs>
     <g class="wheel-spin">
       <circle class="z-ring" cx="${c}" cy="${c}" r="162"/><circle class="z-ring" cx="${c}" cy="${c}" r="128"/>
       <circle class="z-ticks" cx="${c}" cy="${c}" r="166"/>
@@ -476,7 +477,7 @@ function skyWheel(gochara, moonSign) {
 function ring(score) {
   const r = 64; const c = 2 * Math.PI * r;
   return `<div class="ring"><svg width="150" height="150" viewBox="0 0 150 150">
-    <defs><linearGradient id="rg" x1="0" x2="1"><stop offset="0" stop-color="#ff8a3d"/><stop offset="1" stop-color="#f4c46b"/></linearGradient></defs>
+    <defs><linearGradient id="rg" x1="0" x2="1"><stop offset="0" stop-color="#b08a3e"/><stop offset="1" stop-color="#d9b464"/></linearGradient></defs>
     <circle cx="75" cy="75" r="${r}" stroke="rgba(255,255,255,.08)" stroke-width="12" fill="none"/>
     <circle cx="75" cy="75" r="${r}" stroke="url(#rg)" stroke-width="12" fill="none" stroke-linecap="round"
       class="arc" stroke-dasharray="${c}" stroke-dashoffset="${c}" data-target="${c * (1 - score / 100)}"/></svg>
@@ -522,10 +523,10 @@ function drawToday() {
   const r = lastReading.reading;
   const p = r.panchang;
   const now = Date.now();
-  const area = { love: '💞 Love', career: '💼 Career', money: '💰 Money', health: '🌿 Health', mind: '🧠 Mind' };
+  const area = { love: 'Love', career: 'Career', money: 'Money', health: 'Health', mind: 'Mind' };
   const colourHex = COLOUR_HEX[r.lucky.colour] || '#f4c46b';
   const powerHex = COLOUR_HEX[r.lucky.powerColour] || '#f4c46b';
-  const goalLabel = { love: '💞 Love & dates', career: '💼 Work & bosses', money: '💰 Money moves', study: '📚 Study', fitness: '🔥 Workout' };
+  const goalLabel = { love: 'Love & dates', career: 'Work & bosses', money: 'Money moves', study: 'Study', fitness: 'Workout' };
   const japa = store.get('japa', { today: fmtDate(new Date()), count: 0, total: 0 });
   if (japa.today !== fmtDate(new Date())) { japa.today = fmtDate(new Date()); japa.count = 0; }
   store.set('japa', japa);
@@ -533,11 +534,12 @@ function drawToday() {
 
   $('#view-today').innerHTML = `
   <div class="hero sky-hero">
+    <div class="jharokha">${JHAROKHA}</div>
     <div class="sky-wheel">${skyWheel(r.gochara, META.rashis.findIndex((x) => x.name === r.moonSign.name))}</div>
     <p class="sky-caption">The sky above you, right now · <span class="muted">your Rashi glows</span></p>
     <div class="date">${p.vara.name} · ${p.tithi.paksha} ${p.tithi.name} · ${fmtDate(new Date())}</div>
     <h1 class="shimmer">${profile.name ? `Namaste, ${esc(profile.name)}` : 'Namaste'}</h1>
-    <p class="muted">${r.moonSign.symbol} ${r.moonSign.name} Rashi${profile.mode === 'birth' || profile.nakshatra !== '' ? '' : ' · add your Nakshatra for sharper readings'}</p>
+    <p class="muted">${r.moonSign.symbol}\uFE0E ${r.moonSign.name} Rashi${profile.mode === 'birth' || profile.nakshatra !== '' ? '' : ' · add your Nakshatra for sharper readings'}</p>
   </div>
 
   <div class="card glow">
@@ -558,23 +560,23 @@ function drawToday() {
 
   ${friendCard()}
 
-  <a class="card match-teaser" href="#match"><span class="mt-hearts" aria-hidden="true">💞</span><div><b>Check your match</b><small>Your Guna Milan with your crush, partner or bestie, out of 36</small></div><span class="mt-go">→</span></a>
+  <a class="card match-teaser" href="#match"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg><div><b>Check your match</b><small>Your Guna Milan with your crush, partner or bestie, out of 36</small></div></a>
 
-  ${r.festivals.length ? `<div class="card"><h3>🪔 Special today</h3><ul class="list">${r.festivals.map((f) => `<li data-icon="✦">${esc(f)}</li>`).join('')}</ul></div>` : ''}
+  ${r.festivals.length ? `<div class="card"><h3>Special today</h3><ul class="list">${r.festivals.map((f) => `<li data-icon="✦">${esc(f)}</li>`).join('')}</ul></div>` : ''}
 
   <div class="grid2">
     <div class="card">
       <div class="eyebrow">Chandra Gochara</div>
-      <h3>🌙 Moon in your ${ordinal(r.moon.house)}</h3>
+      <h3>Moon in your ${ordinal(r.moon.house)}</h3>
       <p>${esc(r.moon.text)}</p>
       <p class="small muted">Moon enters ${nextSign(p.moonSign.name)} in <span class="countdown" data-until="${p.moonSign.end}">${countdown(p.moonSign.end)}</span></p>
       ${r.moon.chandrashtama ? '<span class="pill bad">Chandrashtama day</span>' : ''}
     </div>
     <div class="card">
       <div class="eyebrow">Tarabala</div>
-      ${r.tara ? `<h3>⭐ ${r.tara.name} tara</h3><p>${esc(r.tara.meaning)}</p>
+      ${r.tara ? `<h3>${r.tara.name} tara</h3><p>${esc(r.tara.meaning)}</p>
         <span class="pill ${r.tara.effect.includes('good') ? 'good' : r.tara.effect === 'mixed' ? 'gold' : 'bad'}">${r.tara.effect}</span>`
-        : '<h3>⭐ Unknown birth star</h3><p class="muted">Add your Nakshatra (or birth details) to unlock Tarabala — the daily star compatibility used by Indian astrologers.</p>'}
+        : '<h3>Unknown birth star</h3><p class="muted">Add your Nakshatra (or birth details) to unlock Tarabala — the daily star compatibility used by Indian astrologers.</p>'}
       <p class="small muted">Today's Nakshatra: <b>${p.nakshatra.name}</b> until ${fmtWhen(p.nakshatra.end)}</p>
     </div>
   </div>
@@ -592,7 +594,7 @@ function drawToday() {
   </div>
 
   <div class="card">
-    <h3>⏰ Your timings today</h3>
+    <h3>Your timings today</h3>
     <div class="timewin now"><span>Right now: <b>${p.currentHora.lord} hora</b> — ${esc(p.currentHora.use)}</span><span class="countdown" data-until="${p.currentHora.end}">${countdown(p.currentHora.end)}</span></div>
     ${Object.entries(r.bestTimes).map(([g, w]) => `<div class="timewin"><span>${goalLabel[g]}</span><span>${fmtTime(w.start)} – ${fmtTime(w.end)}</span></div>`).join('')}
     <div class="timewin"><span>✨ Abhijit Muhurta${p.abhijit.avoid ? ' (skip on Wednesday)' : ''}</span><span>${fmtTime(p.abhijit.start)} – ${fmtTime(p.abhijit.end)}</span></div>
@@ -601,8 +603,8 @@ function drawToday() {
   </div>
 
   <div class="grid2">
-    <div class="card"><h3>✅ Do</h3><ul class="list">${r.dos.map((d) => `<li data-icon="✓">${esc(d)}</li>`).join('')}</ul></div>
-    <div class="card"><h3>🚫 Avoid</h3><ul class="list">${r.donts.map((d) => `<li data-icon="✕">${esc(d)}</li>`).join('')}</ul></div>
+    <div class="card"><h3>Do</h3><ul class="list">${r.dos.map((d) => `<li data-icon="✓">${esc(d)}</li>`).join('')}</ul></div>
+    <div class="card"><h3>Avoid</h3><ul class="list">${r.donts.map((d) => `<li data-icon="✕">${esc(d)}</li>`).join('')}</ul></div>
   </div>
 
   <div class="card">
@@ -634,13 +636,13 @@ function drawToday() {
   </div>
 
   <div class="card">
-    <h3>🌌 Everyone's day</h3>
+    <h3>Everyone's day</h3>
     <p class="small muted">Tap a sign to check on friends & family.</p>
     <div class="rashi-grid" id="rashiGrid"><div class="skeleton" style="grid-column:1/-1"></div></div>
   </div>
 
   <div class="card">
-    <h3>🔭 The sky right now</h3>
+    <h3>The sky right now</h3>
     <div class="scroll-x"><table class="planets"><tr><th>Graha</th><th>Rashi</th><th>From your Moon</th><th>Gochara</th></tr>
     ${Object.entries(r.gochara).map(([k, g]) => `<tr><td>${k}${g.retrograde && k !== 'Rahu' && k !== 'Ketu' ? ' ℞' : ''}</td><td>${g.sign}</td><td>${ordinal(g.house)}</td>
       <td>${g.favourable ? '<span class="pill good">favourable</span>' : g.blockedBy ? `<span class="pill gold">blocked by ${g.blockedBy}</span>` : '<span class="pill bad">challenging</span>'}</td></tr>`).join('')}
@@ -684,7 +686,7 @@ async function loadRashiGrid() {
     const list = await api(`/api/rashifal?lat=${p.lat}&lon=${p.lon}&tz=${p.tz}`);
     const mine = lastReading.reading.moonSign.name;
     $('#rashiGrid').innerHTML = list.map((x) => `<button class="rashi-cell ${x.name === mine ? 'me' : ''}" data-i="${x.index}" title="${esc(x.headline)}">
-      <div class="sym">${x.symbol}</div><div class="nm">${x.name}</div><div class="sc">${x.score}</div></button>`).join('');
+      <div class="sym">${x.symbol}\uFE0E</div><div class="nm">${x.name}</div><div class="sc">${x.score}</div></button>`).join('');
     $$('#rashiGrid .rashi-cell').forEach((b) => { b.onclick = () => toast(`${list[b.dataset.i].name}: ${list[b.dataset.i].headline}`); });
   } catch { $('#rashiGrid').innerHTML = ''; }
 }
@@ -718,7 +720,7 @@ function tarotFace(t) {
   if (t.arcana === 'major') {
     const rays = Array.from({ length: 24 }, (_, i) => { const a = (i * Math.PI) / 12; return `<line x1="${100 + 46 * Math.cos(a)}" y1="${165 + 46 * Math.sin(a)}" x2="${100 + (i % 2 ? 58 : 66) * Math.cos(a)}" y2="${165 + (i % 2 ? 58 : 66) * Math.sin(a)}"/>`; }).join('');
     centre = `<g stroke="${fg}" stroke-width="1" opacity=".7">${rays}</g><circle cx="100" cy="165" r="40" fill="none" stroke="${fg}" stroke-width="1.2"/>
-      <text x="100" y="166" text-anchor="middle" dominant-baseline="central" font-size="40" fill="${fg}" font-family="Segoe UI Symbol, Noto Sans Symbols 2, serif">${t.symbol}︎</text>`;
+      <text x="100" y="166" text-anchor="middle" dominant-baseline="central" font-size="40" fill="${fg}" font-family="Segoe UI Symbol, Noto Sans Symbols 2, serif">${t.symbol}\uFE0E︎</text>`;
   } else if (t.number <= 10) {
     const n = t.number; const rows = []; let left = n;
     const perRow = n <= 3 ? 1 : n <= 6 ? 2 : 3;
@@ -734,13 +736,13 @@ function tarotFace(t) {
   }
   const top = t.arcana === 'major' ? ROMAN[t.number] : t.number <= 10 ? (t.number === 1 ? 'ACE' : String(t.number)) : t.rank.toUpperCase();
   return `<svg viewBox="0 0 ${W} ${H}" class="tarot-svg" role="img" aria-label="${esc(t.name)}">
-    <defs><radialGradient id="tg${t.id}" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="${bg}"/><stop offset="1" stop-color="#07061a"/></radialGradient></defs>
+    <defs><radialGradient id="tg${t.id}" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="${bg}"/><stop offset="1" stop-color="#0a1230"/></radialGradient></defs>
     <rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="14" fill="url(#tg${t.id})" stroke="${fg}" stroke-width="1.5"/>
     <rect x="9" y="9" width="${W - 18}" height="${H - 18}" rx="9" fill="none" stroke="${fg}" stroke-opacity=".45" stroke-dasharray="1 3"/>
     ${[[20, 20], [180, 20], [20, 310], [180, 310]].map(([x, y]) => `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="10" fill="${fg}">✦</text>`).join('')}
     <text x="100" y="42" text-anchor="middle" font-size="16" letter-spacing="3" fill="${fg}" font-family="Cormorant Garamond, Georgia, serif" font-weight="700">${top}</text>
     ${centre}
-    <text x="100" y="296" text-anchor="middle" font-size="${t.name.length > 16 ? 13 : 15}" fill="#fff6d8" font-family="Cormorant Garamond, Georgia, serif" font-weight="700" letter-spacing="1">${esc(t.name.toUpperCase())}</text>
+    <text x="100" y="296" text-anchor="middle" font-size="${t.name.length > 16 ? 13 : 15}" fill="#f6ecd2" font-family="Cormorant Garamond, Georgia, serif" font-weight="700" letter-spacing="1">${esc(t.name.toUpperCase())}</text>
   </svg>`;
 }
 
@@ -826,18 +828,18 @@ function constellationSvg(c) {
   const by = Object.fromEntries(stars.map((s) => [s.name, s]));
   if (by.Lagna) { edges.push([by.Lagna, by.Moon], [by.Lagna, by.Sun]); }
   const dust = Array.from({ length: 90 }, () => `<circle cx="${(rnd() * 400).toFixed(1)}" cy="${(rnd() * 400).toFixed(1)}" r="${(rnd() * 0.9 + 0.2).toFixed(2)}" fill="#fff" opacity="${(rnd() * 0.5 + 0.15).toFixed(2)}"/>`).join('');
-  const lines = edges.map(([a, b], i) => `<line class="cl" style="--i:${i}" pathLength="1" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="#f4c46b" stroke-opacity=".55" stroke-width="1"/>`).join('');
+  const lines = edges.map(([a, b], i) => `<line class="cl" style="--i:${i}" pathLength="1" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="#d9b464" stroke-opacity=".55" stroke-width="1"/>`).join('');
   const nodes = stars.map((s, i) => {
-    const col = s.name === 'Lagna' ? '#ff8a3d' : PCOL[s.name];
+    const col = s.name === 'Lagna' ? '#b08a3e' : PCOL[s.name];
     const r = STAR_SIZE[s.name];
     return `<g class="cs" style="--i:${i}"><circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="${r * 3.2}" fill="${col}" opacity=".16"/>
       <circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="${r}" fill="#fff8ec"/><circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="${r * 0.6}" fill="${col}"/>
-      <text x="${s.x.toFixed(1)}" y="${(s.y + r + 12).toFixed(1)}" text-anchor="middle" font-size="10" letter-spacing="1.5" fill="#e9dcff" font-family="Inter, sans-serif">${s.name === 'Lagna' ? 'LAGNA' : `${GLYPH[s.name]}︎ ${s.name.toUpperCase()}`}</text></g>`;
+      <text x="${s.x.toFixed(1)}" y="${(s.y + r + 12).toFixed(1)}" text-anchor="middle" font-size="10" letter-spacing="1.5" fill="#f1e9d8" font-family="Inter, sans-serif">${s.name === 'Lagna' ? 'LAGNA' : `${GLYPH[s.name]}︎ ${s.name.toUpperCase()}`}</text></g>`;
   }).join('');
   return `<svg id="constSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" class="constellation" role="img" aria-label="Your birth constellation">
-    <defs><radialGradient id="cbg" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#2a1656"/><stop offset=".6" stop-color="#0f0b2c"/><stop offset="1" stop-color="#07061a"/></radialGradient></defs>
+    <defs><radialGradient id="cbg" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#13204a"/><stop offset=".6" stop-color="#0f0b2c"/><stop offset="1" stop-color="#0a1230"/></radialGradient></defs>
     <rect width="400" height="400" rx="24" fill="url(#cbg)"/>${dust}
-    <circle cx="200" cy="200" r="186" fill="none" stroke="#f4c46b" stroke-opacity=".18" stroke-dasharray="1 5"/>${lines}${nodes}</svg>`;
+    <circle cx="200" cy="200" r="186" fill="none" stroke="#d9b464" stroke-opacity=".18" stroke-dasharray="1 5"/>${lines}${nodes}</svg>`;
 }
 
 function constellationCard(c) {
@@ -859,12 +861,12 @@ async function shareConstellation(c) {
   await img.decode();
   const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350;
   const g = cv.getContext('2d');
-  g.fillStyle = '#07061a'; g.fillRect(0, 0, 1080, 1350);
+  g.fillStyle = '#0a1230'; g.fillRect(0, 0, 1080, 1350);
   g.drawImage(img, 40, 180, 1000, 1000);
-  g.textAlign = 'center'; g.fillStyle = '#f4c46b';
+  g.textAlign = 'center'; g.fillStyle = '#d9b464';
   g.font = '600 64px "Cormorant Garamond", Georgia, serif';
   g.fillText(`The ${c.nakshatra.name} Constellation`, 540, 120);
-  g.fillStyle = '#a99fcb'; g.font = '32px Inter, sans-serif';
+  g.fillStyle = '#9aa6c6'; g.font = '32px Inter, sans-serif';
   g.fillText(`${profile.name || 'My'} sky at birth · Astaara`, 540, 1260);
   const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
   const file = new File([blob], 'my-constellation.png', { type: 'image/png' });
@@ -909,7 +911,7 @@ function personFields(p, title, name = '') {
       <label>Time of birth <small class="muted">(optional, makes it exact)</small><input type="time" name="${p}Time"></label>
     </div>
     <div data-pp="rashi" hidden>
-      <label>Moon sign (Rashi)<select name="${p}Sign">${META.rashis.map((r, i) => `<option value="${i}">${r.symbol}︎ ${r.name} (${r.english})</option>`).join('')}</select></label>
+      <label>Moon sign (Rashi)<select name="${p}Sign">${META.rashis.map((r, i) => `<option value="${i}">${r.symbol}\uFE0E︎ ${r.name} (${r.english})</option>`).join('')}</select></label>
       <label>Birth star (Nakshatra)<select name="${p}Nak">${META.nakshatras.map((n, i) => `<option value="${i}">${n.name}</option>`).join('')}</select></label>
     </div>
   </fieldset>`;
@@ -941,13 +943,13 @@ async function renderMatch() {
   const st = myStar(); const rs = st ? META.rashis[st.moonSign] : null;
   const meChip = me ? `<div class="pchip"><span class="pchip-sym">${rs ? `${rs.symbol}\uFE0E` : '✦'}</span><div><b>${esc(profile.name || 'You')}</b><small>${rs ? `${rs.name} · ${META.nakshatras[st.nakshatra].name}` : 'From your birth details'}</small></div><button type="button" class="btn small" id="meEdit">Edit</button></div>` : '';
   view.innerHTML = `
-  <div class="hero"><div class="match-hearts" aria-hidden="true">💞</div>
+  <div class="hero"><div class="match-hearts" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg></div>
     <h1 class="shimmer">${invite ? `${esc(invite.name || 'Someone')} wants to check your match` : 'Check your match'}</h1>
     <p class="muted">Traditional Ashtakoota Guna Milan, the 36-point check Indian families have trusted for centuries, from both of your Moon stars.</p></div>
   <form class="card" id="matchForm" novalidate>
     ${me ? `<div class="pform"><div class="legend">You</div>${meChip}</div>` : personFields('a', 'You', profile?.name || '')}
-    <div class="match-plus" aria-hidden="true">💗</div>
-    ${invite ? `<div class="pform"><div class="legend">Them</div><div class="pchip"><span class="pchip-sym">${META.rashis[invite.moonSign].symbol}︎</span><div><b>${esc(invite.name || 'Your match')}</b><small>${META.rashis[invite.moonSign].name} · ${META.nakshatras[invite.nakshatra].name}</small></div></div></div>`
+    <div class="match-plus" aria-hidden="true">✦</div>
+    ${invite ? `<div class="pform"><div class="legend">Them</div><div class="pchip"><span class="pchip-sym">${META.rashis[invite.moonSign].symbol}\uFE0E︎</span><div><b>${esc(invite.name || 'Your match')}</b><small>${META.rashis[invite.moonSign].name} · ${META.nakshatras[invite.nakshatra].name}</small></div></div></div>`
       : personFields('b', 'Your crush, partner or bestie')}
     <p class="small muted">Birth date assumes Indian time. Born abroad? Use “Rashi & star”. Nothing you type here is saved.</p>
     <p class="error" id="matchErr" hidden></p>
@@ -996,15 +998,15 @@ function drawMatch() {
   const box = $('#matchResult');
   box.innerHTML = `
   <div class="card glow match-result reveal">
-    <div class="match-names"><span>${esc(A)}</span><span class="match-heart">💞</span><span>${esc(B)}</span></div>
+    <div class="match-names"><span>${esc(A)}</span><span class="match-heart">✦</span><span>${esc(B)}</span></div>
     <div class="ring match-ring"><svg width="150" height="150" viewBox="0 0 150 150">
-      <defs><linearGradient id="mg" x1="0" x2="1"><stop offset="0" stop-color="#ff6fa8"/><stop offset="1" stop-color="#f4c46b"/></linearGradient></defs>
+      <defs><linearGradient id="mg" x1="0" x2="1"><stop offset="0" stop-color="#c8553d"/><stop offset="1" stop-color="#d9b464"/></linearGradient></defs>
       <circle cx="75" cy="75" r="64" stroke="rgba(255,255,255,.08)" stroke-width="12" fill="none"/>
       <circle cx="75" cy="75" r="64" stroke="url(#mg)" stroke-width="12" fill="none" stroke-linecap="round" class="arc" stroke-dasharray="${circ}" stroke-dashoffset="${circ}" data-target="${circ * (1 - r.total / 36)}"/></svg>
       <div class="val"><div><b id="matchNum">0</b><small>out of 36</small></div></div></div>
-    <h2>${r.verdict.emoji} ${esc(r.verdict.label)}</h2>
+    <h2>${esc(r.verdict.label)}</h2>
     <p>${esc(r.verdict.text)}</p>
-    <p class="small muted">${esc(A)}: ${res.a.symbol}︎ ${res.a.rashi} · ${res.a.nakshatra} &nbsp;|&nbsp; ${esc(B)}: ${res.b.symbol}︎ ${res.b.rashi} · ${res.b.nakshatra}</p>
+    <p class="small muted">${esc(A)}: ${res.a.symbol}\uFE0E︎ ${res.a.rashi} · ${res.a.nakshatra} &nbsp;|&nbsp; ${esc(B)}: ${res.b.symbol}\uFE0E︎ ${res.b.rashi} · ${res.b.nakshatra}</p>
     ${res.a.uncertain || res.b.uncertain ? '<p class="small muted">⚠️ The Moon changed birth star on one of these birthdays. Add a birth time for an exact score.</p>' : ''}
   </div>
   <div class="card"><h3>Your 8 kootas</h3>
@@ -1059,23 +1061,23 @@ async function shareMatch() {
   const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350;
   const g = cv.getContext('2d');
   const bg = g.createRadialGradient(540, 520, 60, 540, 620, 900);
-  bg.addColorStop(0, '#3b1d6e'); bg.addColorStop(1, '#07061a');
+  bg.addColorStop(0, '#1d2f66'); bg.addColorStop(1, '#0a1230');
   g.fillStyle = bg; g.fillRect(0, 0, 1080, 1350);
   for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.7})`; g.beginPath(); g.arc(Math.random() * 1080, Math.random() * 1350, Math.random() * 2.2, 0, 7); g.fill(); }
   g.textAlign = 'center';
-  g.fillStyle = '#a99fcb'; g.font = '600 34px Inter, sans-serif'; g.fillText('GUNA MILAN', 540, 150);
-  g.fillStyle = '#fff6d8'; g.font = '600 76px "Cormorant Garamond", Georgia, serif';
+  g.fillStyle = '#9aa6c6'; g.font = '600 34px Inter, sans-serif'; g.fillText('GUNA MILAN', 540, 150);
+  g.fillStyle = '#f6ecd2'; g.font = '600 76px "Cormorant Garamond", Georgia, serif';
   g.fillText(`${A}  💞  ${B}`, 540, 270, 980);
   g.lineWidth = 34; g.lineCap = 'round';
   g.strokeStyle = 'rgba(255,255,255,.1)'; g.beginPath(); g.arc(540, 620, 230, 0, Math.PI * 2); g.stroke();
-  const grad = g.createLinearGradient(310, 0, 770, 0); grad.addColorStop(0, '#ff6fa8'); grad.addColorStop(1, '#f4c46b');
+  const grad = g.createLinearGradient(310, 0, 770, 0); grad.addColorStop(0, '#c8553d'); grad.addColorStop(1, '#d9b464');
   g.strokeStyle = grad; g.beginPath(); g.arc(540, 620, 230, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * r.total) / 36); g.stroke();
   g.fillStyle = '#fff'; g.font = '700 170px "Cormorant Garamond", Georgia, serif'; g.fillText(String(r.total), 540, 660);
-  g.fillStyle = '#a99fcb'; g.font = '36px Inter, sans-serif'; g.fillText('out of 36', 540, 720);
-  g.fillStyle = '#f4c46b'; g.font = '600 64px "Cormorant Garamond", Georgia, serif'; g.fillText(`${r.verdict.emoji} ${r.verdict.label}`, 540, 960);
+  g.fillStyle = '#9aa6c6'; g.font = '36px Inter, sans-serif'; g.fillText('out of 36', 540, 720);
+  g.fillStyle = '#d9b464'; g.font = '600 64px "Cormorant Garamond", Georgia, serif'; g.fillText(`${r.verdict.emoji} ${r.verdict.label}`, 540, 960);
   const best = [...r.kootas].sort((x, y) => y.score / y.max - x.score / x.max).slice(0, 3).map((k) => k.name).join(' · ');
-  g.fillStyle = '#e9e4ff'; g.font = '34px Inter, sans-serif'; g.fillText(`Strongest: ${best}`, 540, 1040, 980);
-  g.fillStyle = '#a99fcb'; g.font = '32px Inter, sans-serif'; g.fillText('Check yours on Astaara ✨', 540, 1250);
+  g.fillStyle = '#f1e9d8'; g.font = '34px Inter, sans-serif'; g.fillText(`Strongest: ${best}`, 540, 1040, 980);
+  g.fillStyle = '#9aa6c6'; g.font = '32px Inter, sans-serif'; g.fillText('Check yours on Astaara ✨', 540, 1250);
   const blob = await new Promise((ok) => cv.toBlob(ok, 'image/png'));
   const file = new File([blob], 'our-match.png', { type: 'image/png' });
   track('match_share', 'image');
@@ -1170,7 +1172,7 @@ function openPaywall() {
         key: order.keyId, amount: order.amount, currency: order.currency, order_id: order.orderId,
         name: 'Astaara', description: `Astaara Pass · ${META.pass.days} days`,
         prefill: { email, name: profile?.name || '' }, notes: { email },
-        theme: { color: '#f4a24f', backdrop_color: '#07061a' },
+        theme: { color: '#d9b464', backdrop_color: '#0a1230' },
         handler: async (r) => {
           try {
             const v = await api('/api/pass/verify', { method: 'POST', body: { orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature, email } });
@@ -1258,7 +1260,7 @@ async function renderKundli() {
   <div class="card glow">
     <div class="grid3 trio">
       <div class="lucky"><div class="k">Lagna</div><div class="v">${c.lagna ? `${c.lagna.rashi}` : '—'}</div><div class="small muted">${c.lagna ? c.lagna.degree : 'needs birth time'}</div></div>
-      <div class="lucky"><div class="k">Rashi (Moon)</div><div class="v">${c.moonSign.symbol} ${c.moonSign.name}</div><div class="small muted">${c.moonSign.english}${c.moonUncertain ? ' · uncertain' : ''}</div></div>
+      <div class="lucky"><div class="k">Rashi (Moon)</div><div class="v">${c.moonSign.symbol}\uFE0E ${c.moonSign.name}</div><div class="small muted">${c.moonSign.english}${c.moonUncertain ? ' · uncertain' : ''}</div></div>
       <div class="lucky"><div class="k">Nakshatra</div><div class="v">${c.nakshatra.name}</div><div class="small muted">pada ${c.nakshatra.pada} · lord ${c.nakshatra.lord}</div></div>
     </div>
     ${c.moonUncertain ? '<p class="small error">The Moon changed sign on your birth date — add your birth time for an accurate Rashi.</p>' : ''}
@@ -1280,9 +1282,9 @@ async function renderKundli() {
     ${Object.entries(c.planets).map(([k, p]) => `<tr><td>${k}${p.retrograde && k !== 'Rahu' && k !== 'Ketu' ? ' ℞' : ''}</td><td>${p.rashi}</td><td>${p.degree}</td><td>${p.nakshatra.name} ${p.nakshatra.pada}</td>${c.lagna ? `<td>${p.house}</td>` : ''}</tr>`).join('')}
   </table></div></div>
 
-  ${c.locked ? `<div class="card"><div class="eyebrow">Vimshottari Dasha · Manglik · Sade Sati</div><h3>🪐 The periods shaping your life</h3>${lockTeaser('Your current Mahadasha, the decades ahead, and your Manglik & Sade Sati analysis')}</div>` : ''}
+  ${c.locked ? `<div class="card"><div class="eyebrow">Vimshottari Dasha · Manglik · Sade Sati</div><h3>The periods shaping your life</h3>${lockTeaser('Your current Mahadasha, the decades ahead, and your Manglik & Sade Sati analysis')}</div>` : ''}
   ${c.dasha ? `<div class="card"><div class="eyebrow">Vimshottari Dasha</div>
-    <h3>🪐 ${c.dasha.maha} Mahadasha · ${c.dasha.antar} Antardasha</h3>
+    <h3>${c.dasha.maha} Mahadasha · ${c.dasha.antar} Antardasha</h3>
     <p>A chapter of ${esc(c.dasha.theme)}. Current sub-period ends ${fmtDate(c.dasha.antarEnd)}${c.dasha.nextAntar ? `, then ${c.dasha.nextAntar} Antardasha begins` : ''}.</p>
     <div class="timeline">${c.timeline.map((d) => `<div class="${now >= new Date(d.start) && now < new Date(d.end) ? 'current' : ''}"><span>${d.lord}</span><span class="muted">${new Date(d.start).getUTCFullYear()} – ${new Date(d.end).getUTCFullYear()}</span></div>`).join('')}</div>
   </div>` : ''}
@@ -1308,7 +1310,7 @@ async function renderPanchang(date) {
   view.innerHTML = `
   <div class="hero"><h1>Panchang</h1><p class="muted">${esc(p0.name)} · ${p.vara.name} (${p.vara.english}) · ${p.date}</p>
     <input type="date" id="pDate" value="${p.date}" style="max-width:200px;margin:6px auto 0"></div>
-  ${p.festivals.length ? `<div class="card glow"><h3>🪔 Observances</h3><ul class="list">${p.festivals.map((f) => `<li data-icon="✦">${esc(f)}</li>`).join('')}</ul></div>` : ''}
+  ${p.festivals.length ? `<div class="card glow"><h3>Observances</h3><ul class="list">${p.festivals.map((f) => `<li data-icon="✦">${esc(f)}</li>`).join('')}</ul></div>` : ''}
   <div class="card"><h3>The five limbs</h3>
     <div class="timewin"><span><b>Vara</b> · ${p.vara.name}</span><span>ruled by ${p.vara.lord}</span></div>
     <div class="timewin"><span><b>Tithi</b> · ${p.tithi.paksha} ${p.tithi.name} <span class="small muted">${esc(p.tithi.group)}</span></span><span>till ${fmtWhen(p.tithi.end)}</span></div>
@@ -1389,7 +1391,7 @@ async function renderSubliminals() {
 
   <div class="card bath" id="bath">
     <div class="eyebrow">Create your own</div>
-    <h3 style="justify-content:center">🌀 Cosmic Sound Bath</h3>
+    <h3 style="justify-content:center">Cosmic Sound Bath</h3>
     <p class="small muted">A tanpura-style drone tuned to 136.1 Hz (the “Om” frequency) with a gentle theta binaural beat, while your affirmations are whispered just below hearing. Use headphones.</p>
     <div class="orb-wrap">${yantra(260)}<div class="orb"></div></div>
     <div class="aff-flow" id="bathText">&nbsp;</div>

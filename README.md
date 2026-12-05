@@ -7,6 +7,23 @@
 1. **Subliminals:** a library where the creator posts subliminal audio (uploads or YouTube links), with an explainer that presents subliminals as the modern cousin of *mantra japa*. It also has a built-in **Cosmic Sound Bath** that generates a personal subliminal in the browser: a tanpura-style 136.1 Hz drone, a theta binaural beat, and affirmations whispered just below hearing.
 2. **Vedic AI astrology:** daily Rashifal, Janma Kundli, Panchang and an AI Jyotishi. Every reading starts from real planetary positions computed live.
 
+## Look and feel: "Sheesh Mahal at midnight"
+
+Indian miniature paintings and palace ceilings showed the night sky as lapis-lazuli blue covered in gold leaf. Astaara uses that palette instead of a generic purple glow:
+
+| Colour | Hex | Role |
+|---|---|---|
+| Lapis night | `#0A1230` | page background |
+| Lapis | `#13204A` | panels |
+| Gold leaf | `#D9B464` (foil gradient for type and buttons) | ornament and actions |
+| Ivory | `#F1E9D8` | text |
+| Sindoor | `#C2412D` | love and Match |
+| Peacock | `#2F8F83` | sparing "good" signals |
+
+- **Type:** Rozha One for display and Mukta for body text. Both cover Latin and Devanagari, so Hindi readings look native.
+- **Signature element:** a gold **jharokha** (a cusped Mughal palace window) frames your live sky on Today, and it is the doorway you step through on the welcome screen.
+- **Details:** tab icons are gold line drawings (the Kundli icon is the North-Indian diamond chart, Ask is a diya). Panels have a gold hairline with an inner rule, like a manuscript border.
+
 ## How the astrology works
 
 The app doesn't use canned horoscopes. Every reading is computed from the actual sky:
