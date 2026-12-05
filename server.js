@@ -11,6 +11,8 @@ import * as analytics from './lib/analytics.js';
 import { kvMode, flushLocal } from './lib/kv.js';
 import { dailyCard, publicCard } from './lib/tarot.js';
 import * as pay from './lib/payments.js';
+import * as uropay from './lib/uropay.js';
+import { getJSON as kvGet, setJSON as kvSet, cmd as kvCmd } from './lib/kv.js';
 import * as notify from './lib/notify.js';
 
 const app = express();
@@ -139,7 +141,7 @@ function localDateStr(now, tz) {
 app.get('/api/meta', (_req, res) => {
   res.json({
     aiEnabled: aiEnabled(),
-    pass: { enabled: pay.paywallEnabled(), price: pay.PRICE_PAISE / 100, days: pay.PASS_DAYS },
+    pass: { enabled: pay.paywallEnabled(), price: pay.PRICE_PAISE / 100, days: pay.PASS_DAYS, provider: pay.provider() },
     push: { enabled: notify.pushEnabled(), key: notify.pushEnabled() ? notify.publicKey() : null },
     rashis: RASHIS, nakshatras: NAKSHATRAS.map((n) => ({ name: n.name, lord: n.lord })),
     cities: INDIAN_CITIES, planets: PLANETS,
@@ -247,6 +249,95 @@ app.post('/api/admin/login', (req, res) => {
 
 // ---------- Astaara Pass (payments) ----------
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,100}\.[^\s@]{2,}$/;
+
+// ---------- UroPay: UPI straight to your bank account ----------
+// Orders live in hash "upi:orders" (uroPayOrderId → order). Only the device that created an
+// order holds its claim code, so nobody else can collect the pass for it.
+const UTR_RE = /^\d{12}$/;
+const claimFor = (orderId) => crypto.createHmac('sha256', pay.SECRET).update(`upi-claim:${orderId}`).digest('hex').slice(0, 32);
+const claimOk = (orderId, claim) => typeof claim === 'string' && claim.length === 32
+  && crypto.timingSafeEqual(Buffer.from(claim), Buffer.from(claimFor(orderId)));
+
+/** Marks a UPI order paid and issues its pass (idempotent: the UTR is the payment ID). */
+async function completeUpiOrder(order) {
+  const pass = await pay.recordPass({ orderId: order.uroPayOrderId, paymentId: order.utr || order.uroPayOrderId, email: order.email, contact: null });
+  const next = { ...order, status: 'COMPLETED', passId: pass.id, completedAt: order.completedAt || Date.now() };
+  await kvSet('upi:orders', order.uroPayOrderId, next);
+  return pass;
+}
+
+app.post('/api/pass/upi/order', async (req, res) => {
+  if (pay.provider() !== 'uropay' || !pay.paywallEnabled()) return bad(res, 'UPI payments are not set up on this server.', 503);
+  if (limited(req, 'upi-order', 20)) return bad(res, 'Too many attempts today. Please try again tomorrow.', 429);
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const name = String(req.body.name || '').trim().slice(0, 60) || 'Astaara friend';
+  if (!EMAIL_RE.test(email)) return bad(res, 'Enter a valid email — your receipt and restore option use it.');
+  const merchantOrderId = `AST${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  try {
+    const o = await uropay.createOrder({ merchantOrderId, amountPaise: pay.PRICE_PAISE, customerName: name, customerEmail: email, transactionNote: `Astaara Pass ${merchantOrderId}` });
+    await kvSet('upi:orders', o.uroPayOrderId, { uroPayOrderId: o.uroPayOrderId, merchantOrderId, email, name, status: 'CREATED', createdAt: Date.now() });
+    res.json({ orderId: o.uroPayOrderId, claim: claimFor(o.uroPayOrderId), upiString: o.upiString, qrCode: o.qrCode, amount: o.amountInRupees });
+  } catch (err) {
+    console.error('uropay order failed:', err.message);
+    bad(res, 'Could not start the UPI payment. Please try again in a minute.', 502);
+  }
+});
+
+app.post('/api/pass/upi/utr', async (req, res) => {
+  const { orderId, claim } = req.body || {};
+  const utr = String(req.body?.utr || '').replace(/\s+/g, '');
+  if (!claimOk(String(orderId || ''), claim)) return bad(res, 'This payment session has expired. Please start again.', 403);
+  if (!UTR_RE.test(utr)) return bad(res, 'The UPI reference number (UTR) has 12 digits. You will find it in your UPI app under the payment details.');
+  const order = await kvGet('upi:orders', orderId);
+  if (!order) return bad(res, 'Payment not found. Please start again.', 404);
+  if (order.status === 'COMPLETED') return res.json({ status: 'COMPLETED' });
+  // One UTR can only ever unlock one pass.
+  const owner = Number(await kvCmd('HSETNX', 'upi:utr', utr, orderId)) === 1 ? orderId : await kvCmd('HGET', 'upi:utr', utr);
+  if (owner !== orderId) return bad(res, 'This UPI reference number has already been used.', 409);
+  try {
+    const d = await uropay.submitUtr(orderId, utr);
+    await kvSet('upi:orders', orderId, { ...order, utr, status: d.orderStatus || 'UTR_SUBMITTED', utrAt: Date.now() });
+    res.json({ status: d.orderStatus || 'UTR_SUBMITTED' });
+  } catch (err) {
+    await kvCmd('HDEL', 'upi:utr', utr);
+    console.error('uropay utr failed:', err.message);
+    bad(res, err.status === 400 ? 'UroPay did not accept that reference number. Please check it and try again.' : 'Could not submit the reference number. Please try again.', err.status === 400 ? 400 : 502);
+  }
+});
+
+app.get('/api/pass/upi/status/:orderId', async (req, res) => {
+  const orderId = req.params.orderId;
+  if (!claimOk(orderId, req.query.claim)) return bad(res, 'This payment session has expired.', 403);
+  let order = await kvGet('upi:orders', orderId);
+  if (!order) return bad(res, 'Payment not found.', 404);
+  // Ask UroPay at most every 8 seconds per order (its API allows 60 requests a minute in total).
+  if (order.status !== 'COMPLETED' && Date.now() - (order.checkedAt || 0) > 8000) {
+    try {
+      const status = await uropay.orderStatus(orderId);
+      order = { ...order, status: status === 'COMPLETED' ? order.status : status, checkedAt: Date.now() };
+      await kvSet('upi:orders', orderId, order);
+      if (status === 'COMPLETED') order.status = 'COMPLETED';
+    } catch (err) { console.error('uropay status failed:', err.message); }
+  }
+  if (order.status !== 'COMPLETED') return res.json({ status: order.status });
+  const pass = await completeUpiOrder(order);
+  res.json({ status: 'COMPLETED', token: pay.issueToken(pass), expiresAt: pass.expiresAt, paymentId: order.utr || orderId });
+});
+
+// UroPay webhook: set this URL in the UroPay dashboard → Webhooks: https://<your-domain>/api/pass/upi/webhook
+app.post('/api/pass/upi/webhook', async (req, res) => {
+  const body = req.body || {};
+  if (!uropay.verifyWebhook(body, req.get('x-uropay-signature'))) return res.status(401).json({ error: 'Invalid signature' });
+  const orderId = body.uroPayOrderId;
+  const order = orderId && await kvGet('upi:orders', orderId);
+  if (order) {
+    const utr = order.utr || body.submittedUTR || body.referenceNumber || null;
+    const smsMatches = body.event === 'companion.sms.data' && Math.round(Number(body.amount) * 100) === pay.PRICE_PAISE;
+    if (body.orderStatus === 'COMPLETED' || smsMatches) await completeUpiOrder({ ...order, utr });
+    else if (body.orderStatus && order.status !== 'COMPLETED') await kvSet('upi:orders', orderId, { ...order, utr, status: body.orderStatus });
+  }
+  res.json({ ok: true });
+});
 
 app.get('/api/pass/status', (req, res) => {
   const t = pay.verifyToken(req.get('x-astaara-pass'));

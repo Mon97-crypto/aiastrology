@@ -28,6 +28,7 @@ Astaara runs on Vercel as a static site plus one server function. The static fil
 | `CRON_SECRET` | A long random string. It protects the notes endpoint. |
 | `VAPID_SUBJECT` | `mailto:` plus your support email. iPhones need a real one. |
 | `ANTHROPIC_API_KEY` | For Astaara's AI readings and Ask. |
+| `UROPAY_API_KEY`, `UROPAY_SECRET` | To sell the pass by UPI with UroPay. See "Payments with UroPay" below. |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | When you're ready to sell the pass. Leave them empty and everything stays unlocked. |
 
 Then **Deploy**. Open `https://your-app.vercel.app/api/health`. It should show `"storage":"postgres"` (Neon) or `"storage":"redis"` (Upstash),.
@@ -46,7 +47,22 @@ The Hobby plan only allows daily cron jobs, and a deployment with this schedule 
 - Every 10 minutes, method GET
 - One custom header: `Authorization: Bearer <your CRON_SECRET>`
 
-## 5. Domain
+## 5. Payments with UroPay (UPI straight to your bank)
+1. Sign up at app.uropay.me. Under **API KEYS**, click **Regenerate keys**, then copy the key and secret into `UROPAY_API_KEY` and `UROPAY_SECRET` in Vercel.
+2. In the UroPay dashboard, set your **UPI ID (VPA)** and name: payments go straight to that account.
+3. Under **Webhooks**, add `https://<your-domain>/api/pass/upi/webhook`.
+4. Install the **UroPay companion app** on the Android phone that receives your bank's UPI credit SMS, and keep it running. It reads only those SMS and confirms payments, usually within 2 minutes. Without it, every payment waits for you to approve it by hand in the UroPay dashboard.
+5. Use the dashboard's **TEST** environment for a ₹ test payment first, then switch to **PRODUCTION**.
+
+How a purchase works for your user:
+- They enter their email and tap **Pay ₹599 with UPI**.
+- On a phone they tap **Open GPay / PhonePe / Paytm**; on a computer they scan the QR code.
+- They paste the 12-digit UPI reference number (UTR) and tap **Confirm payment**.
+- The pass unlocks as soon as UroPay confirms the payment.
+
+If confirmation goes to manual review, the pass unlocks by itself the next time they open Astaara after you approve it. They can restore the pass on any phone with their email and the UTR.
+
+## 6. Domain
 Settings → Domains → add `astaara.in` (or yours) and follow the DNS steps. HTTPS is automatic.
 
 ## Good to know

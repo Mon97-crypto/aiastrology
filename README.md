@@ -57,7 +57,7 @@ Tests (`npm test`) check the engine against real almanac dates: the Ram Mandir m
 | Kundli and constellation | Vimshottari dasha timeline, Manglik, Sade Sati |
 | 1 Ask-the-Jyotishi question a day | Personal AI reading every day, plus 30 questions a day |
 
-Payments are one-time Razorpay orders: no auto-debit, verified by signature on the server, and restorable with email and payment ID. The paywall only switches on when `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are set. **See [DEPLOY.md](DEPLOY.md) for hosting, domain and Razorpay activation.** Policy pages are at `/legal.html`; fill in your details before going live.
+Payments are one-time, with no auto-debit. **UroPay** (`lib/uropay.js`) takes UPI straight to your bank: a UPI link or QR code, then the customer's 12-digit UTR, confirmed by UroPay's companion app or a signed webhook. Razorpay remains as an alternative. The paywall switches on when `UROPAY_API_KEY` + `UROPAY_SECRET` (or the Razorpay keys) are set. A pass can be restored with email plus UTR (or Razorpay payment ID). **See [DEPLOY.md](DEPLOY.md) for hosting, domain and Razorpay activation.** Policy pages are at `/legal.html`; fill in your details before going live.
 
 ## Match 💞 (Guna Milan)
 

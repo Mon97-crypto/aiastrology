@@ -1144,6 +1144,7 @@ function openPaywall() {
   }
   if (STORE_BUILD) { openRestoreOnly(dlg); return; }
   const perDay = Math.round(META.pass.price / META.pass.days);
+  const upi = META.pass.provider === 'uropay';
   dlg.innerHTML = `
     <div class="pw-head"><div class="pw-orb"></div><p class="eyebrow">Astaara</p><h2 class="shimmer">Astaara Pass</h2>
       <p>Unlock the entire cosmos for ${META.pass.days} days</p></div>
@@ -1155,19 +1156,21 @@ function openPaywall() {
       <li><span>🪐</span><div><b>Dasha timeline, Manglik & Sade Sati</b><small>The periods shaping your life, decade by decade</small></div></li>
     </ul>
     <p class="pw-compare">A single sitting with an astrologer typically costs more than a month of Astaara Pass — and here, your astrologer is with you every single day.</p>
+    ${upi ? `<label>Your name<input id="pwName" autocomplete="name" value="${esc(profile?.name || '')}" placeholder="Ananya"></label>` : ''}
     <label>Email <small class="muted">(for your receipt and to restore access on a new phone)</small><input type="email" id="pwEmail" autocomplete="email" placeholder="you@example.com"></label>
     <p class="error" id="pwErr" hidden></p>
-    <button class="btn primary pw-pay" id="pwPay">Unlock for ₹${META.pass.price} · UPI / Card</button>
-    <p class="small muted" style="text-align:center">One-time payment · no auto-debit · secured by Razorpay<br><a href="/legal.html#terms" target="_blank">Terms</a> · <a href="/legal.html#refund" target="_blank">Refunds</a><br>For reflection and guidance — not a substitute for medical, legal or financial advice.</p>
+    <button class="btn primary pw-pay" id="pwPay">${upi ? `Pay ₹${META.pass.price} with UPI` : `Unlock for ₹${META.pass.price} · UPI / Card`}</button>
+    <p class="small muted" style="text-align:center">One-time payment · no auto-debit · ${upi ? 'GPay, PhonePe, Paytm or any UPI app' : 'secured by Razorpay'}<br><a href="/legal.html#terms" target="_blank">Terms</a> · <a href="/legal.html#refund" target="_blank">Refunds</a><br>For reflection and guidance — not a substitute for medical, legal or financial advice.</p>
     <details class="pw-restore"><summary>Already paid? Restore your pass</summary>
       <label>Email used at payment<input type="email" id="rsEmail" autocomplete="email"></label>
-      <label>Razorpay payment ID <small class="muted">(starts with pay_, in your receipt email)</small><input id="rsPay" placeholder="pay_…"></label>
+      <label>${upi ? 'UPI reference number <small class="muted">(the 12-digit UTR from your UPI app)</small>' : 'Razorpay payment ID <small class="muted">(starts with pay_, in your receipt email)</small>'}<input id="rsPay" placeholder="${upi ? '12-digit UTR' : 'pay_…'}" ${upi ? 'inputmode="numeric"' : ''}></label>
       <button class="btn small" id="rsBtn">Restore</button>
     </details>
     <div class="btn-row" style="justify-content:center;margin-top:8px"><button class="btn small" id="pwClose">Maybe later</button></div>`;
   const err = (m) => { $('#pwErr').textContent = m; $('#pwErr').hidden = false; };
   $('#pwClose').onclick = () => dlg.close();
-  $('#pwPay').onclick = async () => {
+  if (upi) $('#pwPay').onclick = () => startUpiCheckout(dlg, err);
+  else $('#pwPay').onclick = async () => {
     const email = $('#pwEmail').value.trim();
     if (!/^\S+@\S+\.\S{2,}$/.test(email)) { err('Please enter a valid email.'); return; }
     const btn = $('#pwPay'); btn.disabled = true; btn.textContent = 'Opening secure payment…';
@@ -1198,6 +1201,87 @@ function openPaywall() {
   };
   dlg.showModal();
 }
+// ---------- UPI checkout (UroPay): pay from any UPI app, then confirm with the 12-digit UTR ----------
+const isPhone = () => /android|iphone|ipad|ipod/i.test(navigator.userAgent);
+
+async function startUpiCheckout(dlg, err) {
+  const email = $('#pwEmail').value.trim();
+  const name = $('#pwName')?.value.trim() || profile?.name || '';
+  if (!/^\S+@\S+\.\S{2,}$/.test(email)) { err('Please enter a valid email.'); return; }
+  const btn = $('#pwPay'); btn.disabled = true; btn.textContent = 'Creating your UPI payment…';
+  try {
+    const order = await api('/api/pass/upi/order', { method: 'POST', body: { email, name } });
+    store.set('upiPending', { orderId: order.orderId, claim: order.claim, email, startedAt: Date.now() });
+    showUpiPay(dlg, order);
+  } catch (e) { err(e.message); btn.disabled = false; btn.textContent = `Pay ₹${META.pass.price} with UPI`; }
+}
+
+function showUpiPay(dlg, order) {
+  dlg.innerHTML = `
+    <div class="pw-head"><div class="pw-orb"></div><h2 class="shimmer">Pay ₹${esc(order.amount || META.pass.price)}</h2>
+      <p class="small muted">Astaara Pass · ${META.pass.days} days · paid by UPI</p></div>
+    <ol class="upi-steps">
+      <li><b>Pay</b> ${isPhone() ? 'in your UPI app' : 'by scanning this QR with any UPI app'}
+        ${isPhone() ? `<a class="btn primary upi-open" href="${esc(order.upiString)}">Open GPay / PhonePe / Paytm</a>` : ''}
+        <img class="upi-qr" src="${esc(order.qrCode)}" alt="UPI QR code for ₹${esc(order.amount)}" width="200" height="200">
+        ${isPhone() ? '<small class="muted">Paying from another phone? Scan the QR instead.</small>' : ''}</li>
+      <li><b>Copy the UPI reference number</b> <small class="muted">(UTR, 12 digits). In GPay: tap the payment → “UPI transaction ID”. In PhonePe: “UTR”. In Paytm: “UPI Ref No.”</small></li>
+      <li><b>Paste it here</b> to unlock your pass
+        <input id="upiUtr" inputmode="numeric" maxlength="16" placeholder="e.g. 412345678901" autocomplete="off"></li>
+    </ol>
+    <p class="error" id="upiErr" hidden></p>
+    <button class="btn primary pw-pay" id="upiConfirm">Confirm payment</button>
+    <div class="btn-row" style="justify-content:center;margin-top:8px"><button class="btn small" id="upiClose">I'll do it later</button></div>`;
+  const err = (m) => { $('#upiErr').textContent = m; $('#upiErr').hidden = false; };
+  $('#upiClose').onclick = () => dlg.close();
+  $('#upiConfirm').onclick = async () => {
+    const utr = $('#upiUtr').value.replace(/\s+/g, '');
+    if (!/^\d{12}$/.test(utr)) { err('The UPI reference number has 12 digits — copy it from the payment details in your UPI app.'); return; }
+    const b = $('#upiConfirm'); b.disabled = true; b.textContent = 'Checking…';
+    try {
+      await api('/api/pass/upi/utr', { method: 'POST', body: { orderId: order.orderId, claim: order.claim, utr } });
+      store.set('upiPending', { ...store.get('upiPending'), utr });
+      showUpiWaiting(dlg, order);
+    } catch (e) { err(e.message); b.disabled = false; b.textContent = 'Confirm payment'; }
+  };
+}
+
+function showUpiWaiting(dlg, order) {
+  dlg.innerHTML = `
+    <div class="pw-head"><div class="pw-orb upi-wait"></div><h2 class="shimmer">Confirming your payment</h2>
+      <p>Your bank is telling us the money arrived. This usually takes under 2 minutes.</p></div>
+    <p class="small muted" style="text-align:center" id="upiState">Please keep this screen open.</p>
+    <div class="btn-row" style="justify-content:center;margin-top:8px"><button class="btn small" id="upiClose">Close — check later</button></div>`;
+  $('#upiClose').onclick = () => dlg.close();
+  const started = Date.now();
+  const tick = async () => {
+    if (!dlg.open) return;
+    const st = await checkUpiPending().catch(() => null);
+    if (st === 'COMPLETED') return;
+    if (st === 'REVIEW_REQUIRED' || Date.now() - started > 4 * 60000) {
+      $('#upiState').innerHTML = 'We could not confirm it automatically yet, so it is being checked by hand. <b>Your pass will unlock by itself</b> the next time you open Astaara once it is confirmed (usually within a few hours).';
+      return;
+    }
+    if (st === 'FAILED' || st === 'CANCELLED') { $('#upiState').innerHTML = '<span class="error">This payment was not confirmed. If money left your account, write to us with your UPI reference number.</span>'; store.set('upiPending', null); return; }
+    setTimeout(tick, 5000);
+  };
+  setTimeout(tick, 4000);
+}
+
+/** Checks a pending UPI payment; activates the pass when it is confirmed. Returns the status. */
+async function checkUpiPending() {
+  const pending = store.get('upiPending');
+  if (!pending?.orderId) return null;
+  if (Date.now() - pending.startedAt > 7 * 86400000) { store.set('upiPending', null); return null; }
+  const r = await api(`/api/pass/upi/status/${encodeURIComponent(pending.orderId)}?claim=${encodeURIComponent(pending.claim)}`);
+  if (r.status === 'COMPLETED' && r.token) {
+    store.set('upiPending', null);
+    activatePass(r);
+    toast(`Keep your UPI reference ${r.paymentId} — with your email it restores your pass on any phone.`);
+  }
+  return r.status;
+}
+
 /** Inside the Play Store / App Store apps: members restore their pass; there is no checkout. */
 function openRestoreOnly(dlg) {
   dlg.innerHTML = `
@@ -1528,6 +1612,7 @@ async function boot() {
     }).catch(() => {});
   }
   updatePassBadge();
+  if (META.pass.enabled && store.get('upiPending')?.utr) checkUpiPending().catch(() => {});
   $$('.seg-btn').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
   $('#onboardForm').addEventListener('submit', saveOnboarding);
   $('#onboard').addEventListener('cancel', (e) => { if (!profile) e.preventDefault(); });
