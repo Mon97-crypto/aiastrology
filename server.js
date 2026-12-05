@@ -1,3 +1,4 @@
+import './lib/env.js';
 import express from 'express';
 import multer from 'multer';
 import path from 'node:path';
@@ -20,10 +21,15 @@ app.set('trust proxy', 1); // behind Render/Railway/Cloudflare: use the real cli
 app.use(express.json({ limit: '100kb' }));
 
 // Shared secrets (pass signing, notification keys) load once per server instance before any request.
-const ready = Promise.all([pay.init(), notify.pushEnabled() ? notify.init() : null])
-  .catch((err) => { console.error('Astaara startup failed:', err.message); throw err; });
+// Started on the first request, and retried on the next one if it fails (e.g. the database
+// was waking up), so a hiccup never takes the whole server down.
+let readyPromise = null;
+const ensureReady = () => (readyPromise ??= Promise.all([pay.init(), notify.pushEnabled() ? notify.init() : null])
+  .catch((err) => { readyPromise = null; console.error('Astaara startup failed:', err.message); throw err; }));
+// Never let a stray promise crash the server function; log it instead.
+process.on('unhandledRejection', (err) => console.error('Unhandled:', err?.message || err));
 app.use(async (req, res, next) => {
-  try { await ready; next(); } catch (err) {
+  try { await ensureReady(); next(); } catch (err) {
     // Keep the health check answering, so a broken storage connection is easy to diagnose.
     if (req.path === '/api/health') return res.status(500).json({ ok: false, storage: kvMode, error: `Startup failed: ${err.message}` });
     next(err);
@@ -477,7 +483,7 @@ export default app;
 if (!process.env.VERCEL) {
   const PORT = Number(process.env.PORT) || 3000;
   app.listen(PORT, async () => {
-    await ready;
+    await ensureReady().catch(() => {});
     console.log(`✨ Astaara running on http://localhost:${PORT}`);
     console.log(`   Storage: ${{ redis: 'Upstash Redis', postgres: 'Postgres (Neon)', file: 'local file (DATA_DIR/kv.json)' }[kvMode] || kvMode}`);
     console.log(`   AI Jyotishi: ${aiEnabled() ? 'on' : 'off (set ANTHROPIC_API_KEY to enable)'}`);
