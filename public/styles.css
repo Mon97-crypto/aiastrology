@@ -228,7 +228,7 @@ table.planets th { color: var(--muted); font-weight: 500; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 /* =====================================================================
-   Nakshi · Cosmic layer — nebulae, starfield, portal, sacred geometry
+   Astaara · Cosmic layer — nebulae, starfield, portal, sacred geometry
    ===================================================================== */
 @property --angle { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
 
@@ -421,7 +421,7 @@ html.portal-open main, html.portal-open .foot, html.portal-open .topbar, html.po
 main, .foot, .tabbar { transition: opacity 1s ease .2s, filter .6s, transform .6s; }
 
 /* =====================================================================
-   Tarot · Constellation · Nakshi Pass · Sound
+   Tarot · Constellation · Astaara Pass · Sound
    ===================================================================== */
 
 /* Tarot card with 3D flip */
@@ -464,7 +464,7 @@ main, .foot, .tabbar { transition: opacity 1s ease .2s, filter .6s, transform .6
 .constellation .cs { opacity: 0; animation: star-born .9s cubic-bezier(.2, .8, .2, 1) forwards, twinkle 3.5s ease-in-out infinite; animation-delay: calc(var(--i) * .12s), calc(2s + var(--i) * .3s); transform-box: fill-box; transform-origin: center; }
 @keyframes star-born { from { opacity: 0; transform: scale(3); } to { opacity: 1; transform: none; } }
 
-/* Nakshi Pass */
+/* Astaara Pass */
 .pass-btn { border: 1px solid rgba(244, 196, 107, .6); background: linear-gradient(135deg, rgba(255, 138, 61, .25), rgba(91, 42, 140, .35)); color: #fff6d8;
   font: 600 .78rem var(--sans); padding: 6px 11px; border-radius: 99px; cursor: pointer; box-shadow: 0 0 16px rgba(255, 138, 61, .3); animation: aura 4s ease-in-out infinite; white-space: nowrap; }
 .pass-btn.pro { animation: none; background: rgba(244, 196, 107, .14); }

@@ -1,7 +1,7 @@
 {
-  "name": "nakshi",
+  "name": "astaara",
   "version": "0.1.0",
-  "description": "Nakshi — subliminals + Vedic AI astrology. Reprogram your mind, read your stars.",
+  "description": "Astaara — subliminals + Vedic AI astrology. Reprogram your mind, read your stars.",
   "type": "module",
   "main": "server.js",
   "scripts": {
