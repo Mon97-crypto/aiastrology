@@ -5,7 +5,9 @@ import crypto from 'node:crypto';
 import { RASHIS, NAKSHATRAS, INDIAN_CITIES, SUBLIMINAL_CATEGORIES, PLANETS, MAHADASHA_THEMES } from './lib/knowledge.js';
 import { birthChart, panchang, currentDasha, westernSunSign, signIndex, siderealLongitude, fromLocal, localParts } from './lib/vedic.js';
 import { dailyReading, summarisePanchang } from './lib/horoscope.js';
-import { aiEnabled, narrate, answerQuestion } from './lib/ai.js';
+import { aiEnabled, narrate, answerQuestion, matchReading } from './lib/ai.js';
+import { gunaMilan, personFrom, describe } from './lib/match.js';
+import * as analytics from './lib/analytics.js';
 import * as store from './lib/store.js';
 import { dailyCard, publicCard } from './lib/tarot.js';
 import * as pay from './lib/payments.js';
@@ -15,6 +17,13 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1); // behind Render/Railway/Cloudflare: use the real client IP for rate limits
 app.use(express.json({ limit: '100kb' }));
+// Digital Asset Links: lets the Google Play (TWA) app open astaara full-screen with no browser bar.
+app.get('/.well-known/assetlinks.json', (_req, res) => {
+  const pkg = process.env.ANDROID_PACKAGE;
+  const prints = String(process.env.ANDROID_CERT_SHA256 || '').split(',').map((x) => x.trim()).filter(Boolean);
+  if (!pkg || !prints.length) return res.status(404).json([]);
+  res.json([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: pkg, sha256_cert_fingerprints: prints } }]);
+});
 app.use(express.static(path.resolve('public'), { extensions: ['html'] }));
 app.use('/media', express.static(store.UPLOAD_DIR, { maxAge: '7d' }));
 
@@ -325,7 +334,6 @@ app.post('/api/pass/restore', (req, res) => {
   res.json({ token: pay.issueToken(pass), expiresAt: pass.expiresAt });
 });
 
-// ---------- Astaara the friend (home-screen push notifications) ----------
 const hits = new Map();
 function limited(req, name, max) {
   const key = `${name}:${new Date().toISOString().slice(0, 10)}:${req.ip}`;
@@ -335,6 +343,36 @@ function limited(req, name, max) {
   return n > max;
 }
 
+// ---------- Match (Ashtakoota Guna Milan) ----------
+app.post('/api/match', async (req, res) => {
+  if (limited(req, 'match', 200)) return bad(res, 'Too many matches today. The stars need a rest 🌙', 429);
+  const clean = (p) => p && ({ ...p, name: String(p.name || '').trim().slice(0, 40) || undefined });
+  const a = personFrom(clean(req.body.a)); const b = personFrom(clean(req.body.b));
+  if (!a || !b) return bad(res, 'Add a birth date, or a Moon sign and birth star, for both people.');
+  const lang = LANGS.includes(req.body.lang) ? req.body.lang : 'english';
+  try {
+    const result = gunaMilan(a, b);
+    const da = describe(a), db = describe(b);
+    const premium = isPremium(req);
+    let narrative = null;
+    if (req.body.ai && premium && aiEnabled() && allowAI(req, 30)) narrative = await matchReading(result, { a: da, b: db, lang });
+    res.json({ a: da, b: db, result, narrative, premium, aiEnabled: aiEnabled() });
+  } catch (err) {
+    bad(res, err.message);
+  }
+});
+
+// ---------- Analytics (first-party, anonymous) ----------
+app.post('/api/e', (req, res) => {
+  if (!limited(req, 'events', 2000)) {
+    const { aid, e, k, source } = req.body || {};
+    analytics.track(aid, e, { k, source });
+  }
+  res.status(204).end();
+});
+app.get('/api/admin/analytics', requireAdmin, (_req, res) => res.json(analytics.report()));
+
+// ---------- Astaara the friend (home-screen push notifications) ----------
 app.post('/api/push/subscribe', async (req, res) => {
   if (!notify.pushEnabled()) return bad(res, 'Notifications are switched off on this server.', 404);
   if (limited(req, 'push-sub', 60)) return bad(res, 'Too many requests, try again tomorrow.', 429);

@@ -38,6 +38,40 @@ Tests (`npm test`) check the engine against real almanac dates: the Ram Mandir m
 
 Payments are one-time Razorpay orders: no auto-debit, verified by signature on the server, and restorable with email and payment ID. The paywall only switches on when `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are set. **See [DEPLOY.md](DEPLOY.md) for hosting, domain and Razorpay activation.** Policy pages are at `/legal.html`; fill in your details before going live.
 
+## Match 💞 (Guna Milan)
+
+`lib/match.js` computes the classical **Ashtakoota Guna Milan** (36 points) from both Moon signs and birth stars:
+
+| Koota | Points | Meaning |
+|---|---|---|
+| Varna | 1 | Values |
+| Vashya | 2 | Attraction |
+| Tara | 3 | Wellbeing |
+| Yoni | 4 | Chemistry |
+| Graha Maitri | 5 | Friendship |
+| Gana | 6 | Temperament |
+| Bhakoot | 7 | Love, family and money |
+| Nadi | 8 | Health and harmony |
+
+It also checks Nadi and Bhakoot doshas and their traditional cancellations.
+- **Every couple:** the three directional kootas are scored both ways and averaged, so the result never depends on gender.
+- **Birth time optional:** people can enter a birth date (time optional) or Rashi and star. If the Moon changed star that day, the app says so.
+- **Viral loop:** **Share our score** makes a 1080×1350 story image. **Send my match link** shares `/#match?w=…`, which carries only your name, sign and star. Your friend enters their details and sees your match instantly, with no signup.
+- **Pass holders** also get Astaara's AI reading for the couple.
+
+## Analytics (Studio → 📈 Growth)
+
+First-party and anonymous (`lib/analytics.js`). Each device gets a random ID; there are no cookies, IPs or third parties. The Studio dashboard shows:
+- active and new devices, and passes sold,
+- D1 / D7 / D30 retention by first day,
+- the funnel (open → set up → tarot → saw pass → bought),
+- where new people come from: tag links with `?utm_source=instagram` or `?ref=creator`,
+- the notes opt-in rate and Match virality.
+
+## App stores
+
+See **[STORES.md](STORES.md)**: Google Play via a Trusted Web Activity (the app serves `/.well-known/assetlinks.json` from `ANDROID_PACKAGE` and `ANDROID_CERT_SHA256`), and when to do the App Store. Store builds open with `?src=play` or `?src=ios`, which hides the website checkout as store rules require.
+
 ## Astaara, your friend (home-screen notes)
 
 When someone adds Astaara to their home screen, the Today page asks: *"Can I send you little notes? 🥺"*. If they say yes, Astaara sends Web Push notifications in their own time zone (`lib/friend.js`, `lib/notify.js`):

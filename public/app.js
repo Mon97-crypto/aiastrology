@@ -10,6 +10,38 @@ const store = {
   set(k, v) { try { localStorage.setItem(`mt.${k}`, JSON.stringify(v)); } catch { /* private mode */ } },
 };
 
+// Store builds (Google Play / App Store wrappers) open with ?src=play or ?src=ios. Store rules
+// forbid outside payments inside those apps, so there the pass can only be restored, not bought.
+const STORE_BUILD = (() => {
+  const src = new URLSearchParams(location.search).get('src');
+  if (src === 'play' || src === 'ios') store.set('storeBuild', src);
+  else if (document.referrer.startsWith('android-app://') && !store.get('storeBuild')) store.set('storeBuild', 'play');
+  return store.get('storeBuild');
+})();
+
+// ---------- analytics (first-party, anonymous: a random ID per device, no cookies) ----------
+function deviceId() {
+  let id = store.get('aid');
+  if (!id) { id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(36).padStart(2, '0')).join(''); store.set('aid', id); }
+  return id;
+}
+function firstSource() {
+  const q = new URLSearchParams(location.search);
+  const hashQ = new URLSearchParams(location.hash.split('?')[1] || '');
+  let ref = '';
+  try { ref = document.referrer && new URL(document.referrer).origin !== location.origin ? new URL(document.referrer).hostname.replace(/^www\./, '') : ''; } catch { /* bad referrer */ }
+  const raw = q.get('utm_source') || q.get('ref') || (hashQ.get('w') ? 'match_invite' : '') || ref || 'direct';
+  return raw.toLowerCase().replace(/[^a-z0-9_.-]/g, '').slice(0, 24) || 'direct';
+}
+function track(e, k) {
+  try {
+    const body = { aid: deviceId(), e, ...(k ? { k } : {}) };
+    if (!store.get('firstSeen')) { store.set('firstSeen', Date.now()); body.source = firstSource(); }
+    const blob = new Blob([JSON.stringify(body)], { type: 'application/json' });
+    if (!navigator.sendBeacon?.('/api/e', blob)) fetch('/api/e', { method: 'POST', body: blob, keepalive: true, headers: { 'Content-Type': 'application/json' } }).catch(() => {});
+  } catch { /* never break the app for analytics */ }
+}
+
 async function api(path, opts = {}) {
   const res = await fetch(path, {
     ...opts,
@@ -98,17 +130,18 @@ function updateStreak() {
 }
 
 // ---------- router ----------
-const VIEWS = ['today', 'kundli', 'panchang', 'subliminals', 'ask', 'studio'];
+const VIEWS = ['today', 'match', 'kundli', 'panchang', 'subliminals', 'ask', 'studio'];
 let currentView = null;
 function route() {
-  const name = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'today';
+  const raw = location.hash.slice(1).split('?')[0];
+  const name = VIEWS.includes(raw) ? raw : 'today';
   if (currentView && currentView !== name) surge();
   currentView = name;
   $$('.view').forEach((v) => { v.hidden = v.dataset.view !== name; });
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === name));
   window.scrollTo({ top: 0 });
-  if (!profile && name !== 'studio' && name !== 'subliminals') { openOnboarding(); return; }
-  ({ today: renderToday, kundli: renderKundli, panchang: renderPanchang, subliminals: renderSubliminals, ask: renderAsk, studio: renderStudio })[name]();
+  if (!profile && !['studio', 'subliminals', 'match'].includes(name)) { openOnboarding(); return; }
+  ({ today: renderToday, match: renderMatch, kundli: renderKundli, panchang: renderPanchang, subliminals: renderSubliminals, ask: renderAsk, studio: renderStudio })[name]();
 }
 
 // ---------- onboarding ----------
@@ -180,6 +213,7 @@ function saveOnboarding(e) {
       enableNotes(want, !prev?.on).then((ok) => toast(ok ? 'Astaara will send you little notes 💌' : 'Allow notifications for Astaara in your phone settings first')).catch(() => {});
     }
   }
+  track('onboard_done', mode);
   profile = next;
   store.set('profile', profile);
   $('#onboard').close();
@@ -222,11 +256,13 @@ async function enableNotes(cadence = 'friendly', welcome = true) {
   if (perm !== 'granted') return false;
   const sub = await pushSubscription();
   store.set('notes', { on: true, cadence });
+  track('notes_on', cadence);
   await api('/api/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON(), ...friendPayload({ cadence }), welcome } });
   return true;
 }
 
 async function disableNotes() {
+  track('notes_off');
   store.set('notes', { on: false, cadence: 'off' });
   try {
     const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
@@ -276,6 +312,7 @@ function wireFriend() {
   if (!card) return;
   $('#friendLater', card)?.addEventListener('click', () => { store.set('friendSnooze', Date.now() + 3 * 86400000); card.remove(); });
   $('#friendInstall', card)?.addEventListener('click', async () => {
+    track('install_click');
     installPrompt?.prompt();
     const choice = await installPrompt?.userChoice.catch(() => null);
     installPrompt = null;
@@ -427,6 +464,8 @@ function drawToday() {
 
   ${friendCard()}
 
+  <a class="card match-teaser" href="#match"><span class="mt-hearts" aria-hidden="true">💞</span><div><b>Check your match</b><small>Your Guna Milan with your crush, partner or bestie, out of 36</small></div><span class="mt-go">→</span></a>
+
   ${r.festivals.length ? `<div class="card"><h3>🪔 Special today</h3><ul class="list">${r.festivals.map((f) => `<li data-icon="✦">${esc(f)}</li>`).join('')}</ul></div>` : ''}
 
   <div class="grid2">
@@ -557,6 +596,7 @@ async function loadRashiGrid() {
 }
 
 async function share(r) {
+  track('share', 'score');
   const text = `My Astaara cosmic score today is ${r.scores.overall}/100 ✨\n${r.headline}\nMoon in my ${ordinal(r.moon.house)} house · Lucky colour: ${r.lucky.colour} · Lucky number: ${r.lucky.number}\nAffirmation: “${r.affirmation}”\nCheck yours 👉`;
   try {
     if (navigator.share) await navigator.share({ title: 'Astaara', text, url: location.origin });
@@ -643,6 +683,7 @@ function wireTarot(t) {
     if (card.classList.contains('flipped')) return;
     card.classList.add('flipped');
     store.set('tarotSeen', t.date);
+    track('tarot_flip');
     const b = card.getBoundingClientRect();
     setTimeout(() => {
       burst(b.left + b.width / 2, b.top + b.height / 2, { count: 70, power: 6 });
@@ -715,6 +756,7 @@ function constellationCard(c) {
 }
 
 async function shareConstellation(c) {
+  track('share', 'constellation');
   const svg = $('#constSvg');
   const xml = new XMLSerializer().serializeToString(svg);
   const img = new Image();
@@ -738,6 +780,216 @@ async function shareConstellation(c) {
   toast('Saved — post it to your story ✨');
 }
 
+// ---------- MATCH (Ashtakoota Guna Milan, out of 36) ----------
+let matchState = null;
+const b64url = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64url = (s) => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
+
+function inviteFromHash() {
+  const w = new URLSearchParams(location.hash.split('?')[1] || '').get('w');
+  if (!w) return null;
+  try {
+    const j = JSON.parse(unb64url(w));
+    if (Number.isInteger(j.s) && j.s >= 0 && j.s < 12 && Number.isInteger(j.k) && j.k >= 0 && j.k < 27) return { name: String(j.n || '').slice(0, 40), moonSign: j.s, nakshatra: j.k };
+  } catch { /* broken link */ }
+  return null;
+}
+
+/** My Moon sign + birth star, if known (from today's reading or the profile). */
+function myStar() {
+  const natal = lastReading?.reading?.natal;
+  if (natal && Number.isInteger(natal.nakshatra)) return { moonSign: natal.moonSign, nakshatra: natal.nakshatra };
+  if (profile?.mode === 'rashi' && profile.nakshatra !== '' && profile.nakshatra != null) return { moonSign: profile.moonSign, nakshatra: Number(profile.nakshatra) };
+  return null;
+}
+const inviteLink = (s) => `${location.origin}/#match?w=${b64url(JSON.stringify({ n: profile?.name || '', s: s.moonSign, k: s.nakshatra }))}`;
+
+function personFields(p, title, name = '') {
+  return `<fieldset class="pform" data-p="${p}">
+    <legend>${title}</legend>
+    <label>Name <input name="${p}Name" maxlength="40" value="${esc(name)}" placeholder="${p === 'b' ? 'Their name' : 'Your name'}"></label>
+    <div class="seg"><button type="button" class="mseg active" data-pm="birth">Birth date</button><button type="button" class="mseg" data-pm="rashi">Rashi & star</button></div>
+    <div data-pp="birth">
+      <label>Date of birth <input type="date" name="${p}Date" min="1900-01-01" max="2030-12-31"></label>
+      <label>Time of birth <small class="muted">(optional, makes it exact)</small><input type="time" name="${p}Time"></label>
+    </div>
+    <div data-pp="rashi" hidden>
+      <label>Moon sign (Rashi)<select name="${p}Sign">${META.rashis.map((r, i) => `<option value="${i}">${r.symbol}︎ ${r.name} (${r.english})</option>`).join('')}</select></label>
+      <label>Birth star (Nakshatra)<select name="${p}Nak">${META.nakshatras.map((n, i) => `<option value="${i}">${n.name}</option>`).join('')}</select></label>
+    </div>
+  </fieldset>`;
+}
+
+function readPerson(f, p) {
+  const box = $(`[data-p="${p}"]`, f);
+  const name = f.elements[`${p}Name`].value.trim();
+  if ($('.mseg.active', box).dataset.pm === 'rashi') return { name, moonSign: Number(f.elements[`${p}Sign`].value), nakshatra: Number(f.elements[`${p}Nak`].value) };
+  const date = f.elements[`${p}Date`].value;
+  if (!date) return null;
+  const time = f.elements[`${p}Time`].value;
+  return { name, date, time: time || '12:00', timeKnown: Boolean(time), tz: 330 };
+}
+
+function myPayload() {
+  if (!profile) return null;
+  if (profile.mode === 'birth' && profile.birth) return { name: profile.name, date: profile.birth.date, time: profile.birth.time, timeKnown: profile.birth.timeKnown, tz: profile.birth.tz };
+  const s = myStar();
+  return s ? { name: profile.name, ...s } : null;
+}
+
+async function renderMatch() {
+  const view = $('#view-match');
+  const invite = inviteFromHash();
+  if (invite && !sessionStorage.getItem('inviteSeen')) { sessionStorage.setItem('inviteSeen', '1'); track('match_invite_open'); }
+  track('match_view');
+  const me = myPayload();
+  const st = myStar(); const rs = st ? META.rashis[st.moonSign] : null;
+  const meChip = me ? `<div class="pchip"><span class="pchip-sym">${rs ? `${rs.symbol}\uFE0E` : '✦'}</span><div><b>${esc(profile.name || 'You')}</b><small>${rs ? `${rs.name} · ${META.nakshatras[st.nakshatra].name}` : 'From your birth details'}</small></div><button type="button" class="btn small" id="meEdit">Edit</button></div>` : '';
+  view.innerHTML = `
+  <div class="hero"><div class="match-hearts" aria-hidden="true">💞</div>
+    <h1 class="shimmer">${invite ? `${esc(invite.name || 'Someone')} wants to check your match` : 'Check your match'}</h1>
+    <p class="muted">Traditional Ashtakoota Guna Milan, the 36-point check Indian families have trusted for centuries, from both of your Moon stars.</p></div>
+  <form class="card" id="matchForm" novalidate>
+    ${me ? `<div class="pform"><div class="legend">You</div>${meChip}</div>` : personFields('a', 'You', profile?.name || '')}
+    <div class="match-plus" aria-hidden="true">💗</div>
+    ${invite ? `<div class="pform"><div class="legend">Them</div><div class="pchip"><span class="pchip-sym">${META.rashis[invite.moonSign].symbol}︎</span><div><b>${esc(invite.name || 'Your match')}</b><small>${META.rashis[invite.moonSign].name} · ${META.nakshatras[invite.nakshatra].name}</small></div></div></div>`
+      : personFields('b', 'Your crush, partner or bestie')}
+    <p class="small muted">Birth date assumes Indian time. Born abroad? Use “Rashi & star”. Nothing you type here is saved.</p>
+    <p class="error" id="matchErr" hidden></p>
+    <button class="btn primary" style="width:100%">Reveal our match 💞</button>
+  </form>
+  <div id="matchResult"></div>`;
+
+  $('#meEdit')?.addEventListener('click', openOnboarding);
+  $$('.pform', view).forEach((box) => {
+    $$('.mseg', box).forEach((b) => {
+      b.onclick = () => {
+        $$('.mseg', box).forEach((x) => x.classList.toggle('active', x === b));
+        $$('[data-pp]', box).forEach((pp) => { pp.hidden = pp.dataset.pp !== b.dataset.pm; });
+      };
+    });
+  });
+
+  $('#matchForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target; const err = $('#matchErr'); err.hidden = true;
+    const a = me || readPerson(f, 'a');
+    const b = invite || readPerson(f, 'b');
+    if (!a || !b) { err.textContent = 'Add a birth date (or Rashi & star) for both of you.'; err.hidden = false; return; }
+    const btn = $('button.btn.primary', f); btn.disabled = true; btn.textContent = 'Reading both skies…';
+    try {
+      const body = { a, b, lang: profile?.lang || 'english' };
+      const res = await api('/api/match', { method: 'POST', body });
+      track('match_done', res.result.total >= 25 ? 'high' : res.result.total >= 18 ? 'good' : 'low');
+      if (invite) track('match_done', 'from_invite');
+      matchState = { res, a, b, invite };
+      drawMatch();
+      if (META.aiEnabled && isPro()) {
+        api('/api/match', { method: 'POST', body: { ...body, ai: true } }).then(({ narrative }) => {
+          if (narrative && $('#matchStory')) { $('#matchStory').innerHTML = paragraphs(narrative); $('#matchStoryTag').textContent = 'Astaara on you two'; }
+        }).catch(() => {});
+      }
+    } catch (e2) { err.textContent = e2.message; err.hidden = false; }
+    btn.disabled = false; btn.textContent = 'Reveal our match 💞';
+  };
+}
+
+function drawMatch() {
+  const { res } = matchState; const r = res.result;
+  const A = res.a.name || 'You'; const B = res.b.name || 'Them';
+  const circ = 2 * Math.PI * 64;
+  const box = $('#matchResult');
+  box.innerHTML = `
+  <div class="card glow match-result reveal">
+    <div class="match-names"><span>${esc(A)}</span><span class="match-heart">💞</span><span>${esc(B)}</span></div>
+    <div class="ring match-ring"><svg width="150" height="150" viewBox="0 0 150 150">
+      <defs><linearGradient id="mg" x1="0" x2="1"><stop offset="0" stop-color="#ff6fa8"/><stop offset="1" stop-color="#f4c46b"/></linearGradient></defs>
+      <circle cx="75" cy="75" r="64" stroke="rgba(255,255,255,.08)" stroke-width="12" fill="none"/>
+      <circle cx="75" cy="75" r="64" stroke="url(#mg)" stroke-width="12" fill="none" stroke-linecap="round" class="arc" stroke-dasharray="${circ}" stroke-dashoffset="${circ}" data-target="${circ * (1 - r.total / 36)}"/></svg>
+      <div class="val"><div><b id="matchNum">0</b><small>out of 36</small></div></div></div>
+    <h2>${r.verdict.emoji} ${esc(r.verdict.label)}</h2>
+    <p>${esc(r.verdict.text)}</p>
+    <p class="small muted">${esc(A)}: ${res.a.symbol}︎ ${res.a.rashi} · ${res.a.nakshatra} &nbsp;|&nbsp; ${esc(B)}: ${res.b.symbol}︎ ${res.b.rashi} · ${res.b.nakshatra}</p>
+    ${res.a.uncertain || res.b.uncertain ? '<p class="small muted">⚠️ The Moon changed birth star on one of these birthdays. Add a birth time for an exact score.</p>' : ''}
+  </div>
+  <div class="card"><h3>Your 8 kootas</h3>
+    ${r.kootas.map((k) => `<div class="koota"><div class="koota-top"><b>${k.name}</b><span>${k.score} / ${k.max}</span></div>
+      <div class="track"><div class="fill" style="width:0" data-w="${(k.score / k.max) * 100}"></div></div>
+      <small>${esc(k.what)} · <span class="muted">${esc(k.detail)}</span></small></div>`).join('')}
+  </div>
+  ${r.doshas.length ? `<div class="card"><h3>Things astrologers check</h3><ul class="list">${r.doshas.map((d) => `<li data-icon="${d.cancelled ? '✓' : '⚠'}"><b>${d.name}${d.cancelled ? ' (cancelled)' : ''}</b> — ${esc(d.note)}</li>`).join('')}</ul>
+    <p class="small muted">Guna Milan is one lens. Full charts, timing and real-life effort matter more. Never let a number decide your heart.</p></div>` : ''}
+  <div class="card"><div class="eyebrow" id="matchStoryTag">${isPro() && META.aiEnabled ? 'Astaara is reading you two…' : 'Astaara on you two'}</div>
+    <div id="matchStory" class="narrative">${isPro() ? (META.aiEnabled ? '<div class="skeleton"></div>' : `<p>${esc(r.verdict.text)}</p>`) : ''}</div>
+    ${!isPro() ? lockTeaser(`Astaara's personal reading for ${esc(A)} & ${esc(B)}: your spark, your blind spot and one tip for you as a couple`) : ''}
+  </div>
+  <div class="card share-match">
+    <button class="btn primary" id="matchShare">Share our score 📸</button>
+    ${myStar() ? '<button class="btn" id="matchInvite">Send my match link 💌</button>' : ''}
+    <button class="btn small" id="matchAgain">Check another match</button>
+    ${!profile ? '<button class="btn small" id="matchOnboard">✨ Get my own daily reading</button>' : ''}
+  </div>`;
+  requestAnimationFrame(() => {
+    box.querySelector('.reveal')?.classList.add('in');
+    const arc = $('.match-ring .arc', box); arc.style.strokeDashoffset = arc.dataset.target;
+    countUp($('#matchNum'), r.total);
+    $$('.koota .fill', box).forEach((el) => { el.style.width = `${el.dataset.w}%`; });
+  });
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const rr = $('.match-heart', box).getBoundingClientRect();
+  setTimeout(() => burst(rr.left + rr.width / 2, rr.top + rr.height / 2, { count: r.total >= 25 ? 110 : 50, power: 7 }), 900);
+  $('#matchShare').onclick = () => shareMatch();
+  $('#matchInvite')?.addEventListener('click', () => sendInvite());
+  $('#matchAgain').onclick = () => { matchState = null; location.hash = '#match'; renderMatch(); };
+  $('#matchOnboard')?.addEventListener('click', openOnboarding);
+}
+
+async function sendInvite() {
+  const s = myStar(); if (!s) return;
+  const url = inviteLink(s);
+  const text = `I just checked my Guna Milan on Astaara 💞 Check yours with me, it takes 10 seconds:`;
+  track('match_share', 'invite');
+  try {
+    if (navigator.share) await navigator.share({ title: 'Check our match on Astaara', text, url });
+    else { await navigator.clipboard.writeText(`${text} ${url}`); toast('Link copied — send it on WhatsApp 💌'); }
+  } catch { /* cancelled */ }
+}
+
+async function shareMatch() {
+  const { res } = matchState; const r = res.result;
+  const A = res.a.name || 'Me'; const B = res.b.name || 'You';
+  const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350;
+  const g = cv.getContext('2d');
+  const bg = g.createRadialGradient(540, 520, 60, 540, 620, 900);
+  bg.addColorStop(0, '#3b1d6e'); bg.addColorStop(1, '#07061a');
+  g.fillStyle = bg; g.fillRect(0, 0, 1080, 1350);
+  for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.7})`; g.beginPath(); g.arc(Math.random() * 1080, Math.random() * 1350, Math.random() * 2.2, 0, 7); g.fill(); }
+  g.textAlign = 'center';
+  g.fillStyle = '#a99fcb'; g.font = '600 34px Inter, sans-serif'; g.fillText('GUNA MILAN', 540, 150);
+  g.fillStyle = '#fff6d8'; g.font = '600 76px "Cormorant Garamond", Georgia, serif';
+  g.fillText(`${A}  💞  ${B}`, 540, 270, 980);
+  g.lineWidth = 34; g.lineCap = 'round';
+  g.strokeStyle = 'rgba(255,255,255,.1)'; g.beginPath(); g.arc(540, 620, 230, 0, Math.PI * 2); g.stroke();
+  const grad = g.createLinearGradient(310, 0, 770, 0); grad.addColorStop(0, '#ff6fa8'); grad.addColorStop(1, '#f4c46b');
+  g.strokeStyle = grad; g.beginPath(); g.arc(540, 620, 230, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * r.total) / 36); g.stroke();
+  g.fillStyle = '#fff'; g.font = '700 170px "Cormorant Garamond", Georgia, serif'; g.fillText(String(r.total), 540, 660);
+  g.fillStyle = '#a99fcb'; g.font = '36px Inter, sans-serif'; g.fillText('out of 36', 540, 720);
+  g.fillStyle = '#f4c46b'; g.font = '600 64px "Cormorant Garamond", Georgia, serif'; g.fillText(`${r.verdict.emoji} ${r.verdict.label}`, 540, 960);
+  const best = [...r.kootas].sort((x, y) => y.score / y.max - x.score / x.max).slice(0, 3).map((k) => k.name).join(' · ');
+  g.fillStyle = '#e9e4ff'; g.font = '34px Inter, sans-serif'; g.fillText(`Strongest: ${best}`, 540, 1040, 980);
+  g.fillStyle = '#a99fcb'; g.font = '32px Inter, sans-serif'; g.fillText('Check yours on Astaara ✨', 540, 1250);
+  const blob = await new Promise((ok) => cv.toBlob(ok, 'image/png'));
+  const file = new File([blob], 'our-match.png', { type: 'image/png' });
+  track('match_share', 'image');
+  const s = myStar();
+  const text = `We scored ${r.total}/36 on Guna Milan 💞 ${s ? `Check yours with me: ${inviteLink(s)}` : `Check yours: ${location.origin}/#match`}`;
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], text }); return; } catch { /* cancelled */ }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+  toast('Saved — post it to your story 💞');
+}
+
 // ---------- ASTAARA PASS (paywall) ----------
 function updatePassBadge() {
   const b = $('#passBtn');
@@ -758,6 +1010,7 @@ function loadRazorpay() {
 }
 
 function activatePass({ token, expiresAt }) {
+  track('pay_success');
   store.set('pass', { token, expiresAt });
   PREMIUM = true; lastReading = null;
   updatePassBadge();
@@ -769,6 +1022,7 @@ function activatePass({ token, expiresAt }) {
 
 function openPaywall() {
   if (!META.pass.enabled) return;
+  if (!PREMIUM) track('paywall_open', currentView || 'app');
   const dlg = $('#paywall');
   const pass = store.get('pass');
   if (PREMIUM && pass) {
@@ -781,6 +1035,7 @@ function openPaywall() {
     dlg.showModal();
     return;
   }
+  if (STORE_BUILD) { openRestoreOnly(dlg); return; }
   const perDay = Math.round(META.pass.price / META.pass.days);
   dlg.innerHTML = `
     <div class="pw-head"><div class="pw-orb"></div><p class="eyebrow">Astaara</p><h2 class="shimmer">Astaara Pass</h2>
@@ -837,6 +1092,23 @@ function openPaywall() {
   };
   dlg.showModal();
 }
+/** Inside the Play Store / App Store apps: members restore their pass; there is no checkout. */
+function openRestoreOnly(dlg) {
+  dlg.innerHTML = `
+    <div class="pw-head"><div class="pw-orb"></div><p class="eyebrow">Astaara</p><h2 class="shimmer">Astaara Pass</h2>
+      <p>Already a member? Sign in to unlock everything on this phone.</p></div>
+    <label>Email used for your pass<input type="email" id="rsEmail" autocomplete="email"></label>
+    <label>Payment ID <small class="muted">(starts with pay_, in your receipt email)</small><input id="rsPay" placeholder="pay_…"></label>
+    <p class="error" id="pwErr" hidden></p>
+    <button class="btn primary pw-pay" id="rsBtn">Unlock my pass</button>
+    <div class="btn-row" style="justify-content:center;margin-top:8px"><button class="btn small" id="pwClose">Close</button></div>`;
+  $('#pwClose').onclick = () => dlg.close();
+  $('#rsBtn').onclick = async () => {
+    try { activatePass(await api('/api/pass/restore', { method: 'POST', body: { email: $('#rsEmail').value, paymentId: $('#rsPay').value } })); }
+    catch (e) { $('#pwErr').textContent = e.message; $('#pwErr').hidden = false; }
+  };
+  dlg.showModal();
+}
 document.addEventListener('click', (e) => { if (e.target.closest('[data-paywall]')) { e.preventDefault(); openPaywall(); } });
 
 // ---------- KUNDLI ----------
@@ -866,6 +1138,7 @@ function northChart(lagnaSign, planets, label) {
 }
 
 async function renderKundli() {
+  track('kundli_view');
   const view = $('#view-kundli');
   if (profile.mode !== 'birth') {
     view.innerHTML = `<div class="card"><h2>Your Kundli</h2><p>A Janma Kundli needs your birth date, time and place. Add them to unlock your Lagna, all nine grahas, Vimshottari Dasha, Manglik check and your <i>real</i> Vedic sun sign.</p><button class="btn primary" id="addBirth">Add birth details</button></div>`;
@@ -1036,6 +1309,7 @@ async function renderSubliminals() {
 }
 
 function openPlayer(s) {
+  track('sub_play', s.premium ? 'premium' : 'free');
   const dlg = $('#player');
   const liked = store.get('liked', []);
   dlg.innerHTML = `
@@ -1151,6 +1425,7 @@ function renderAsk() {
     const qa = $('#qa');
     qa.insertAdjacentHTML('beforeend', `<div class="bubble q">${esc(q)}</div><div class="bubble a" id="pending">✦ ✦ ✦</div>`);
     try {
+      track('ask', isPro() ? 'pro' : 'free');
       const { answer } = await api('/api/ask', { method: 'POST', body: requestBody({ question: q }) });
       $('#pending').textContent = answer; $('#pending').removeAttribute('id');
       store.set('askHistory', [...history, { q, a: answer }].slice(-20));
@@ -1181,6 +1456,7 @@ async function renderStudio() {
   }
   const items = await api('/api/subliminals').catch(() => []);
   view.innerHTML = `
+  <div class="card" id="analyticsBox"><p class="muted">Loading growth numbers…</p></div>
   <div class="card"><h2>New subliminal</h2>
     <form id="subForm">
       <label>Title<input name="title" required maxlength="120" placeholder="Desi Glow-Up · Clear Skin & Confidence"></label>
@@ -1202,6 +1478,7 @@ async function renderStudio() {
     <button class="btn small" id="logout" style="margin-top:8px">Log out</button>
   </div>`;
   const auth = { Authorization: `Bearer ${token}` };
+  renderAnalytics(auth);
   $('#subForm').onsubmit = async (e) => {
     e.preventDefault();
     const btn = $('#subBtn'); btn.disabled = true; btn.textContent = 'Uploading…';
@@ -1221,6 +1498,78 @@ async function renderStudio() {
     };
   });
   $('#logout').onclick = () => { store.set('adminToken', null); renderStudio(); };
+}
+
+// ---------- STUDIO ANALYTICS ----------
+const fmtN = (n) => (n == null ? '–' : n >= 1e5 ? `${(n / 1e5).toFixed(1)}L` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
+const fmtP = (p) => (p == null ? '–' : `${p}%`);
+
+function dayBars(series) {
+  const W = 600, H = 170, pad = { l: 34, r: 6, t: 10, b: 22 };
+  const max = Math.max(4, ...series.map((d) => d.active));
+  const step = 10 ** Math.floor(Math.log10(max)); const top = Math.ceil(max / step) * step;
+  const bw = (W - pad.l - pad.r) / series.length;
+  const y = (v) => pad.t + (H - pad.t - pad.b) * (1 - v / top);
+  const grid = [0, top / 2, top].map((v) => `<line class="dg" x1="${pad.l}" x2="${W - pad.r}" y1="${y(v)}" y2="${y(v)}"/><text class="dt" x="${pad.l - 6}" y="${y(v) + 4}" text-anchor="end">${fmtN(v)}</text>`).join('');
+  const bars = series.map((d, i) => {
+    const x = pad.l + i * bw + 1; const h = Math.max(0, y(0) - y(d.active));
+    const label = `${d.date.slice(5)} · ${d.active} active · ${d.newUsers} new${d.paid ? ` · ${d.paid} paid` : ''}`;
+    return `<g class="db" data-tip="${label}"><rect class="hit" x="${x - 1}" y="${pad.t}" width="${bw}" height="${H - pad.t - pad.b}"/>
+      ${h > 0 ? `<path class="bar" d="M${x},${y(0)} V${y(d.active) + Math.min(4, h)} q0,-${Math.min(4, h)} ${Math.min(4, h)},-${Math.min(4, h)} H${x + bw - 2 - Math.min(4, h)} q${Math.min(4, h)},0 ${Math.min(4, h)},${Math.min(4, h)} V${y(0)} Z"/>` : ''}</g>`;
+  }).join('');
+  const ticks = series.map((d, i) => (i % 7 === 6 || i === series.length - 1 ? `<text class="dt" x="${pad.l + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle">${d.date.slice(8)}/${d.date.slice(5, 7)}</text>` : '')).join('');
+  return `<div class="dchart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Active devices per day, last 30 days">${grid}${bars}${ticks}</svg><div class="dtip" hidden></div></div>`;
+}
+
+function hbars(rows, total) {
+  const max = Math.max(1, ...rows.map((r) => r[1]));
+  return rows.map(([label, v]) => `<div class="hb" title="${esc(label)}: ${v}${total ? ` (${Math.round((v / total) * 100)}%)` : ''}">
+    <span class="hb-l">${esc(label)}</span><span class="hb-t"><i style="width:${(v / max) * 100}%"></i></span><b>${fmtN(v)}</b></div>`).join('');
+}
+
+async function renderAnalytics(auth) {
+  const box = $('#analyticsBox');
+  if (!box) return;
+  let a;
+  try { a = await api('/api/admin/analytics', { headers: auth }); } catch (e) { box.innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  const k = a.kpis;
+  const top = a.funnel[0].users || 0;
+  box.innerHTML = `
+    <div class="dash-head"><h2>📈 Growth</h2><span class="small muted">Anonymous device counts · IST days · today ${a.today}</span></div>
+    <div class="tiles">
+      <div class="tile"><small>Active today</small><b>${fmtN(k.activeToday)}</b><span>${fmtN(k.newToday)} new</span></div>
+      <div class="tile"><small>New devices, 30 days</small><b>${fmtN(k.new30)}</b><span>toward 1L 🎯</span></div>
+      <div class="tile"><small>Passes sold, 30 days</small><b>${fmtN(k.paid30)}</b><span>${fmtP(k.new30 ? Math.round((k.paid30 / k.new30) * 1000) / 10 : null)} of new</span></div>
+      <div class="tile"><small>Come back next day</small><b>${fmtP(k.retention.d1)}</b><span>D7 ${fmtP(k.retention.d7)} · D30 ${fmtP(k.retention.d30)}</span></div>
+    </div>
+    <h3>Active devices per day</h3>
+    ${dayBars(a.series)}
+    <div class="grid2 dash-grid">
+      <div><h3>Funnel, last 7 days</h3>${a.funnel.map((f) => `<div class="hb" title="${esc(f.step)}: ${f.users}">
+        <span class="hb-l">${esc(f.step)}</span><span class="hb-t"><i style="width:${top ? (f.users / top) * 100 : 0}%"></i></span><b>${fmtN(f.users)}<small> ${top ? Math.round((f.users / top) * 100) : 0}%</small></b></div>`).join('')}</div>
+      <div><h3>Where new people come from</h3>${a.sources.length ? hbars(a.sources, k.new30) : '<p class="muted small">No new devices yet.</p>'}
+        <p class="small muted">Tag links with <code>?utm_source=instagram</code> (or <code>?ref=creatorname</code>) so they show up here.</p></div>
+    </div>
+    <div class="grid2 dash-grid">
+      <div><h3>Astaara's notes</h3><p><b>${fmtP(a.notes.rate)}</b> of home-screen users turned them on <span class="muted small">(${a.notes.turnedOn} of ${a.notes.installedOpens}, 7 days)</span></p></div>
+      <div><h3>Match 💞</h3><p><b>${fmtN(a.match.done)}</b> matched · <b>${fmtN(a.match.shared)}</b> shared · <b>${fmtN(a.match.invitesOpened)}</b> invite links opened <span class="muted small">(7 days)</span></p></div>
+    </div>
+    <h3>Retention by first day</h3>
+    <div class="table-wrap"><table class="dtable"><thead><tr><th>First day</th><th>Devices</th><th>D1</th><th>D7</th><th>D30</th></tr></thead>
+      <tbody>${a.cohorts.map((c) => `<tr><td>${c.date}</td><td>${c.users}</td><td>${fmtP(c.d1)}</td><td>${fmtP(c.d7)}</td><td>${fmtP(c.d30)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Cohorts appear after the first full day.</td></tr>'}</tbody></table></div>
+    <details><summary class="small">All events, last 7 days</summary><div class="table-wrap"><table class="dtable"><tbody>${a.events.map(([e, n]) => `<tr><td>${esc(e)}</td><td>${n}</td></tr>`).join('')}</tbody></table></div></details>`;
+  const tip = $('.dtip', box);
+  $$('.db', box).forEach((g) => {
+    const show = (ev) => {
+      const r = box.querySelector('.dchart').getBoundingClientRect();
+      tip.textContent = g.dataset.tip; tip.hidden = false;
+      const x = (ev.touches?.[0]?.clientX ?? ev.clientX) - r.left;
+      tip.style.left = `${Math.min(Math.max(x, 70), r.width - 70)}px`;
+      $$('.db', box).forEach((o) => o.classList.toggle('on', o === g));
+    };
+    g.addEventListener('pointerenter', show); g.addEventListener('pointermove', show);
+  });
+  $('.dchart svg', box).addEventListener('pointerleave', () => { tip.hidden = true; $$('.db', box).forEach((o) => o.classList.remove('on')); });
 }
 
 // ---------- boot ----------
@@ -1243,6 +1592,7 @@ async function boot() {
   addEventListener('pointerdown', () => { if (soundPref() && !tanpuraOn() && !bath) { startTanpura(); syncSoundBtn(); } }, { once: true });
   try { META = await api('/api/meta'); } catch { document.body.insertAdjacentHTML('beforeend', '<p class="error" style="text-align:center">Could not reach Astaara. Please refresh.</p>'); return; }
   fillSelects();
+  track('app_open', isInstalled() ? 'installed' : 'browser');
   $('#passBtn').onclick = openPaywall;
   if (META.pass.enabled && store.get('pass')?.token) {
     api('/api/pass/status').then((st) => {
