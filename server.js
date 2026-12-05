@@ -20,8 +20,15 @@ app.set('trust proxy', 1); // behind Render/Railway/Cloudflare: use the real cli
 app.use(express.json({ limit: '100kb' }));
 
 // Shared secrets (pass signing, notification keys) load once per server instance before any request.
-const ready = Promise.all([pay.init(), notify.pushEnabled() ? notify.init() : null]);
-app.use(async (_req, _res, next) => { try { await ready; next(); } catch (err) { next(err); } });
+const ready = Promise.all([pay.init(), notify.pushEnabled() ? notify.init() : null])
+  .catch((err) => { console.error('Astaara startup failed:', err.message); throw err; });
+app.use(async (req, res, next) => {
+  try { await ready; next(); } catch (err) {
+    // Keep the health check answering, so a broken storage connection is easy to diagnose.
+    if (req.path === '/api/health') return res.status(500).json({ ok: false, storage: kvMode, error: `Startup failed: ${err.message}` });
+    next(err);
+  }
+});
 // Digital Asset Links: lets the Google Play (TWA) app open astaara full-screen with no browser bar.
 app.get('/.well-known/assetlinks.json', (_req, res) => {
   const pkg = process.env.ANDROID_PACKAGE;
@@ -431,12 +438,15 @@ app.get('/api/cron/notes', async (req, res) => {
   try { res.json({ sent: await notify.tick() }); } catch (err) { bad(res, err.message, 500); }
 });
 
-app.get('/api/health', (_req, res) => res.json({ ok: true, storage: kvMode, uploads: audios.blobEnabled() ? 'blob' : process.env.VERCEL ? 'none' : 'local' }));
+app.get('/api/health', (_req, res) => res.json({
+  ok: true, storage: kvMode, uploads: audios.blobEnabled() ? 'blob' : process.env.VERCEL ? 'none' : 'local',
+  ...(kvMode === 'memory' ? { warning: 'No Upstash Redis connected: passes, audio and analytics are not saved. See VERCEL.md step 2.' } : {}),
+}));
 
 app.use('/api', (_req, res) => bad(res, 'Not found', 404));
 app.use((err, _req, res, _next) => {
   console.error(err);
-  bad(res, err.code === 'LIMIT_FILE_SIZE' ? 'Audio file is too large (max 80 MB).' : 'Something went wrong.', 500);
+  bad(res, err.code === 'LIMIT_FILE_SIZE' ? 'Audio file is too large for a direct upload.' : `Something went wrong on the server: ${err.message}`, 500);
 });
 
 export default app;

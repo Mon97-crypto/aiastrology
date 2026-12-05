@@ -2,4 +2,6 @@
 // Static files in public/ are served by Vercel's CDN.
 import app from '../server.js';
 
-export default app;
+export default function handler(req, res) {
+  return app(req, res);
+}

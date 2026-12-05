@@ -53,8 +53,11 @@ async function api(path, opts = {}) {
     },
     body: opts.body && !(opts.body instanceof FormData) ? JSON.stringify(opts.body) : opts.body,
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) { const e = new Error(data.error || `Request failed (${res.status})`); e.status = res.status; throw e; }
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data === null) {
+    const e = new Error(data?.error || (data === null && res.ok ? 'The server sent something that is not Astaara data.' : `Request failed (${res.status})`));
+    e.status = res.status; throw e;
+  }
   return data;
 }
 
@@ -1718,7 +1721,11 @@ async function boot() {
   };
   // Returning in the same session (no portal): begin the drone on the first touch.
   addEventListener('pointerdown', () => { if (soundPref() && !tanpuraOn() && !bath) { startTanpura(); syncSoundBtn(); } }, { once: true });
-  try { META = await api('/api/meta'); } catch { document.body.insertAdjacentHTML('beforeend', '<p class="error" style="text-align:center">Could not reach Astaara. Please refresh.</p>'); return; }
+  try { META = await api('/api/meta'); } catch (e) {
+    const why = e.status === 404 ? 'The server part of Astaara is not running (the API returned 404).' : e.message;
+    document.querySelector('main').insertAdjacentHTML('afterbegin', `<div class="card" style="text-align:center"><h2>Astaara could not start</h2><p class="error">${esc(why)}</p><p class="small muted">If you run this site, open <a href="/api/health">/api/health</a> to see what is wrong.</p><button class="btn primary" onclick="location.reload()">Try again</button></div>`);
+    return;
+  }
   fillSelects();
   track('app_open', isInstalled() ? 'installed' : 'browser');
   syncInstallBar();
