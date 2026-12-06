@@ -19,6 +19,8 @@ Astaara runs on Vercel as a static site plus one server function. The static fil
 
    If both are connected, Upstash is used.
 
+**Node version:** `package.json` pins Node **22.x**, the version Astaara is tested on. Vercel uses that unless the project's **Settings → General → Node.js Version** overrides it, so set that to 22.x too. A newer Node chosen automatically can stop the app from starting ("Unexpected token 'export'").
+
 ## 3. Environment variables (Settings → Environment Variables)
 
 | Name | Value |
