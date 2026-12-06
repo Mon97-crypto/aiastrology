@@ -25,7 +25,7 @@ Astaara runs on Vercel as a static site plus one server function. The static fil
 
 | Name | Value |
 |---|---|
-| `ADMIN_PASSWORD` | Your Studio password (`/#studio`) |
+| `ADMIN_PASSWORD` | Your Studio password. Open `/#studio` (no link to it anywhere in the app) for your analytics and **Tester mode**: everything free on your device for testing, left out of the analytics. |
 | `SESSION_SECRET` | A long random string. Optional: one is generated and kept in Redis if you skip it. |
 | `GOOGLE_CLIENT_ID` | From Google Cloud (section 5). Turns on sign-in, profiles, the People Vault and the daily check-in pulse. Not a secret. |
 | `CRON_SECRET` | At least 16 random characters (e.g. the output of `openssl rand -hex 32`). It protects the notes endpoint; use the same value in cron-job.org. |

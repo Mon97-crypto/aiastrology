@@ -35,6 +35,7 @@ function firstSource() {
   return raw.toLowerCase().replace(/[^a-z0-9_.-]/g, '').slice(0, 24) || 'direct';
 }
 function track(e, k) {
+  if (store.get('tester')) return;
   try {
     const body = { aid: deviceId(), e, ...(k ? { k } : {}) };
     if (!store.get('firstSeen')) { store.set('firstSeen', Date.now()); body.source = firstSource(); }
@@ -51,6 +52,7 @@ async function api(path, opts = {}) {
       ...(store.get('pass')?.token ? { 'x-astaara-pass': store.get('pass').token } : {}),
       ...(store.get('wallet') ? { 'x-astaara-wallet': store.get('wallet') } : {}),
       ...(store.get('session') ? { 'x-astaara-session': store.get('session') } : {}),
+      ...(store.get('tester') && store.get('adminToken') ? { 'x-astaara-admin': store.get('adminToken') } : {}),
       ...(opts.headers || {}),
     },
     body: opts.body && !(opts.body instanceof FormData) ? JSON.stringify(opts.body) : opts.body,
@@ -2245,6 +2247,7 @@ const SUGGESTED = [
 
 let askState = { premium: false, credits: 0, free: 0 };
 function askPill() {
+  if (store.get('tester')) return '<span class="tester-pill">🧪 Tester mode: every question is free on this device</span>';
   if (askState.premium) return '<span class="pill gold">✦ Unlimited with your Astaara Pass</span>';
   if (askState.credits > 0) return `<span class="pill gold">${askState.credits} question${askState.credits === 1 ? '' : 's'} left</span> <a href="#" data-questions>Get ${META.ask.packSize} more · ₹${META.ask.packPrice}</a>`;
   if (askState.free > 0) return '<span class="pill gold">Your first question is free ✨</span>';
@@ -2350,11 +2353,34 @@ async function renderStudio() {
     };
     return;
   }
+  const on = Boolean(store.get('tester'));
   view.innerHTML = `
+  <div class="card tester-card ${on ? 'on' : ''}">
+    <div class="tester-row"><div><h3>🧪 Tester mode</h3><p class="small muted">Everything free and unlocked on <b>this device only</b>: Ask, timing briefs, reunion readings, unlimited People. Your taps are left out of the analytics.</p></div>
+      <button class="switch ${on ? 'on' : ''}" id="testerSw" role="switch" aria-checked="${on}" aria-label="Tester mode"><i></i></button></div>
+    ${on ? `<div class="btn-row"><a class="btn small primary" href="#ask">Ask a test question →</a><a class="btn small" href="#people">People →</a><a class="btn small" href="#timing">Timing →</a><button class="btn small" id="testerClear">Clear test chat</button></div>
+      <p class="small muted">Change the astrologer persona from your profile (☸) to compare voices. Studio sign-in lasts 7 days; after that, sign in here again.</p>` : ''}
+  </div>
   <div class="card" id="analyticsBox"><p class="muted">Loading growth numbers…</p></div>
   <div class="btn-row" style="justify-content:center"><button class="btn small" id="logout">Log out</button></div>`;
   renderAnalytics({ Authorization: `Bearer ${token}` });
-  $('#logout').onclick = () => { store.set('adminToken', null); renderStudio(); };
+  $('#logout').onclick = () => { store.set('adminToken', null); setTester(false); renderStudio(); };
+  $('#testerSw').onclick = () => { setTester(!store.get('tester')); renderStudio(); };
+  $('#testerClear')?.addEventListener('click', () => { store.set('askHistory', []); toast('Test chat cleared'); });
+}
+
+/** Turns tester mode on or off on this device. */
+function setTester(on) {
+  store.set('tester', on ? true : null);
+  PREMIUM = on || Boolean(store.get('pass')?.token) || (ME?.passUntil || 0) > Date.now();
+  lastReading = null;
+  syncTesterPill(); updatePassBadge();
+  if (on) toast('🧪 Tester mode on: everything is free on this device');
+}
+function syncTesterPill() {
+  let pill = $('#testerPill');
+  if (store.get('tester') && !pill) { $('.topbar-right').insertAdjacentHTML('afterbegin', '<a id="testerPill" class="tester-pill" href="#studio" title="Tester mode is on">🧪 Tester</a>'); }
+  else if (!store.get('tester') && pill) pill.remove();
 }
 
 // ---------- STUDIO ANALYTICS ----------
@@ -2489,6 +2515,11 @@ async function boot() {
   if (META.auth?.google) {
     try { await ensureSignedIn(); } catch (e) { toast(e.message); }
     if (ME) { updatePassBadge(); if (ME.passUntil > Date.now()) { PREMIUM = true; updatePassBadge(); } }
+  }
+  if (store.get('tester')) {
+    // Unlock straight away, then check the Studio sign-in is still valid (it lasts 7 days).
+    PREMIUM = true; syncTesterPill(); updatePassBadge();
+    api('/api/pass/status').then((st) => { if (!st.tester) { setTester(false); toast('Tester mode ended: sign in to the Studio again'); route(); } }).catch(() => {});
   }
   route();
 }

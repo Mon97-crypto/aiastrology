@@ -137,9 +137,13 @@ function allowAI(req, limit) {
   return true;
 }
 
-/** True when the paywall is off, or the request carries a valid Astaara Pass. */
+/** Tester mode: the owner's own device, signed in to the Studio, gets everything free. */
+function isTester(req) {
+  return Boolean(ADMIN_PASSWORD) && adminTokenOk(req.get('x-astaara-admin'));
+}
+/** True when the paywall is off, the request carries a valid Astaara Pass, or it is the owner testing. */
 function isPremium(req) {
-  return !pay.paywallEnabled() || Boolean(pay.verifyToken(req.get('x-astaara-pass'))) || (req.user?.passUntil || 0) > Date.now();
+  return !pay.paywallEnabled() || isTester(req) || Boolean(pay.verifyToken(req.get('x-astaara-pass'))) || (req.user?.passUntil || 0) > Date.now();
 }
 /** Signed-in users keep their question credits on the account; others on a device wallet. */
 const personaOf = (req) => req.user?.profile?.persona || (accounts.PERSONAS.includes(req.body?.persona) ? req.body.persona : 'astaara');
@@ -248,7 +252,10 @@ async function chargeQuestion(req, res) {
   const wallet = walletOf(req);
   const deviceId = freeKeyOf(req);
   let paidWith = null;
-  if (!pay.paywallEnabled() || isPremium(req)) {
+  if (isTester(req)) {
+    if (!allowAI(req, 300)) { bad(res, 'Tester limit: 300 questions a day.', 429); return null; }
+    paidWith = 'tester';
+  } else if (!pay.paywallEnabled() || isPremium(req)) {
     if (!allowAI(req, 30)) { bad(res, 'You have asked 30 questions today — the stars reset at midnight ✨', 429); return null; }
     paidWith = 'pass';
   } else if (wallet && (await credits.spend(wallet)) !== null) {
@@ -672,7 +679,7 @@ app.post('/api/pass/upi/webhook', async (req, res) => {
 
 app.get('/api/pass/status', (req, res) => {
   const t = pay.verifyToken(req.get('x-astaara-pass'));
-  res.json({ enabled: pay.paywallEnabled(), premium: isPremium(req), expiresAt: t?.expiresAt ?? null });
+  res.json({ enabled: pay.paywallEnabled(), premium: isPremium(req), tester: isTester(req), expiresAt: t?.expiresAt ?? null });
 });
 
 app.post('/api/pass/order', async (req, res) => {
