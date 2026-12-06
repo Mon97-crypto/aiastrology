@@ -5,9 +5,10 @@ import crypto from 'node:crypto';
 import { RASHIS, NAKSHATRAS, INDIAN_CITIES, PLANETS, MAHADASHA_THEMES } from './lib/knowledge.js';
 import { birthChart, panchang, currentDasha, westernSunSign, signIndex, siderealLongitude, fromLocal, localParts } from './lib/vedic.js';
 import { dailyReading, summarisePanchang } from './lib/horoscope.js';
-import { aiEnabled, narrate, answerQuestion, matchReading, reunionStory } from './lib/ai.js';
+import { aiEnabled, narrate, answerQuestion, matchReading, reunionStory, timingBrief } from './lib/ai.js';
 import { gunaMilan, personFrom, describe } from './lib/match.js';
 import { reunionReading } from './lib/reunite.js';
+import { cosmicCalendar, DECISIONS } from './lib/timing.js';
 import * as analytics from './lib/analytics.js';
 import { kvMode, flushLocal } from './lib/kv.js';
 import { dailyCard, publicCard } from './lib/tarot.js';
@@ -278,6 +279,53 @@ app.post('/api/ask', async (req, res) => {
     await refund();
     bad(res, err.message);
   }
+});
+
+// ---------- The Cosmic Calendar (Muhurta for real decisions) ----------
+const hhmm = (isoStr, tz) => { const d = new Date(new Date(isoStr).getTime() + tz * 60000); const h = d.getUTCHours(); return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`; };
+function calendarFor(req) {
+  const decision = String(req.body.decision || '');
+  if (!DECISIONS[decision]) return { error: 'Choose what you are deciding.' };
+  const p = profileFrom(req.body);
+  if (!p) return { error: 'Set up your profile first.' };
+  const place = parsePlace(req.body.place);
+  const plannedDate = DATE_RE.test(req.body.plannedDate || '') ? req.body.plannedDate : null;
+  const cal = cosmicCalendar(decision, { ...p.profile, chart: p.chart }, { place, plannedDate, days: 45 });
+  const local = (d) => d && ({ ...d, best: d.best && { ...d.best, local: `${hhmm(d.best.from, place.tz)} – ${hhmm(d.best.to, place.tz)}` } });
+  return { cal: { ...cal, planned: local(cal.planned), best: cal.best.map(local), days: cal.days.map(local) } };
+}
+app.get('/api/timing/decisions', (_req, res) => res.json(Object.entries(DECISIONS).map(([key, d]) => ({ key, label: d.label, karakas: d.karakas }))));
+
+// Free: the calendar itself — risk index, GO/CAUTION/AVOID per day, best days, ranges to avoid.
+app.post('/api/timing', (req, res) => {
+  if (limited(req, 'timing', 300)) return bad(res, 'Too many checks today. The stars need a rest 🌙', 429);
+  try {
+    const { cal, error } = calendarFor(req);
+    if (error) return bad(res, error);
+    res.json(cal);
+  } catch (err) { bad(res, err.message); }
+});
+
+// Paid: the strict go / no-go brief in the chosen persona's voice — costs one question.
+app.post('/api/timing/brief', async (req, res) => {
+  if (!aiEnabled()) return bad(res, 'Timing briefs are not switched on yet.', 503);
+  let built;
+  try { built = calendarFor(req); } catch (err) { return bad(res, err.message); }
+  if (built.error) return bad(res, built.error);
+  const charge = await chargeQuestion(req, res);
+  if (!charge) return;
+  const c = built.cal;
+  const slim = {
+    label: c.label, riskIndexNext14Days: c.riskIndex, rulingPlanet: c.ruler, karakas: c.karakas, dasha: c.dasha,
+    plannedDate: c.planned && { date: c.planned.date, verdict: c.planned.verdict, risk: c.planned.risk, reasons: c.planned.reasons.map((r) => r.text), bestTime: c.planned.best?.local },
+    bestDays: c.best.map((d) => ({ date: d.date, weekday: d.weekday, risk: d.risk, bestTime: d.best?.local, why: d.best?.why, reasons: d.reasons.filter((r) => r.impact > 0).map((r) => r.text).slice(0, 2) })),
+    avoid: c.avoid,
+  };
+  try {
+    const brief = await timingBrief(slim, { question: String(req.body.question || '').slice(0, 400), name: String(req.body.name || '').slice(0, 40), lang: LANGS.includes(req.body.lang) ? req.body.lang : 'english', persona: personaOf(req) });
+    if (!brief) { await charge.refund(); return bad(res, 'Astaara could not write your brief right now — your question was not used. Try again in a moment.', 502); }
+    res.json({ ...brief, paidWith: charge.paidWith, ...(await askStatus(req, charge.wallet)) });
+  } catch (err) { await charge.refund(); bad(res, err.message); }
 });
 
 // ---------- Will we reunite? (the "will my ex come back" reading) ----------

@@ -53,6 +53,7 @@
 
   <main id="app">
     <section id="view-today" class="view" data-view="today"></section>
+    <section id="view-timing" class="view" data-view="timing" hidden></section>
     <section id="view-match" class="view" data-view="match" hidden></section>
     <section id="view-reunite" class="view" data-view="reunite" hidden></section>
     <section id="view-kundli" class="view" data-view="kundli" hidden></section>
@@ -63,9 +64,9 @@
 
   <nav class="tabbar" aria-label="Main">
     <a href="#today" data-tab="today"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h18M7 17a5 5 0 0 1 10 0M12 4v3M5.6 9.6 4 8M18.4 9.6 20 8M8 20.5h8"/></svg>Today</a>
+    <a href="#timing" data-tab="timing"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/></svg>Timing</a>
     <a href="#match" data-tab="match"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg>Match</a>
     <a href="#kundli" data-tab="kundli"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17"/><path d="M12 3.5 20.5 12 12 20.5 3.5 12Z M3.5 3.5l17 17M20.5 3.5l-17 17"/></svg>Kundli</a>
-    <a href="#panchang" data-tab="panchang"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.2a8 8 0 1 0 4.8 12.6A6.6 6.6 0 0 1 15 4.2Z"/><path d="M19 3.5v3M17.5 5h3"/></svg>Panchang</a>
     <a href="#ask" data-tab="ask"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 13.5h17c-.9 3.5-4.3 6-8.5 6s-7.6-2.5-8.5-6Z"/><path d="M12 11c-1.7-1.4-1.7-3.5 0-6.2 1.7 2.7 1.7 4.8 0 6.2Z"/></svg>Ask</a>
   </nav>
 

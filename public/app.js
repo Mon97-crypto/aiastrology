@@ -138,7 +138,7 @@ function updateStreak() {
 }
 
 // ---------- router ----------
-const VIEWS = ['today', 'match', 'reunite', 'kundli', 'panchang', 'ask', 'studio'];
+const VIEWS = ['today', 'timing', 'match', 'reunite', 'kundli', 'panchang', 'ask', 'studio'];
 let currentView = null;
 function route() {
   const raw = location.hash.slice(1).split('?')[0];
@@ -149,7 +149,7 @@ function route() {
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === name));
   window.scrollTo({ top: 0 });
   if (!profile && !['studio', 'match'].includes(name)) { if (META?.auth?.google) runWizard().then(route); else openOnboarding(); return; }
-  ({ today: renderToday, match: renderMatch, reunite: renderReunite, kundli: renderKundli, panchang: renderPanchang, ask: renderAsk, studio: renderStudio })[name]();
+  ({ today: renderToday, timing: renderTiming, match: renderMatch, reunite: renderReunite, kundli: renderKundli, panchang: renderPanchang, ask: renderAsk, studio: renderStudio })[name]();
 }
 
 // ---------- onboarding ----------
@@ -544,7 +544,7 @@ function drawToday() {
     ${ornaments()}
     <div class="sky-wheel">${skyWheel(r.gochara, META.rashis.findIndex((x) => x.name === r.moonSign.name))}</div>
     <p class="sky-caption">The sky above you, right now · <span class="muted">your Rashi glows</span></p>
-    <div class="date">${p.vara.name} · ${p.tithi.paksha} ${p.tithi.name} · ${fmtDate(new Date())}</div>
+    <a class="date date-link" href="#panchang">${p.vara.name} · ${p.tithi.paksha} ${p.tithi.name} · ${fmtDate(new Date())} · Panchang →</a>
     <h1 class="shimmer">${profile.name ? `Namaste, ${esc(profile.name)}` : 'Namaste'}</h1>
     <p class="muted">${r.moonSign.symbol}\uFE0E ${r.moonSign.name} Rashi${profile.mode === 'birth' || profile.nakshatra !== '' ? '' : ' · add your Nakshatra for sharper readings'}</p>
   </div>
@@ -567,6 +567,7 @@ function drawToday() {
 
   ${friendCard()}
 
+  <a class="card match-teaser timing-teaser" href="#timing"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/></svg><div><b>Planning something big?</b><small>Your go / no-go dates for jobs, deals, dates and travel</small></div></a>
   <a class="card match-teaser reunite-teaser" href="#reunite"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.5" cy="12" r="5.5"/><circle cx="15.5" cy="12" r="5.5" stroke-dasharray="3 2"/></svg><div><b>Will my ex come back?</b><small>An honest reading of your bond and your timing, from both charts</small></div></a>
   <a class="card match-teaser" href="#match"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg><div><b>Check your match</b><small>Your Guna Milan with your crush, partner or bestie, out of 36</small></div></a>
 
@@ -1404,6 +1405,115 @@ function openAccount() {
   if (!dlg.open) dlg.showModal();
 }
 
+// ---------- THE COSMIC CALENDAR (Muhurta for real decisions) ----------
+const DECISION_ICONS = { resign: '🚪', interview: '🤝', contract: '✍️', date: '💞', conversation: '🗣️', travel: '✈️', property: '🏡', invest: '📈' };
+let timingState = { decision: store.get('timingDecision', null), plannedDate: '', cal: null, pick: null };
+const VERDICT_LABEL = { GO: 'Go', CAUTION: 'Caution', AVOID: 'Avoid' };
+const dLabel = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+async function renderTiming() {
+  const view = $('#view-timing');
+  let decisions = [];
+  try { decisions = await api('/api/timing/decisions'); } catch { /* offline */ }
+  view.innerHTML = `
+  <div class="hero"><h1 class="shimmer">Cosmic Calendar</h1>
+    <p class="muted">When should you act? Strict go / no-go windows from your own chart, for the next 45 days.</p></div>
+  <div class="card">
+    <div class="eyebrow">What are you deciding?</div>
+    <div class="decision-grid">${decisions.map((d) => `<button class="decision ${timingState.decision === d.key ? 'on' : ''}" data-decision="${d.key}"><span>${DECISION_ICONS[d.key] || '✦'}</span>${esc(d.label)}</button>`).join('')}</div>
+    <label>Planning a specific day? <small class="muted">(optional, we'll score it)</small><input type="date" id="tmPlanned" value="${esc(timingState.plannedDate)}"></label>
+  </div>
+  <div id="tmResult"></div>`;
+  $$('[data-decision]', view).forEach((b) => {
+    b.onclick = () => { timingState.decision = b.dataset.decision; store.set('timingDecision', b.dataset.decision); $$('[data-decision]', view).forEach((x) => x.classList.toggle('on', x === b)); loadTiming(); };
+  });
+  $('#tmPlanned').onchange = (e) => { timingState.plannedDate = e.target.value; if (timingState.decision) loadTiming(); };
+  if (timingState.decision) loadTiming();
+}
+
+async function loadTiming() {
+  const box = $('#tmResult');
+  box.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div>';
+  try {
+    timingState.cal = await api('/api/timing', { method: 'POST', body: requestBody({ decision: timingState.decision, plannedDate: timingState.plannedDate || undefined }) });
+    track('timing_view', timingState.decision);
+    drawTiming();
+  } catch (e) { box.innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p></div>`; }
+}
+
+function riskGauge(risk, verdict) {
+  const circ = 2 * Math.PI * 54;
+  return `<div class="ring risk-ring v-${verdict}"><svg width="130" height="130" viewBox="0 0 130 130">
+    <circle cx="65" cy="65" r="54" stroke="rgba(255,255,255,.08)" stroke-width="11" fill="none"/>
+    <circle cx="65" cy="65" r="54" stroke-width="11" fill="none" stroke-linecap="round" class="arc risk-arc" stroke-dasharray="${circ}" stroke-dashoffset="${circ}" data-target="${circ * (1 - risk / 100)}"/></svg>
+    <div class="val"><div><b>${risk}</b><small>risk / 100</small></div></div></div>`;
+}
+
+function dayDetail(d) {
+  return `<div class="day-detail v-${d.verdict}">
+    <div class="dd-head"><b>${dLabel(d.date)}</b><span class="verdict v-${d.verdict}">${VERDICT_LABEL[d.verdict]} · risk ${d.risk}</span></div>
+    ${d.best ? `<p class="dd-best">Best time: <b>${esc(d.best.local)}</b> · ${esc(d.best.why)}</p>` : ''}
+    <ul class="list small">${d.reasons.map((r) => `<li data-icon="${r.impact > 0 ? '✓' : '⚠'}">${esc(r.text)}</li>`).join('')}</ul>
+  </div>`;
+}
+
+function drawTiming() {
+  const c = timingState.cal;
+  const box = $('#tmResult');
+  const head = c.planned
+    ? { risk: c.planned.risk, verdict: c.planned.verdict, title: `Your day: ${dLabel(c.planned.date)}`, sub: `${VERDICT_LABEL[c.planned.verdict]} for “${c.label.toLowerCase()}”` }
+    : { risk: c.riskIndex, verdict: c.riskIndex <= 35 ? 'GO' : c.riskIndex <= 55 ? 'CAUTION' : 'AVOID', title: 'The next 14 days', sub: `Average risk for “${c.label.toLowerCase()}”` };
+  const first = new Date(`${c.days[0].date}T12:00:00Z`).getUTCDay(); // 0 = Sunday
+  const cost = askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free — your first question' : `1 question · ₹${META.ask?.packPrice} for ${META.ask?.packSize}`;
+  box.innerHTML = `
+  <div class="card glow risk-card">
+    ${riskGauge(head.risk, head.verdict)}
+    <div><div class="eyebrow">${esc(head.title)}</div><h2 class="verdict-h v-${head.verdict}">${VERDICT_LABEL[head.verdict]}</h2><p class="muted small">${esc(head.sub)}</p>
+      ${c.dasha ? `<p class="small">${c.dasha.supportive ? '✓' : '•'} ${esc(c.dasha.maha)}–${esc(c.dasha.antar)} dasha ${c.dasha.supportive ? 'supports this' : 'is neutral for this'} · ruling planet ${esc(c.ruler)}</p>` : `<p class="small">Ruling planet ${esc(c.ruler)}</p>`}</div>
+  </div>
+  ${c.planned ? dayDetail(c.planned) : ''}
+  <div class="card">
+    <h3>Best windows</h3>
+    ${c.best.length ? c.best.map((d) => `<div class="window go"><div><b>${dLabel(d.date)}</b><small>${d.best ? esc(d.best.local) : 'Any time outside Rahu Kaal'}</small></div><span class="verdict v-GO">risk ${d.risk}</span></div>`).join('') : '<p class="muted">No clear GO days in the next 45 days for this. Pick the lowest-risk CAUTION day in the calendar below, or wait for the next cycle.</p>'}
+    ${c.avoid.length ? `<h3 style="margin-top:16px">Do not act on</h3>${c.avoid.map((a) => `<div class="window avoid"><div><b>${a.from === a.to ? dLabel(a.from) : `${dLabel(a.from)} – ${dLabel(a.to)}`}</b><small>${esc(a.reasons.join(' · '))}</small></div></div>`).join('')}` : ''}
+  </div>
+  <div class="card">
+    <h3>45-day calendar</h3>
+    <div class="cal-legend"><span class="v-GO">Go</span><span class="v-CAUTION">Caution</span><span class="v-AVOID">Avoid</span></div>
+    <div class="cal-grid">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((w) => `<i class="cal-wd">${w}</i>`).join('')}${'<i></i>'.repeat(first)}${c.days.map((d, i) => `<button class="cal-day v-${d.verdict}" data-i="${i}" aria-label="${dLabel(d.date)}: ${VERDICT_LABEL[d.verdict]}, risk ${d.risk}">${Number(d.date.slice(8))}</button>`).join('')}</div>
+    <div id="calPick"></div>
+  </div>
+  <div class="card re-locked">
+    <div class="eyebrow">Your strict timing brief</div>
+    <h3>Exactly when to act, and when not to</h3>
+    <p class="muted">${esc(PERSONA_INFO[ME?.persona || profile?.persona || 'astaara']?.name || 'Astaara')} turns this calendar into a clear plan: the dates to avoid and why, the best day and hour, and how to prepare.</p>
+    <label style="text-align:left">Tell Astaara more <small class="muted">(optional)</small><textarea id="tmQ" maxlength="400" placeholder="e.g. I want to resign and join a startup. Should I send the email this month?"></textarea></label>
+    <div id="tmBrief"></div>
+    ${META.aiEnabled ? `<button class="btn primary pw-pay" id="tmBriefBtn">Get my timing brief</button><p class="small muted" style="text-align:center" id="tmCost">${cost}</p>` : '<p class="small muted">Timing briefs are coming soon.</p>'}
+  </div>`;
+  requestAnimationFrame(() => { const arc = $('.risk-arc', box); if (arc) arc.style.strokeDashoffset = arc.dataset.target; });
+  $$('.cal-day', box).forEach((b) => { b.onclick = () => { $$('.cal-day', box).forEach((x) => x.classList.toggle('sel', x === b)); $('#calPick').innerHTML = dayDetail(c.days[Number(b.dataset.i)]); }; });
+  $('#tmBriefBtn')?.addEventListener('click', getTimingBrief);
+  refreshAskBalance();
+}
+
+async function getTimingBrief() {
+  const btn = $('#tmBriefBtn'); btn.disabled = true; btn.textContent = 'Reading your calendar…';
+  try {
+    const r = await api('/api/timing/brief', { method: 'POST', body: requestBody({ decision: timingState.decision, plannedDate: timingState.plannedDate || undefined, question: $('#tmQ').value.trim(), deviceId: deviceId() }) });
+    track('timing_brief', r.paidWith);
+    askState = { premium: r.premium, credits: r.credits, free: r.free };
+    $('#tmBrief').innerHTML = `<div class="narrative" style="text-align:left">${paragraphs(r.answer)}</div>
+      ${r.followUps?.length ? `<div class="chips" style="flex-wrap:wrap;overflow:visible">${r.followUps.map((f) => `<button class="chip next" data-follow="${esc(f)}">${esc(f)} →</button>`).join('')}</div>` : ''}`;
+    btn.remove(); $('#tmCost')?.remove();
+    store.set('askHistory', [...store.get('askHistory', []), { q: `${timingState.cal.label}: when should I act?`, a: r.answer, followUps: r.followUps }].slice(-20));
+    $$('[data-follow]').forEach((c) => { c.onclick = () => { location.hash = '#ask'; setTimeout(() => { const q = $('#askQ'); if (q) { q.value = c.dataset.follow; q.focus(); } }, 400); }; });
+  } catch (e) {
+    btn.disabled = false; btn.textContent = 'Get my timing brief';
+    if (e.status === 402) openQuestionPack(); else toast(e.message);
+  }
+}
+
 // ---------- ASTAARA PASS (paywall) ----------
 function updatePassBadge() {
   const b = $('#passBtn');
@@ -1593,6 +1703,7 @@ async function checkUpiPending() {
     toast(`✦ ${r.credits} questions ready. Keep your UPI reference ${r.paymentId} to restore them on another phone.`);
     if (currentView === 'ask') { refreshAskBalance(); $('#askQ')?.focus(); }
     else if (currentView === 'reunite' && $('#reReadBtn')) { refreshAskBalance(); $('#reReadBtn').scrollIntoView({ block: 'center' }); }
+    else if (currentView === 'timing' && $('#tmBriefBtn')) { refreshAskBalance(); $('#tmBriefBtn').scrollIntoView({ block: 'center' }); }
     else location.hash = '#ask';
   } else if (r.status === 'COMPLETED' && r.token) {
     store.set('upiPending', null);
