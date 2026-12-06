@@ -55,7 +55,14 @@ Tests (`npm test`) check the engine against real almanac dates: the Ram Mandir m
 | Daily score, panchang, dos and don'ts, lucky items, best times | Everything free, plus: |
 | Tarot card and its upright/reversed meaning | Tarot for love, career and advice |
 | Kundli and constellation | Vimshottari dasha timeline, Manglik, Sade Sati |
-| 1 Ask-the-Jyotishi question a day | Personal AI reading every day, plus 30 questions a day |
+| 1 free Ask Astaara question per phone, then **5 questions for ₹109** | Personal AI reading every day, plus 30 questions a day |
+
+**Ask Astaara** (`lib/credits.js`) is sold in packs:
+- **The free question:** each phone gets one free question.
+- **Packs:** 5 more cost ₹109 by UPI and never expire. Credits sit in a signed wallet on the phone and can be restored with email plus UTR.
+- **Fair use:** pass holders can ask up to 30 questions a day.
+- **Failed answers:** they refund their question.
+- **Answers:** each ends with a curiosity hook from the person's own chart and three tappable follow-up questions, and follow-ups remember the conversation.
 
 Payments are one-time, with no auto-debit. **UroPay** (`lib/uropay.js`) takes UPI straight to your bank: a UPI link or QR code, then the customer's 12-digit UTR, confirmed by UroPay's companion app or a signed webhook. Razorpay remains as an alternative. The paywall switches on when `UROPAY_API_KEY` + `UROPAY_SECRET` (or the Razorpay keys) are set. A pass can be restored with email plus UTR (or Razorpay payment ID). **See [DEPLOY.md](DEPLOY.md) for hosting, domain and Razorpay activation.** Policy pages are at `/legal.html`; fill in your details before going live.
 

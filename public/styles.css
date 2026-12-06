@@ -887,3 +887,5 @@ dialog.sheet {
 .upi-qr { display: block; width: 200px; height: 200px; margin: 8px auto; padding: 8px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px rgba(217, 180, 100, .6), 0 12px 30px -12px rgba(0, 0, 0, .8); image-rendering: pixelated; }
 .upi-steps input { margin-top: 6px; font-size: 1.1rem; letter-spacing: .08em; }
 .upi-wait { animation: breathe 3s ease-in-out infinite; }
+.chip.next { color: var(--gold-light); border-color: rgba(217, 180, 100, .55); background: rgba(217, 180, 100, .1); }
+#askPill a { margin-left: 6px; }

@@ -49,6 +49,7 @@ async function api(path, opts = {}) {
     headers: {
       ...(opts.body && !(opts.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
       ...(store.get('pass')?.token ? { 'x-astaara-pass': store.get('pass').token } : {}),
+      ...(store.get('wallet') ? { 'x-astaara-wallet': store.get('wallet') } : {}),
       ...(opts.headers || {}),
     },
     body: opts.body && !(opts.body instanceof FormData) ? JSON.stringify(opts.body) : opts.body,
@@ -1196,36 +1197,40 @@ function openPaywall() {
     }
   };
   $('#rsBtn').onclick = async () => {
-    try { activatePass(await api('/api/pass/restore', { method: 'POST', body: { email: $('#rsEmail').value, paymentId: $('#rsPay').value } })); } catch (e) { err(e.message); }
+    try {
+      const r = await api('/api/pass/restore', { method: 'POST', body: { email: $('#rsEmail').value, paymentId: $('#rsPay').value } });
+      if (r.walletToken) { store.set('wallet', r.walletToken); dlg.close(); toast(`✦ Restored: ${r.credits} questions left`); refreshAskBalance(); }
+      else activatePass(r);
+    } catch (e) { err(e.message); }
   };
   dlg.showModal();
 }
 // ---------- UPI checkout (UroPay): pay from any UPI app, then confirm with the 12-digit UTR ----------
 const isPhone = () => /android|iphone|ipad|ipod/i.test(navigator.userAgent);
 
-async function startUpiCheckout(dlg, err) {
+async function startUpiCheckout(dlg, err, product = 'pass') {
   const email = $('#pwEmail').value.trim();
   const name = $('#pwName')?.value.trim() || profile?.name || '';
   if (!/^\S+@\S+\.\S{2,}$/.test(email)) { err('Please enter a valid email.'); return; }
-  const btn = $('#pwPay'); btn.disabled = true; btn.textContent = 'Creating your UPI payment…';
+  const btn = $('#pwPay'); const label = btn.textContent; btn.disabled = true; btn.textContent = 'Creating your UPI payment…';
   try {
-    const order = await api('/api/pass/upi/order', { method: 'POST', body: { email, name } });
-    store.set('upiPending', { orderId: order.orderId, claim: order.claim, email, startedAt: Date.now() });
+    const order = await api('/api/pass/upi/order', { method: 'POST', body: { email, name, product, walletToken: store.get('wallet') } });
+    store.set('upiPending', { orderId: order.orderId, claim: order.claim, email, product, startedAt: Date.now() });
     showUpiPay(dlg, order);
-  } catch (e) { err(e.message); btn.disabled = false; btn.textContent = `Pay ₹${META.pass.price} with UPI`; }
+  } catch (e) { err(e.message); btn.disabled = false; btn.textContent = label; }
 }
 
 function showUpiPay(dlg, order) {
   dlg.innerHTML = `
     <div class="pw-head"><div class="pw-orb"></div><h2 class="shimmer">Pay ₹${esc(order.amount || META.pass.price)}</h2>
-      <p class="small muted">Astaara Pass · ${META.pass.days} days · paid by UPI</p></div>
+      <p class="small muted">${order.product === 'questions' ? `${META.ask.packSize} questions for Ask Astaara` : `Astaara Pass · ${META.pass.days} days`} · paid by UPI</p></div>
     <ol class="upi-steps">
       <li><b>Pay</b> ${isPhone() ? 'in your UPI app' : 'by scanning this QR with any UPI app'}
         ${isPhone() ? `<a class="btn primary upi-open" href="${esc(order.upiString)}">Open GPay / PhonePe / Paytm</a>` : ''}
         <img class="upi-qr" src="${esc(order.qrCode)}" alt="UPI QR code for ₹${esc(order.amount)}" width="200" height="200">
         ${isPhone() ? '<small class="muted">Paying from another phone? Scan the QR instead.</small>' : ''}</li>
       <li><b>Copy the UPI reference number</b> <small class="muted">(UTR, 12 digits). In GPay: tap the payment → “UPI transaction ID”. In PhonePe: “UTR”. In Paytm: “UPI Ref No.”</small></li>
-      <li><b>Paste it here</b> to unlock your pass
+      <li><b>Paste it here</b> to ${order.product === 'questions' ? 'add your questions' : 'unlock your pass'}
         <input id="upiUtr" inputmode="numeric" maxlength="16" placeholder="e.g. 412345678901" autocomplete="off"></li>
     </ol>
     <p class="error" id="upiErr" hidden></p>
@@ -1273,7 +1278,15 @@ async function checkUpiPending() {
   if (!pending?.orderId) return null;
   if (Date.now() - pending.startedAt > 7 * 86400000) { store.set('upiPending', null); return null; }
   const r = await api(`/api/pass/upi/status/${encodeURIComponent(pending.orderId)}?claim=${encodeURIComponent(pending.claim)}`);
-  if (r.status === 'COMPLETED' && r.token) {
+  if (r.status === 'COMPLETED' && r.walletToken) {
+    store.set('upiPending', null);
+    store.set('wallet', r.walletToken);
+    $('#paywall').close?.();
+    track('pay_success', 'questions');
+    for (let k = 0; k < 4; k++) setTimeout(() => burst(innerWidth * Math.random(), innerHeight * (0.25 + Math.random() * 0.4), { count: 50, power: 6 }), k * 160);
+    toast(`✦ ${r.credits} questions ready. Keep your UPI reference ${r.paymentId} to restore them on another phone.`);
+    if (currentView === 'ask') { refreshAskBalance(); $('#askQ')?.focus(); } else location.hash = '#ask';
+  } else if (r.status === 'COMPLETED' && r.token) {
     store.set('upiPending', null);
     activatePass(r);
     toast(`Keep your UPI reference ${r.paymentId} — with your email it restores your pass on any phone.`);
@@ -1434,41 +1447,95 @@ const SUGGESTED = [
   'Which mantra will help me most this month?', 'What does my current Mahadasha mean for my career?', 'Is today good for a first date?',
 ];
 
+let askState = { premium: false, credits: 0, free: 0 };
+function askPill() {
+  if (askState.premium) return '<span class="pill gold">✦ Unlimited with your Astaara Pass</span>';
+  if (askState.credits > 0) return `<span class="pill gold">${askState.credits} question${askState.credits === 1 ? '' : 's'} left</span> <a href="#" data-questions>Get ${META.ask.packSize} more · ₹${META.ask.packPrice}</a>`;
+  if (askState.free > 0) return '<span class="pill gold">Your first question is free ✨</span>';
+  return `<span class="pill">No questions left</span> <a href="#" data-questions>Get ${META.ask.packSize} questions · ₹${META.ask.packPrice}</a>`;
+}
+async function refreshAskBalance() {
+  try { askState = await api(`/api/ask/balance?deviceId=${deviceId()}`); } catch { /* offline */ }
+  const el = $('#askPill'); if (el) el.innerHTML = askPill();
+}
+
 function renderAsk() {
   const view = $('#view-ask');
   const history = store.get('askHistory', []);
+  const last = history[history.length - 1];
   view.innerHTML = `
-  <div class="hero"><h1>Ask Astaara</h1><p class="muted">Answers grounded in your real chart and today's sky.</p></div>
-  ${!META.aiEnabled ? '<div class="card"><p class="muted">Astaara is resting — the server owner needs to add an Anthropic API key. Your daily readings still work fully.</p></div>' : ''}
+  <div class="hero"><h1>Ask Astaara</h1><p class="muted">Answers from your real Kundli, Dasha and today's sky.</p></div>
   ${profile.mode !== 'birth' ? '<div class="card small muted">Tip: add your birth details for answers based on your full Kundli and Dasha.</div>' : ''}
-  ${META.aiEnabled && !isPro() ? '<div class="card small"><span class="pill gold">1 free question today</span> <a href="#" data-paywall>Astaara Pass</a> unlocks unlimited questions.</div>' : ''}
+  <div class="card small" id="askPill">${askPill()}</div>
   <div class="qa" id="qa">${history.map((h) => `<div class="bubble q">${esc(h.q)}</div><div class="bubble a">${esc(h.a)}</div>`).join('')}</div>
-  <div class="chips">${SUGGESTED.map((q) => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+  <div class="chips" id="askChips">${(last?.followUps?.length ? last.followUps : SUGGESTED).map((q) => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
   <div class="card">
     <label>Your question<textarea id="askQ" maxlength="800" placeholder="Ask about love, career, timing, remedies…"></textarea></label>
-    <button class="btn primary" id="askBtn" ${META.aiEnabled ? '' : 'disabled'}>Ask ✦</button>
+    <button class="btn primary" id="askBtn">Ask ✦</button>
+    ${history.length ? '<button class="btn small" id="askNew" style="margin-left:8px">New conversation</button>' : ''}
   </div>`;
   reveal(view);
-  $$('[data-q]', view).forEach((b) => { b.onclick = () => { $('#askQ').value = b.dataset.q; $('#askQ').focus(); }; });
+  refreshAskBalance();
+  const wireChips = () => $$('[data-q]', view).forEach((b) => { b.onclick = () => { $('#askQ').value = b.dataset.q; $('#askQ').focus(); }; });
+  wireChips();
+  $('#askNew')?.addEventListener('click', () => { store.set('askHistory', []); renderAsk(); });
   $('#askBtn').onclick = async () => {
     const q = $('#askQ').value.trim();
     if (q.length < 3) return;
     const btn = $('#askBtn'); btn.disabled = true; btn.textContent = 'Consulting the stars…';
     const qa = $('#qa');
     qa.insertAdjacentHTML('beforeend', `<div class="bubble q">${esc(q)}</div><div class="bubble a" id="pending">✦ ✦ ✦</div>`);
+    $('#pending').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const hist = store.get('askHistory', []);
     try {
-      track('ask', isPro() ? 'pro' : 'free');
-      const { answer } = await api('/api/ask', { method: 'POST', body: requestBody({ question: q }) });
-      $('#pending').textContent = answer; $('#pending').removeAttribute('id');
-      store.set('askHistory', [...history, { q, a: answer }].slice(-20));
+      track('ask', askState.premium ? 'pro' : askState.credits > 0 ? 'pack' : 'free');
+      const r = await api('/api/ask', { method: 'POST', body: requestBody({ question: q, deviceId: deviceId(), history: hist.slice(-3).map(({ q: qq, a }) => ({ q: qq, a })) }) });
+      $('#pending').textContent = r.answer; $('#pending').removeAttribute('id');
+      store.set('askHistory', [...hist, { q, a: r.answer, followUps: r.followUps }].slice(-20));
+      askState = { premium: r.premium, credits: r.credits, free: r.free };
+      $('#askPill').innerHTML = askPill();
+      if (r.followUps?.length) {
+        $('#askChips').innerHTML = r.followUps.map((f) => `<button class="chip next" data-q="${esc(f)}">${esc(f)} →</button>`).join('');
+        wireChips();
+      }
       $('#askQ').value = '';
+      // The moment of highest curiosity: right after an answer, with nothing left to ask with.
+      if (!r.premium && r.credits === 0 && r.free === 0 && META.ask.packs) setTimeout(() => toast(`Want to go deeper? ${META.ask.packSize} more questions are ₹${META.ask.packPrice}.`), 1500);
     } catch (e) {
       $('#pending').textContent = e.message; $('#pending').removeAttribute('id');
-      if (e.status === 402) openPaywall();
+      if (e.status === 402) { qa.lastElementChild.remove(); qa.lastElementChild.remove(); $('#askQ').value = q; openQuestionPack(); }
     }
     btn.disabled = false; btn.textContent = 'Ask ✦';
   };
 }
+
+/** "5 questions for ₹109": the small, impulse-sized purchase. */
+function openQuestionPack() {
+  if (!META.ask?.packs) { openPaywall(); return; }
+  track('paywall_open', 'questions');
+  const dlg = $('#paywall');
+  const each = Math.round(META.ask.packPrice / META.ask.packSize);
+  dlg.innerHTML = `
+    <div class="pw-head"><div class="pw-orb"></div><h2 class="shimmer">Keep asking Astaara</h2>
+      <p>Your chart has more to say.</p></div>
+    <div class="pw-price"><b>₹${META.ask.packPrice}</b><span>${META.ask.packSize} questions · about ₹${each} each · never expire</span></div>
+    <ul class="pw-list">
+      <li><span>🔮</span><div><b>Answers from your own chart</b><small>Your Dasha, transits and houses, not a generic horoscope</small></div></li>
+      <li><span>💬</span><div><b>Follow-up questions remember the conversation</b><small>Go deeper on love, career, timing and remedies</small></div></li>
+    </ul>
+    <label>Your name<input id="pwName" autocomplete="name" value="${esc(profile?.name || '')}"></label>
+    <label>Email <small class="muted">(for your receipt and to restore your questions)</small><input type="email" id="pwEmail" autocomplete="email" placeholder="you@example.com"></label>
+    <p class="error" id="pwErr" hidden></p>
+    <button class="btn primary pw-pay" id="pwPay">Pay ₹${META.ask.packPrice} with UPI</button>
+    ${META.pass.enabled ? `<p class="small" style="text-align:center;margin-top:10px">Or <a href="#" id="pwToPass">ask without limits with the Astaara Pass · ₹${META.pass.price}/${META.pass.days} days</a></p>` : ''}
+    <div class="btn-row" style="justify-content:center;margin-top:8px"><button class="btn small" id="pwClose">Maybe later</button></div>`;
+  const err = (m) => { $('#pwErr').textContent = m; $('#pwErr').hidden = false; };
+  $('#pwClose').onclick = () => dlg.close();
+  $('#pwToPass')?.addEventListener('click', (e) => { e.preventDefault(); dlg.close(); openPaywall(); });
+  $('#pwPay').onclick = () => startUpiCheckout(dlg, err, 'questions');
+  if (!dlg.open) dlg.showModal();
+}
+document.addEventListener('click', (e) => { if (e.target.closest('[data-questions]')) { e.preventDefault(); openQuestionPack(); } });
 
 // ---------- STUDIO (your private growth dashboard) ----------
 async function renderStudio() {

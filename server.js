@@ -12,6 +12,7 @@ import { kvMode, flushLocal } from './lib/kv.js';
 import { dailyCard, publicCard } from './lib/tarot.js';
 import * as pay from './lib/payments.js';
 import * as uropay from './lib/uropay.js';
+import * as credits from './lib/credits.js';
 import { getJSON as kvGet, setJSON as kvSet, cmd as kvCmd } from './lib/kv.js';
 import * as notify from './lib/notify.js';
 
@@ -143,6 +144,7 @@ app.get('/api/meta', (_req, res) => {
   res.json({
     aiEnabled: aiEnabled(),
     pass: { enabled: pay.paywallEnabled(), price: pay.PRICE_PAISE / 100, days: pay.PASS_DAYS, provider: pay.provider() },
+    ask: { packs: aiEnabled() && pay.provider() === 'uropay' && pay.paywallEnabled(), packPrice: credits.PACK_PRICE_PAISE / 100, packSize: credits.PACK_SIZE, freeQuestions: credits.FREE_QUESTIONS },
     push: { enabled: notify.pushEnabled(), key: notify.pushEnabled() ? notify.publicKey() : null },
     rashis: RASHIS, nakshatras: NAKSHATRAS.map((n) => ({ name: n.name, lord: n.lord })),
     cities: INDIAN_CITIES, planets: PLANETS,
@@ -203,25 +205,54 @@ app.get('/api/rashifal', (req, res) => {
   }));
 });
 
+// Ask Astaara. Who pays for a question, in order: an Astaara Pass (30 a day), a question pack
+// (x-astaara-wallet token), or this phone's one free question. A failed answer is refunded.
+const askStatus = async (req, wallet) => ({
+  premium: pay.paywallEnabled() ? isPremium(req) : true,
+  credits: await credits.balance(wallet),
+  free: await credits.freeLeft(String(req.body?.deviceId || req.query.deviceId || '')),
+});
+app.get('/api/ask/balance', async (req, res) => res.json(await askStatus(req, credits.walletFrom(req.get('x-astaara-wallet')))));
+
 app.post('/api/ask', async (req, res) => {
-  const question = String(req.body.question || '').trim();
+  const question = String(req.body.question || '').trim().slice(0, 800);
   if (question.length < 3) return bad(res, 'Ask a question first.');
-  if (!aiEnabled()) return bad(res, 'The AI Jyotishi is not configured on this server yet.', 503);
-  const premium = isPremium(req);
-  if (!premium && !allowAI(req, 1)) return bad(res, 'Your free question for today is used. Astaara Pass unlocks unlimited questions ✨', 402);
-  if (premium && !allowAI(req, 30)) return bad(res, 'You have asked 30 questions today — the stars reset at midnight ✨', 429);
+  if (!aiEnabled()) return bad(res, 'Ask Astaara is not switched on yet.', 503);
   const p = profileFrom(req.body);
   if (!p) return bad(res, 'Set up your profile first.');
+  const wallet = credits.walletFrom(req.get('x-astaara-wallet'));
+  const deviceId = String(req.body.deviceId || '');
+
+  let paidWith = null;
+  if (!pay.paywallEnabled() || isPremium(req)) {
+    if (!allowAI(req, 30)) return bad(res, 'You have asked 30 questions today — the stars reset at midnight ✨', 429);
+    paidWith = 'pass';
+  } else if (wallet && (await credits.spend(wallet)) !== null) {
+    paidWith = 'wallet';
+  } else if (!limited(req, 'ask-free', 3) && await credits.takeFree(deviceId)) {
+    paidWith = 'free';
+  }
+  if (!paidWith) {
+    return res.status(402).json({
+      error: `Get ${credits.PACK_SIZE} more questions for ₹${credits.PACK_PRICE_PAISE / 100}, or ask without limits with the Astaara Pass.`,
+      needQuestions: true,
+    });
+  }
+  const refund = () => (paidWith === 'wallet' ? credits.refund(wallet) : paidWith === 'free' ? credits.giveBackFree(deviceId) : null);
+
+  const history = (Array.isArray(req.body.history) ? req.body.history : []).slice(-3)
+    .map((h) => ({ q: String(h?.q || '').slice(0, 500), a: String(h?.a || '').slice(0, 1500) })).filter((h) => h.q && h.a);
   const lang = LANGS.includes(req.body.lang) ? req.body.lang : 'english';
   try {
     const place = parsePlace(req.body.place);
     const now = new Date();
     const reading = dailyReading(p.profile, place, now);
     reading.tarot = dailyCard(personSeed(req.body), localDateStr(now, place.tz));
-    const answer = await answerQuestion(question, { reading, chart: p.chart, lang, name: String(req.body.name || '').slice(0, 40) });
-    if (!answer) return bad(res, 'The Jyotishi could not answer right now. Try again in a moment.', 502);
-    res.json({ answer });
+    const result = await answerQuestion(question, { reading, chart: p.chart, lang, name: String(req.body.name || '').slice(0, 40), history });
+    if (!result) { await refund(); return bad(res, 'Astaara could not answer right now — your question was not used. Try again in a moment.', 502); }
+    res.json({ ...result, paidWith, ...(await askStatus(req, wallet)) });
   } catch (err) {
+    await refund();
     bad(res, err.message);
   }
 });
@@ -259,13 +290,22 @@ const claimFor = (orderId) => crypto.createHmac('sha256', pay.SECRET).update(`up
 const claimOk = (orderId, claim) => typeof claim === 'string' && claim.length === 32
   && crypto.timingSafeEqual(Buffer.from(claim), Buffer.from(claimFor(orderId)));
 
-/** Marks a UPI order paid and issues its pass (idempotent: the UTR is the payment ID). */
+/** Marks a UPI order paid and delivers it, exactly once: a pass, or a question pack. */
 async function completeUpiOrder(order) {
+  const done = { ...order, status: 'COMPLETED', completedAt: order.completedAt || Date.now() };
+  if (order.product === 'questions') {
+    const balance = await credits.creditOrder(order.walletId, order.uroPayOrderId);
+    await kvSet('upi:orders', order.uroPayOrderId, done);
+    return { questions: true, walletToken: credits.walletToken(order.walletId), credits: balance };
+  }
   const pass = await pay.recordPass({ orderId: order.uroPayOrderId, paymentId: order.utr || order.uroPayOrderId, email: order.email, contact: null });
-  const next = { ...order, status: 'COMPLETED', passId: pass.id, completedAt: order.completedAt || Date.now() };
-  await kvSet('upi:orders', order.uroPayOrderId, next);
-  return pass;
+  await kvSet('upi:orders', order.uroPayOrderId, { ...done, passId: pass.id });
+  return { pass };
 }
+/** What the phone needs after a completed order. */
+const deliveredBody = (order, got) => (got.questions
+  ? { status: 'COMPLETED', product: 'questions', walletToken: got.walletToken, credits: got.credits, paymentId: order.utr || order.uroPayOrderId }
+  : { status: 'COMPLETED', product: 'pass', token: pay.issueToken(got.pass), expiresAt: got.pass.expiresAt, paymentId: order.utr || order.uroPayOrderId });
 
 app.post('/api/pass/upi/order', async (req, res) => {
   if (pay.provider() !== 'uropay' || !pay.paywallEnabled()) return bad(res, 'UPI payments are not set up on this server.', 503);
@@ -273,11 +313,16 @@ app.post('/api/pass/upi/order', async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   const name = String(req.body.name || '').trim().slice(0, 60) || 'Astaara friend';
   if (!EMAIL_RE.test(email)) return bad(res, 'Enter a valid email — your receipt and restore option use it.');
+  const product = req.body.product === 'questions' ? 'questions' : 'pass';
+  const amountPaise = product === 'questions' ? credits.PACK_PRICE_PAISE : pay.PRICE_PAISE;
+  // Question packs top up the phone's existing wallet if it has one.
+  const walletId = product === 'questions' ? credits.walletFrom(req.body.walletToken) || credits.newWalletId() : null;
   const merchantOrderId = `AST${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  const label = product === 'questions' ? `Astaara ${credits.PACK_SIZE} questions` : 'Astaara Pass';
   try {
-    const o = await uropay.createOrder({ merchantOrderId, amountPaise: pay.PRICE_PAISE, customerName: name, customerEmail: email, transactionNote: `Astaara Pass ${merchantOrderId}` });
-    await kvSet('upi:orders', o.uroPayOrderId, { uroPayOrderId: o.uroPayOrderId, merchantOrderId, email, name, status: 'CREATED', createdAt: Date.now() });
-    res.json({ orderId: o.uroPayOrderId, claim: claimFor(o.uroPayOrderId), upiString: o.upiString, qrCode: o.qrCode, amount: o.amountInRupees });
+    const o = await uropay.createOrder({ merchantOrderId, amountPaise, customerName: name, customerEmail: email, transactionNote: `${label} ${merchantOrderId}` });
+    await kvSet('upi:orders', o.uroPayOrderId, { uroPayOrderId: o.uroPayOrderId, merchantOrderId, email, name, product, amountPaise, walletId, status: 'CREATED', createdAt: Date.now() });
+    res.json({ orderId: o.uroPayOrderId, claim: claimFor(o.uroPayOrderId), upiString: o.upiString, qrCode: o.qrCode, amount: o.amountInRupees, product });
   } catch (err) {
     console.error('uropay order failed:', err.message);
     bad(res, 'Could not start the UPI payment. Please try again in a minute.', 502);
@@ -320,9 +365,8 @@ app.get('/api/pass/upi/status/:orderId', async (req, res) => {
       if (status === 'COMPLETED') order.status = 'COMPLETED';
     } catch (err) { console.error('uropay status failed:', err.message); }
   }
-  if (order.status !== 'COMPLETED') return res.json({ status: order.status });
-  const pass = await completeUpiOrder(order);
-  res.json({ status: 'COMPLETED', token: pay.issueToken(pass), expiresAt: pass.expiresAt, paymentId: order.utr || orderId });
+  if (order.status !== 'COMPLETED') return res.json({ status: order.status, product: order.product || 'pass' });
+  res.json(deliveredBody(order, await completeUpiOrder(order)));
 });
 
 // UroPay webhook: set this URL in the UroPay dashboard → Webhooks: https://<your-domain>/api/pass/upi/webhook
@@ -333,7 +377,7 @@ app.post('/api/pass/upi/webhook', async (req, res) => {
   const order = orderId && await kvGet('upi:orders', orderId);
   if (order) {
     const utr = order.utr || body.submittedUTR || body.referenceNumber || null;
-    const smsMatches = body.event === 'companion.sms.data' && Math.round(Number(body.amount) * 100) === pay.PRICE_PAISE;
+    const smsMatches = body.event === 'companion.sms.data' && Math.round(Number(body.amount) * 100) === (order.amountPaise || pay.PRICE_PAISE);
     if (body.orderStatus === 'COMPLETED' || smsMatches) await completeUpiOrder({ ...order, utr });
     else if (body.orderStatus && order.status !== 'COMPLETED') await kvSet('upi:orders', orderId, { ...order, utr, status: body.orderStatus });
   }
@@ -368,8 +412,18 @@ app.post('/api/pass/verify', async (req, res) => {
 });
 
 app.post('/api/pass/restore', async (req, res) => {
+  if (limited(req, 'restore', 30)) return bad(res, 'Too many attempts today. Please try again tomorrow.', 429);
   const pass = await pay.restorePass(req.body.email, req.body.paymentId);
-  if (!pass) return bad(res, 'No active pass found for that email and payment ID.', 404);
+  if (!pass) {
+    // Maybe it was a question pack paid by UPI.
+    const utr = String(req.body.paymentId || '').replace(/\s+/g, '');
+    const orderId = UTR_RE.test(utr) && await kvCmd('HGET', 'upi:utr', utr);
+    const order = orderId && await kvGet('upi:orders', orderId);
+    if (order?.product === 'questions' && order.status === 'COMPLETED' && order.email === String(req.body.email || '').trim().toLowerCase()) {
+      return res.json({ product: 'questions', walletToken: credits.walletToken(order.walletId), credits: await credits.balance(order.walletId) });
+    }
+    return bad(res, 'Nothing found for that email and payment ID.', 404);
+  }
   res.json({ token: pay.issueToken(pass), expiresAt: pass.expiresAt });
 });
 
