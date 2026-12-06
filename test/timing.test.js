@@ -18,8 +18,11 @@ test('Cosmic Calendar: deterministic, classical red flags respected', () => {
       if (d.chandrashtama) assert.equal(d.verdict, 'AVOID', 'Chandrashtama is never a go');
       if (d.best) {
         const pan = panchang(new Date(`${d.date}T04:30:00Z`), place.lat, place.lon, place.tz);
-        const s = Date.parse(d.best.from); const e = Date.parse(d.best.to);
-        assert.ok(!(s < Date.parse(pan.rahuKaal.end) && e > Date.parse(pan.rahuKaal.start)), `${d.date} slot avoids Rahu Kaal`);
+        const ms = (x) => new Date(x).getTime(); // Date.parse(DateObject) would drop the milliseconds
+        const s = ms(d.best.from); const e = ms(d.best.to);
+        assert.ok(!(s < ms(pan.rahuKaal.end) && e > ms(pan.rahuKaal.start)), `${d.date} slot avoids Rahu Kaal`);
+        const localH = (x) => new Date(ms(x) + 330 * 60000).getUTCHours();
+        assert.ok(localH(d.best.from) >= 8 && localH(d.best.to) <= 21 && localH(d.best.to) >= localH(d.best.from), `${d.date} slot is in daytime hours`);
       }
     }
     for (const b of c.best) assert.equal(b.verdict, 'GO');
