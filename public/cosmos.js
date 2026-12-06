@@ -209,7 +209,7 @@ const io = 'IntersectionObserver' in window
   : null;
 
 export function reveal(root) {
-  const items = root.querySelectorAll('.card, .hero, .sky-wheel');
+  const items = root.querySelectorAll('.card, .hero, .sky-wheel, .chapter, .flat, .invites, .sky-more, .today-end');
   items.forEach((el, i) => {
     el.classList.add('reveal');
     el.style.setProperty('--d', `${Math.min(i, 6) * 70}ms`);

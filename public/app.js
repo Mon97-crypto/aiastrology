@@ -157,6 +157,25 @@ function route() {
   ({ today: renderToday, timing: renderTiming, people: renderPeople, match: renderMatch, reunite: renderReunite, kundli: renderKundli, panchang: renderPanchang, ask: renderAsk, studio: renderStudio })[name]();
 }
 
+// ---------- scroll polish: gold progress line, calmer top bar, the sky drifting away ----------
+(() => {
+  const bar = document.createElement('div'); bar.className = 'scroll-progress'; bar.setAttribute('aria-hidden', 'true');
+  document.body.append(bar);
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let ticking = false;
+  const update = () => {
+    ticking = false;
+    const y = scrollY; const max = document.documentElement.scrollHeight - innerHeight;
+    bar.style.transform = `scaleX(${max > 0 ? Math.min(1, y / max) : 0})`;
+    document.documentElement.classList.toggle('scrolled', y > 30);
+    const sky = currentView === 'today' && innerWidth < 1024 && !still.matches ? $('#view-today .sky-parallax') : null;
+    if (sky) { const k = Math.min(1, y / 380); sky.style.transform = `translate3d(0, ${y * 0.18}px, 0) scale(${1 - k * 0.06})`; sky.style.opacity = String(1 - k); }
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+  addEventListener('resize', update);
+  addEventListener('hashchange', () => requestAnimationFrame(update));
+})();
+
 // ---------- onboarding ----------
 function fillSelects() {
   const f = $('#onboardForm');
@@ -543,127 +562,127 @@ function drawToday() {
   store.set('japa', japa);
   const s = r.season;
 
+  const tone = r.scores.overall >= 80 ? 'A radiant day' : r.scores.overall >= 60 ? 'A bright day' : r.scores.overall >= 40 ? 'A steady day' : 'A day to rest';
+  const taraTone = !r.tara ? null : r.tara.effect.includes('good') ? ['supportive', 'soft-good'] : r.tara.effect === 'mixed' ? ['mixed', 'soft-gold'] : ['a gentler day', 'soft-rose'];
+  const chapter = (n, kicker, title) => `<header class="chapter"><span class="ch-num">${n}</span><div><p class="ch-kicker">${kicker}</p><h2 class="ch-title">${title}</h2></div><i class="ch-rule"></i></header>`;
   $('#view-today').innerHTML = `
   <div class="hero sky-hero">
-    <div class="jharokha">${JHAROKHA}</div>
     ${ornaments()}
-    <div class="sky-wheel">${skyWheel(r.gochara, META.rashis.findIndex((x) => x.name === r.moonSign.name))}</div>
+    <div class="sky-parallax">
+      <div class="jharokha">${JHAROKHA}</div>
+      <div class="sky-wheel">${skyWheel(r.gochara, META.rashis.findIndex((x) => x.name === r.moonSign.name))}</div>
+    </div>
     <p class="sky-caption">The sky above you, right now · <span class="muted">your Rashi glows</span></p>
     <a class="date date-link" href="#panchang">${p.vara.name} · ${p.tithi.paksha} ${p.tithi.name} · ${fmtDate(new Date())} · Panchang →</a>
     <h1 class="shimmer">${profile.name ? `Namaste, ${esc(profile.name)}` : 'Namaste'}</h1>
-    <p class="muted">${r.moonSign.symbol}\uFE0E ${r.moonSign.name} Rashi${profile.mode === 'birth' || profile.nakshatra !== '' ? '' : ' · add your Nakshatra for sharper readings'}</p>
+    <p class="muted">${r.moonSign.symbol}︎ ${r.moonSign.name} Rashi${profile.mode === 'birth' || profile.nakshatra !== '' ? '' : ' · add your Nakshatra for sharper readings'}</p>
+    <span class="scroll-cue" aria-hidden="true"></span>
   </div>
 
   ${bestieCard(r)}
 
-  <div class="card glow">
-    <div class="eyebrow">Today's energy</div>
+  ${chapter('I', 'Chapter one', 'Your day')}
+
+  <div class="card glow energy">
+    <div class="eyebrow">Today's energy <span class="tone">· ${tone}</span></div>
     <h2>${esc(r.headline)}</h2>
     <div class="score-wrap">${ring(r.scores.overall)}
       <div class="bars">${Object.entries(area).map(([k, l]) => `<div class="bar"><span>${l}</span><div class="track"><div class="fill" style="width:0" data-w="${r.scores[k]}"></div></div><b>${r.scores[k]}</b></div>`).join('')}</div>
     </div>
   </div>
 
-  <div class="card">
+  <section class="flat prose-block">
     <div class="eyebrow" id="narrativeTag">${lastReading.narrative ? 'Astaara says' : META.aiEnabled ? 'Reading the sky…' : 'Your reading'}</div>
-    <div class="narrative" id="narrative">${lastReading.narrative ? paragraphs(lastReading.narrative) : ruleNarrative(r)}</div>
+    <div class="narrative prose" id="narrative">${lastReading.narrative ? paragraphs(lastReading.narrative) : ruleNarrative(r)}</div>
     ${META.aiEnabled && !isPro() ? lockTeaser(`Astaara's personal reading in ${profile.lang === 'hindi' ? 'हिंदी' : profile.lang === 'hinglish' ? 'Hinglish' : 'English'}, written for your chart`) : ''}
+  </section>
+
+  <section class="flat why">
+    <p class="flat-kicker">Why today feels this way</p>
+    <div class="why-row"><span class="why-glyph">☽</span><div><b>Moon in your ${ordinal(r.moon.house)}</b>${r.moon.chandrashtama ? ' <span class="soft-tag soft-rose">Chandrashtama</span>' : ''}<p>${esc(r.moon.text)}</p>
+      <small>Moves into ${nextSign(p.moonSign.name)} in <span class="countdown" data-until="${p.moonSign.end}">${countdown(p.moonSign.end)}</span></small></div></div>
+    <div class="why-row"><span class="why-glyph">✦</span><div>${r.tara ? `<b>${r.tara.name} tara</b> <span class="soft-tag ${taraTone[1]}">${taraTone[0]}</span><p>${esc(r.tara.meaning)}</p>`
+      : '<b>Your birth star</b><p>Add your Nakshatra (or birth details) to unlock Tarabala, the daily star check Indian astrologers use.</p>'}
+      <small>Today's Nakshatra: ${p.nakshatra.name}, until ${fmtWhen(p.nakshatra.end)}</small></div></div>
+  </section>
+
+  <div class="card do-dont">
+    <div><p class="flat-kicker">Lean into</p><ul class="list">${r.dos.map((d) => `<li data-icon="✓">${esc(d)}</li>`).join('')}</ul></div>
+    <div><p class="flat-kicker">Go easy on</p><ul class="list">${r.donts.map((d) => `<li data-icon="·">${esc(d)}</li>`).join('')}</ul></div>
   </div>
+
+  ${chapter('II', 'Chapter two', 'Your ritual')}
 
   ${tarotSection(r.tarot)}
 
-  ${friendCard()}
-
-  <a class="card match-teaser timing-teaser" href="#timing"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/></svg><div><b>Planning something big?</b><small>Your go / no-go dates for jobs, deals, dates and travel</small></div></a>
-  <a class="card match-teaser reunite-teaser" href="#reunite"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.5" cy="12" r="5.5"/><circle cx="15.5" cy="12" r="5.5" stroke-dasharray="3 2"/></svg><div><b>Will my ex come back?</b><small>An honest reading of your bond and your timing, from both charts</small></div></a>
-  <a class="card match-teaser" href="#match"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg><div><b>Check your match</b><small>Your Guna Milan with your crush, partner or bestie, out of 36</small></div></a>
-
-  ${r.festivals.length ? `<div class="card"><h3>Special today</h3><ul class="list">${r.festivals.map((f) => `<li data-icon="✦">${esc(f)}</li>`).join('')}</ul></div>` : ''}
-
-  <div class="grid2">
-    <div class="card">
-      <div class="eyebrow">Chandra Gochara</div>
-      <h3>Moon in your ${ordinal(r.moon.house)}</h3>
-      <p>${esc(r.moon.text)}</p>
-      <p class="small muted">Moon enters ${nextSign(p.moonSign.name)} in <span class="countdown" data-until="${p.moonSign.end}">${countdown(p.moonSign.end)}</span></p>
-      ${r.moon.chandrashtama ? '<span class="pill bad">Chandrashtama day</span>' : ''}
-    </div>
-    <div class="card">
-      <div class="eyebrow">Tarabala</div>
-      ${r.tara ? `<h3>${r.tara.name} tara</h3><p>${esc(r.tara.meaning)}</p>
-        <span class="pill ${r.tara.effect.includes('good') ? 'good' : r.tara.effect === 'mixed' ? 'gold' : 'bad'}">${r.tara.effect}</span>`
-        : '<h3>Unknown birth star</h3><p class="muted">Add your Nakshatra (or birth details) to unlock Tarabala — the daily star compatibility used by Indian astrologers.</p>'}
-      <p class="small muted">Today's Nakshatra: <b>${p.nakshatra.name}</b> until ${fmtWhen(p.nakshatra.end)}</p>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="eyebrow">Lucky for you</div>
-    <div class="grid3">
-      <div class="lucky"><div class="k">Colour</div><div class="v"><span class="swatch" style="background:${colourHex}"></span>${r.lucky.colour}</div></div>
-      <div class="lucky"><div class="k">Power colour</div><div class="v"><span class="swatch" style="background:${powerHex}"></span>${r.lucky.powerColour}</div></div>
-      <div class="lucky"><div class="k">Number</div><div class="v">${r.lucky.number}</div></div>
-      <div class="lucky"><div class="k">Ally planet</div><div class="v">${r.lucky.planet}</div></div>
-      <div class="lucky"><div class="k">Avoid going</div><div class="v">${p.dishaShool}</div></div>
-      <div class="lucky"><div class="k">Rashi gem</div><div class="v small">${esc(r.lucky.gem.split(' (')[0])}</div></div>
-    </div>
-  </div>
-
-  <div class="card">
-    <h3>Your timings today</h3>
-    <div class="timewin now"><span>Right now: <b>${p.currentHora.lord} hora</b> — ${esc(p.currentHora.use)}</span><span class="countdown" data-until="${p.currentHora.end}">${countdown(p.currentHora.end)}</span></div>
-    ${Object.entries(r.bestTimes).map(([g, w]) => `<div class="timewin"><span>${goalLabel[g]}</span><span>${fmtTime(w.start)} – ${fmtTime(w.end)}</span></div>`).join('')}
-    <div class="timewin"><span>✨ Abhijit Muhurta${p.abhijit.avoid ? ' (skip on Wednesday)' : ''}</span><span>${fmtTime(p.abhijit.start)} – ${fmtTime(p.abhijit.end)}</span></div>
-    <div class="timewin avoid"><span>⛔ Rahu Kaal</span><span>${fmtTime(p.rahuKaal.start)} – ${fmtTime(p.rahuKaal.end)}</span></div>
-    <div class="timewin avoid"><span>⚠️ Yamaganda</span><span>${fmtTime(p.yamaganda.start)} – ${fmtTime(p.yamaganda.end)}</span></div>
-  </div>
-
-  <div class="grid2">
-    <div class="card"><h3>Do</h3><ul class="list">${r.dos.map((d) => `<li data-icon="✓">${esc(d)}</li>`).join('')}</ul></div>
-    <div class="card"><h3>Avoid</h3><ul class="list">${r.donts.map((d) => `<li data-icon="✕">${esc(d)}</li>`).join('')}</ul></div>
-  </div>
-
-  <div class="card">
-    <div class="eyebrow">Upaya · Remedy for ${r.remedy.planet}</div>
+  <section class="flat remedy">
+    <div class="eyebrow">Upaya · a remedy for ${r.remedy.planet}</div>
     <p>${esc(r.remedy.remedy)} Charity: ${esc(r.remedy.charity)}.</p>
     <div class="mantra">${esc(r.remedy.mantra)}</div>
     <div class="japa">
       <button class="japa-btn" id="japaBtn" aria-label="Count one mantra">${japa.count % 108}</button>
       <div class="small muted">Tap once per chant · <span id="japaMala">${Math.floor(japa.count / 108)}</span> mala today · <span id="japaTotal">${japa.total}</span> lifetime</div>
     </div>
-  </div>
+  </section>
 
-  <div class="card glow">
+  <div class="card glow affirm">
     <div class="eyebrow">Affirmation of the day</div>
     <div class="affirmation">“${esc(r.affirmation)}”</div>
-    <div class="btn-row" style="justify-content:center">
-      <button class="btn primary" id="shareBtn">Share my day ↗</button>
-    </div>
+    <div class="btn-row" style="justify-content:center"><button class="btn primary" id="shareBtn">Share my day ↗</button></div>
   </div>
 
-  <div class="card">
-    <div class="eyebrow">Your life season</div>
-    ${r.dasha ? `<p>🪐 <b>${r.dasha.maha} Mahadasha</b> / ${r.dasha.antar} Antardasha (until ${fmtDate(r.dasha.antarEnds)}) — a period of ${esc(r.dasha.theme)}.</p>` : ''}
-    ${s.sadeSati.active ? `<p><span class="pill bad">Sade Sati · ${s.sadeSati.phase}</span></p>` : ''}
-    <p>♃ ${esc(s.jupiter)}</p>
-    <p>♄ ${esc(s.saturn)}</p>
-    <p class="muted">☊ ${esc(s.rahuKetu)}</p>
+  ${chapter('III', 'Chapter three', 'Your timing')}
+
+  <section class="flat timings">
+    <div class="timewin now"><span>Right now: <b>${p.currentHora.lord} hora</b> · ${esc(p.currentHora.use)}</span><span class="countdown" data-until="${p.currentHora.end}">${countdown(p.currentHora.end)}</span></div>
+    <div class="time-chips">${Object.entries(r.bestTimes).map(([g, w]) => `<div class="time-chip"><small>${goalLabel[g]}</small><b>${fmtTime(w.start)}</b></div>`).join('')}
+      <div class="time-chip auspicious"><small>Abhijit${p.abhijit.avoid ? ' (not Wed)' : ''}</small><b>${fmtTime(p.abhijit.start)}</b></div></div>
+    <div class="avoid-line"><span>Rahu Kaal <b>${fmtTime(p.rahuKaal.start)} – ${fmtTime(p.rahuKaal.end)}</b></span><span>Yamaganda <b>${fmtTime(p.yamaganda.start)} – ${fmtTime(p.yamaganda.end)}</b></span></div>
+    ${r.festivals.length ? `<div class="festival">${r.festivals.map((f) => `<p>✦ ${esc(f)}</p>`).join('')}</div>` : ''}
+  </section>
+
+  <div class="invites" role="list">
+    <a class="invite timing-invite" role="listitem" href="#timing"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/></svg><b>Planning something big?</b><small>Go / no-go dates for jobs, deals, dates and travel</small><span class="inv-go">Open calendar →</span></a>
+    <a class="invite reunite-invite" role="listitem" href="#reunite"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.5" cy="12" r="5.5"/><circle cx="15.5" cy="12" r="5.5" stroke-dasharray="3 2"/></svg><b>Will my ex come back?</b><small>An honest reading from both charts</small><span class="inv-go">Read it →</span></a>
+    <a class="invite match-invite" role="listitem" href="#match"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg><b>Check your match</b><small>Guna Milan with anyone, out of 36</small><span class="inv-go">Check now →</span></a>
   </div>
 
-  <div class="card">
-    <h3>Everyone's day</h3>
-    <p class="small muted">Tap a sign to check on friends & family.</p>
-    <div class="rashi-grid" id="rashiGrid"><div class="skeleton" style="grid-column:1/-1"></div></div>
-  </div>
+  ${friendCard()}
 
-  <div class="card">
-    <h3>The sky right now</h3>
-    <div class="scroll-x"><table class="planets"><tr><th>Graha</th><th>Rashi</th><th>From your Moon</th><th>Gochara</th></tr>
-    ${Object.entries(r.gochara).map(([k, g]) => `<tr><td>${k}${g.retrograde && k !== 'Rahu' && k !== 'Ketu' ? ' ℞' : ''}</td><td>${g.sign}</td><td>${ordinal(g.house)}</td>
-      <td>${g.favourable ? '<span class="pill good">favourable</span>' : g.blockedBy ? `<span class="pill gold">blocked by ${g.blockedBy}</span>` : '<span class="pill bad">challenging</span>'}</td></tr>`).join('')}
-    </table></div>
-    <p class="small muted">Sidereal positions (Lahiri ayanamsa ${p.ayanamsa.toFixed(2)}°), computed live. Results per Phaladeepika's Gochara rules with Vedha.</p>
-  </div>`;
+  ${chapter('IV', 'Chapter four', 'The wider sky')}
+
+  <details class="sky-more">
+    <summary><span>Life season, lucky signs, every sign's day and today's planets</span><i aria-hidden="true"></i></summary>
+    <section class="flat">
+      <p class="flat-kicker">Your life season</p>
+      ${r.dasha ? `<p><b>${r.dasha.maha} Mahadasha</b> / ${r.dasha.antar} Antardasha (until ${fmtDate(r.dasha.antarEnds)}): a period of ${esc(r.dasha.theme)}.</p>` : ''}
+      ${s.sadeSati.active ? `<p><span class="soft-tag soft-gold">Sade Sati · ${s.sadeSati.phase}</span></p>` : ''}
+      <p>♃ ${esc(s.jupiter)}</p><p>♄ ${esc(s.saturn)}</p><p class="muted">☊ ${esc(s.rahuKetu)}</p>
+    </section>
+    <section class="flat">
+      <p class="flat-kicker">Lucky for you</p>
+      <div class="lucky-line">
+        <span><span class="swatch" style="background:${colourHex}"></span>${r.lucky.colour}</span>
+        <span><span class="swatch" style="background:${powerHex}"></span>${r.lucky.powerColour} <small>power</small></span>
+        <span>No. <b>${r.lucky.number}</b></span><span>Ally <b>${r.lucky.planet}</b></span>
+        <span>Avoid <b>${p.dishaShool}</b></span><span><b>${esc(r.lucky.gem.split(' (')[0])}</b></span>
+      </div>
+    </section>
+    <section class="flat">
+      <p class="flat-kicker">Everyone's day</p>
+      <p class="small muted">Tap a sign to check on friends and family.</p>
+      <div class="rashi-grid" id="rashiGrid"><div class="skeleton" style="grid-column:1/-1"></div></div>
+    </section>
+    <section class="flat">
+      <p class="flat-kicker">The sky right now</p>
+      <div class="scroll-x"><table class="planets"><tr><th>Graha</th><th>Rashi</th><th>From your Moon</th><th>Gochara</th></tr>
+      ${Object.entries(r.gochara).map(([k, g]) => `<tr><td>${k}${g.retrograde && k !== 'Rahu' && k !== 'Ketu' ? ' ℞' : ''}</td><td>${g.sign}</td><td>${ordinal(g.house)}</td>
+        <td>${g.favourable ? '<span class="soft-tag soft-good">supportive</span>' : g.blockedBy ? `<span class="soft-tag soft-gold">blocked by ${g.blockedBy}</span>` : '<span class="soft-tag">testing</span>'}</td></tr>`).join('')}
+      </table></div>
+      <p class="small muted">Sidereal positions (Lahiri ayanamsa ${p.ayanamsa.toFixed(2)}°), computed live. Results per Phaladeepika's Gochara rules with Vedha.</p>
+    </section>
+  </details>
+  <p class="today-end">✦ That's your sky for today. See you tomorrow, ${esc(firstName() || 'friend')}. ✦</p>`;
 
   const view = $('#view-today');
   reveal(view);
