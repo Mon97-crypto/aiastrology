@@ -50,6 +50,7 @@ async function api(path, opts = {}) {
       ...(opts.body && !(opts.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
       ...(store.get('pass')?.token ? { 'x-astaara-pass': store.get('pass').token } : {}),
       ...(store.get('wallet') ? { 'x-astaara-wallet': store.get('wallet') } : {}),
+      ...(store.get('session') ? { 'x-astaara-session': store.get('session') } : {}),
       ...(opts.headers || {}),
     },
     body: opts.body && !(opts.body instanceof FormData) ? JSON.stringify(opts.body) : opts.body,
@@ -107,7 +108,7 @@ function toast(msg) {
 }
 
 function requestBody(extra = {}) {
-  const body = { place: profile.place, lang: profile.lang, name: profile.name, ...extra };
+  const body = { place: profile.place, lang: profile.lang, name: profile.name, persona: profile.persona, ...extra };
   if (profile.mode === 'birth') body.birth = profile.birth;
   else { body.moonSign = profile.moonSign; if (profile.nakshatra !== '' && profile.nakshatra != null) body.nakshatra = profile.nakshatra; }
   return body;
@@ -147,7 +148,7 @@ function route() {
   $$('.view').forEach((v) => { v.hidden = v.dataset.view !== name; });
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === name));
   window.scrollTo({ top: 0 });
-  if (!profile && !['studio', 'match'].includes(name)) { openOnboarding(); return; }
+  if (!profile && !['studio', 'match'].includes(name)) { if (META?.auth?.google) runWizard().then(route); else openOnboarding(); return; }
   ({ today: renderToday, match: renderMatch, reunite: renderReunite, kundli: renderKundli, panchang: renderPanchang, ask: renderAsk, studio: renderStudio })[name]();
 }
 
@@ -1222,6 +1223,187 @@ async function revealReunionStory() {
   }
 }
 
+// ---------- ACCOUNT: Sign in with Google, then a short profile set-up ----------
+let ME = null; // the signed-in account (null when Google sign-in is not configured)
+
+const PERSONA_INFO = {
+  astaara: { icon: '🌙', name: 'Astaara', line: 'Warm and wise, like a trusted family astrologer who is also your friend.' },
+  traditionalist: { icon: '🕉️', name: 'The Ancient Traditionalist', line: 'Classical Parashari rules, no sugarcoating. Names hard transits plainly and prescribes discipline and remedies.' },
+  jungian: { icon: '🪞', name: 'The Jungian Mirror', line: 'Your chart as archetypes and inner patterns, with shadow work and one reflective exercise each time.' },
+  strategist: { icon: '♟️', name: 'The Pragmatic Strategist', line: 'Your chart as a dashboard: career leverage, money cycles, negotiation windows and risk.' },
+};
+
+function loadGoogle() {
+  return new Promise((resolve, reject) => {
+    if (window.google?.accounts?.id) return resolve();
+    const sc = document.createElement('script');
+    sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+    sc.onload = resolve; sc.onerror = () => reject(new Error('Could not load Google sign-in. Check your connection.'));
+    document.head.append(sc);
+  });
+}
+
+/** Full-screen sign-in. Resolves once the person is signed in. */
+function showLogin() {
+  return new Promise((resolve) => {
+    const dlg = $('#login');
+    const inApp = inAppBrowser();
+    dlg.innerHTML = `
+      <div class="login-inner">
+        <div class="jh-mini">${JHAROKHA}</div>
+        <h1 class="shimmer login-title">Astaara</h1>
+        <p class="login-sub">Your chart, your timing, your people.<br>Sign in to keep your readings on every phone.</p>
+        ${inApp ? `<div class="ins-warn">Google sign-in doesn't work inside ${/Instagram/i.test(navigator.userAgent) ? 'Instagram' : 'this app'}'s browser.</div>
+          <div class="btn-row" style="justify-content:center">${isAndroid() ? `<a class="btn primary" href="intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(location.origin)};end">Open in Chrome</a>` : ''}<button class="btn" id="loginCopy">Copy link</button></div>
+          ${isAndroid() ? '' : '<p class="small muted">Tap ••• at the top → “Open in external browser”.</p>'}`
+        : '<div id="gBtn" class="g-btn"></div>'}
+        <p class="error" id="loginErr" hidden></p>
+        <p class="small muted login-legal">By continuing you agree to our <a href="/legal.html#terms" target="_blank">Terms</a> and <a href="/legal.html#privacy" target="_blank">Privacy Policy</a>. We only use your name and email from Google.</p>
+      </div>`;
+    if (!dlg.open) dlg.showModal();
+    dlg.addEventListener('cancel', (e) => e.preventDefault());
+    $('#loginCopy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(location.origin); toast('Link copied — paste it in Chrome or Safari'); } catch { toast(location.origin); } });
+    if (inApp) return;
+    const err = (m) => { $('#loginErr').textContent = m; $('#loginErr').hidden = false; };
+    loadGoogle().then(() => {
+      google.accounts.id.initialize({
+        client_id: META.auth.google, ux_mode: 'popup', auto_select: true, itp_support: true,
+        callback: async ({ credential }) => {
+          try {
+            const r = await api('/api/auth/google', { method: 'POST', body: { credential, passToken: store.get('pass')?.token, walletToken: store.get('wallet') } });
+            store.set('session', r.session);
+            ME = r.user;
+            track('login', r.isNew ? 'new' : 'returning');
+            dlg.close();
+            resolve();
+          } catch (e) { err(e.message); }
+        },
+      });
+      google.accounts.id.renderButton($('#gBtn'), { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', width: Math.min(320, innerWidth - 64) });
+      google.accounts.id.prompt();
+    }).catch((e) => err(e.message));
+  });
+}
+
+/** Makes sure there is a signed-in account with a profile. */
+async function ensureSignedIn() {
+  if (store.get('session')) {
+    try {
+      const r = await api('/api/me');
+      ME = r.user;
+    } catch (e) {
+      if (e.status === 401) store.set('session', null); else throw e;
+    }
+  }
+  if (!ME) await showLogin();
+  if (ME.profile) { profile = ME.profile; store.set('profile', profile); }
+  else await runWizard();
+}
+
+// ---- the set-up wizard ----
+const cityTz = (city) => ({ Dubai: 240, London: 0, 'New York': -300, Singapore: 480, Toronto: -300, Kathmandu: 345 }[city?.name] ?? 330);
+
+function runWizard(start = {}) {
+  return new Promise((resolve) => {
+    const dlg = $('#wizard');
+    const p = { name: ME?.googleName?.split(' ')[0] || '', gender: '', lang: 'english', focus: [], persona: ME?.persona || 'astaara', ...(ME?.profile || {}), ...start };
+    const cities = META.cities.map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('');
+    let step = 0;
+    const steps = [
+      () => `<h2>Let's set up your chart</h2><p class="muted">A few details so every reading is yours.</p>
+        <label>Your first name<input name="name" maxlength="40" value="${esc(p.name)}" autocomplete="given-name"></label>
+        <label>You are <small class="muted">(so Astaara speaks to you correctly)</small><select name="gender">${['', 'woman', 'man', 'non-binary', 'prefer not to say'].map((g) => `<option value="${g}" ${p.gender === g ? 'selected' : ''}>${g || 'Choose'}</option>`).join('')}</select></label>
+        <label>Reading language<select name="lang">${[['english', 'English'], ['hinglish', 'Hinglish'], ['hindi', 'हिंदी']].map(([v, l]) => `<option value="${v}" ${p.lang === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`,
+      () => `<h2>When and where were you born?</h2><p class="muted">Your exact birth time makes timing and People readings much sharper.</p>
+        <label>Date of birth<input type="date" name="date" min="1900-01-01" max="2030-12-31" value="${esc(p.birth?.date || '')}"></label>
+        <div class="row"><label class="grow">Time of birth<input type="time" name="time" value="${esc(p.birth?.timeKnown === false ? '' : p.birth?.time || '')}"></label>
+          <label class="check"><input type="checkbox" name="timeUnknown" ${p.birth?.timeKnown === false ? 'checked' : ''}> Don't know</label></div>
+        <label>Place of birth<select name="birthCity">${cities}</select></label>`,
+      () => `<h2>Your life right now</h2><p class="muted">This shapes what Astaara looks for in your chart.</p>
+        <label>Where you live now<select name="city">${cities}</select></label>
+        <label>Relationship status<select name="relationship">${['', 'single', 'dating', 'in a relationship', 'married', 'separated', "it's complicated"].map((v) => `<option value="${v}" ${p.relationship === v ? 'selected' : ''}>${v || 'Choose'}</option>`).join('')}</select></label>
+        <label>Work<select name="work">${['', 'student', 'employed', 'business owner', 'freelancer', 'homemaker', 'looking for work', 'retired', 'other'].map((v) => `<option value="${v}" ${p.work === v ? 'selected' : ''}>${v || 'Choose'}</option>`).join('')}</select></label>
+        <div class="focus-label">What do you want guidance on? <small class="muted">(pick up to 4)</small></div>
+        <div class="focus-grid">${[['love', '💞 Love'], ['career', '💼 Career'], ['money', '💰 Money'], ['timing', '🗓️ Timing big decisions'], ['family', '🏡 Family'], ['health', '🌿 Wellbeing'], ['growth', '🪷 Inner growth']].map(([v, l]) => `<label class="focus-chip"><input type="checkbox" name="focus" value="${v}" ${p.focus?.includes(v) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`,
+      () => `<h2>Choose your astrologer</h2><p class="muted">You can switch any time from ☸.</p>
+        <div class="persona-grid">${Object.entries(PERSONA_INFO).map(([k, v]) => `<label class="persona-card"><input type="radio" name="persona" value="${k}" ${p.persona === k ? 'checked' : ''}><span class="pc-icon">${v.icon}</span><span><b>${v.name}</b><small>${v.line}</small></span></label>`).join('')}</div>`,
+    ];
+    const read = (f) => {
+      if (step === 0) Object.assign(p, { name: f.elements.name.value.trim(), gender: f.elements.gender.value, lang: f.elements.lang.value });
+      if (step === 1) {
+        const c = META.cities[f.elements.birthCity.value];
+        const unknown = f.elements.timeUnknown.checked || !f.elements.time.value;
+        p.birth = { date: f.elements.date.value, time: unknown ? '12:00' : f.elements.time.value, timeKnown: !unknown, lat: c.lat, lon: c.lon, tz: cityTz(c), cityIndex: Number(f.elements.birthCity.value), cityName: c.name };
+      }
+      if (step === 2) {
+        const c = META.cities[f.elements.city.value];
+        Object.assign(p, { place: { lat: c.lat, lon: c.lon, tz: cityTz(c), name: c.name, cityIndex: Number(f.elements.city.value) }, relationship: f.elements.relationship.value || null, work: f.elements.work.value || null, focus: $$('input[name="focus"]:checked', f).map((x) => x.value).slice(0, 4) });
+      }
+      if (step === 3) p.persona = f.querySelector('input[name="persona"]:checked')?.value || 'astaara';
+    };
+    const check = () => (step === 0 && !p.name ? 'Tell us your first name.' : step === 1 && !p.birth?.date ? 'Add your date of birth.' : null);
+    const draw = () => {
+      dlg.innerHTML = `<form id="wzForm" class="wizard" novalidate>
+        <div class="wz-dots">${steps.map((_, i) => `<i class="${i <= step ? 'on' : ''}"></i>`).join('')}</div>
+        ${steps[step]()}
+        <p class="error" id="wzErr" hidden></p>
+        <div class="btn-row wz-nav">${step ? '<button type="button" class="btn" id="wzBack">Back</button>' : ''}<button class="btn primary" id="wzNext">${step === steps.length - 1 ? 'Reveal my sky ✦' : 'Continue'}</button></div>
+      </form>`;
+      const f = $('#wzForm');
+      if (step === 1 && p.birth?.cityIndex != null) f.elements.birthCity.value = p.birth.cityIndex;
+      if (step === 2 && p.place?.cityIndex != null) f.elements.city.value = p.place.cityIndex;
+      $$('input[name="focus"]', f).forEach((x) => x.addEventListener('change', () => { if ($$('input[name="focus"]:checked', f).length > 4) x.checked = false; }));
+      $('#wzBack')?.addEventListener('click', () => { read(f); step -= 1; draw(); });
+      f.onsubmit = async (e) => {
+        e.preventDefault(); read(f);
+        const problem = check();
+        if (problem) { $('#wzErr').textContent = problem; $('#wzErr').hidden = false; return; }
+        if (step < steps.length - 1) { step += 1; draw(); return; }
+        const btn = $('#wzNext'); btn.disabled = true; btn.textContent = 'Saving…';
+        try {
+          const r = await api('/api/me/profile', { method: 'PUT', body: { profile: p } });
+          ME = r.user; profile = ME.profile; store.set('profile', profile); lastReading = null;
+          track('onboard_done', 'account');
+          dlg.close(); resolve();
+        } catch (er) { $('#wzErr').textContent = er.message; $('#wzErr').hidden = false; btn.disabled = false; btn.textContent = 'Reveal my sky ✦'; }
+      };
+    };
+    draw();
+    if (!dlg.open) dlg.showModal();
+    dlg.oncancel = (e) => { if (!ME?.profile) e.preventDefault(); };
+  });
+}
+
+/** ☸ when signed in: account, persona, sign out, delete. */
+function openAccount() {
+  const dlg = $('#paywall');
+  const info = PERSONA_INFO[ME.persona] || PERSONA_INFO.astaara;
+  dlg.innerHTML = `
+    <div class="acct-head">${ME.picture ? `<img src="${esc(ME.picture)}" alt="" width="56" height="56" referrerpolicy="no-referrer">` : ''}<div><h2>${esc(profile?.name || ME.googleName || 'You')}</h2><p class="small muted">${esc(ME.email)}</p></div></div>
+    ${ME.passUntil && ME.passUntil > Date.now() ? `<p class="pill gold">✦ Astaara Pass until ${fmtDate(ME.passUntil)}</p>` : ''}
+    <h3>Your astrologer</h3>
+    <div class="persona-grid compact">${Object.entries(PERSONA_INFO).map(([k, v]) => `<button class="persona-card ${k === ME.persona ? 'on' : ''}" data-persona="${k}"><span class="pc-icon">${v.icon}</span><span><b>${v.name}</b></span></button>`).join('')}</div>
+    <p class="small muted">${esc(info.line)}</p>
+    <div class="btn-row" style="margin-top:12px"><button class="btn" id="acEdit">Edit my details</button><button class="btn" id="acOut">Sign out</button></div>
+    <details style="margin-top:14px"><summary>Delete my account</summary><p class="small muted">This permanently deletes your profile and your People Vault. Purchases already made cannot be refunded.</p><button class="btn small" id="acDel">Delete everything</button></details>
+    <div class="btn-row" style="justify-content:center;margin-top:10px"><button class="btn small" id="acClose">Close</button></div>`;
+  $('#acClose').onclick = () => dlg.close();
+  $$('[data-persona]', dlg).forEach((b) => {
+    b.onclick = async () => {
+      try { const r = await api('/api/me/persona', { method: 'PUT', body: { persona: b.dataset.persona } }); ME = r.user; profile = ME.profile; store.set('profile', profile); lastReading = null; track('persona', b.dataset.persona); openAccount(); toast(`${PERSONA_INFO[ME.persona].name} will read for you now`); }
+      catch (e) { toast(e.message); }
+    };
+  });
+  $('#acEdit').onclick = async () => { dlg.close(); await runWizard(); route(); };
+  $('#acOut').onclick = () => { store.set('session', null); store.set('profile', null); location.reload(); };
+  $('#acDel').onclick = async () => {
+    if (!confirm('Delete your Astaara account and all saved people? This cannot be undone.')) return;
+    try { await api('/api/me', { method: 'DELETE' }); } catch { /* already gone */ }
+    store.set('session', null); store.set('profile', null); store.set('askHistory', []); location.reload();
+  };
+  if (!dlg.open) dlg.showModal();
+}
+
 // ---------- ASTAARA PASS (paywall) ----------
 function updatePassBadge() {
   const b = $('#passBtn');
@@ -1811,11 +1993,15 @@ async function boot() {
   $$('.seg-btn').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
   $('#onboardForm').addEventListener('submit', saveOnboarding);
   $('#onboard').addEventListener('cancel', (e) => { if (!profile) e.preventDefault(); });
-  $('#profileBtn').onclick = openOnboarding;
+  $('#profileBtn').onclick = () => (ME ? openAccount() : openOnboarding());
   window.addEventListener('hashchange', route);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'open') location.href = e.data.url; });
   await gate;
+  if (META.auth?.google) {
+    try { await ensureSignedIn(); } catch (e) { toast(e.message); }
+    if (ME) { updatePassBadge(); if (ME.passUntil > Date.now()) { PREMIUM = true; updatePassBadge(); } }
+  }
   route();
 }
 boot();

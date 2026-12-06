@@ -47,7 +47,18 @@ The Hobby plan only allows daily cron jobs, and a deployment with this schedule 
 - Every 10 minutes, method GET
 - One custom header: `Authorization: Bearer <your CRON_SECRET>`
 
-## 5. Payments with UroPay (UPI straight to your bank)
+## 5. Sign in with Google
+1. Go to console.cloud.google.com, create a project called "Astaara", then open **APIs & Services → OAuth consent screen**:
+   - User type: **External**.
+   - App name: Astaara, plus your support email and logo.
+   - Scopes: just **email** and **profile**.
+   - Publish the app, so it isn't left in testing mode.
+2. Go to **APIs & Services → Credentials → Create credentials → OAuth client ID** and choose **Web application**. Under **Authorized JavaScript origins**, add `https://your-domain` and `https://your-app.vercel.app`. No redirect URIs are needed.
+3. Copy the **Client ID** (ending in `.apps.googleusercontent.com`) into Vercel as `GOOGLE_CLIENT_ID` and redeploy.
+
+From then on, everyone signs in with Google and goes through a short set-up (name, birth details, life now, astrologer persona). Passes and question packs live on the account, so they work on every phone. Google sign-in doesn't work inside Instagram's or Facebook's built-in browser, so the sign-in screen tells those visitors to open the link in Chrome or Safari.
+
+## 6. Payments with UroPay (UPI straight to your bank)
 1. Sign up at app.uropay.me. Under **API KEYS**, click **Regenerate keys**, then copy the key and secret into `UROPAY_API_KEY` and `UROPAY_SECRET` in Vercel.
 2. In the UroPay dashboard, set your **UPI ID (VPA)** and name: payments go straight to that account.
 3. Under **Webhooks**, add `https://<your-domain>/api/pass/upi/webhook`.
@@ -62,7 +73,7 @@ How a purchase works for your user:
 
 If confirmation goes to manual review, the pass unlocks by itself the next time they open Astaara after you approve it. They can restore the pass on any phone with their email and the UTR.
 
-## 6. Domain
+## 7. Domain
 Settings → Domains → add `astaara.in` (or yours) and follow the DNS steps. HTTPS is automatic.
 
 ## Good to know

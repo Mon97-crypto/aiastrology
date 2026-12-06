@@ -14,6 +14,7 @@ import { dailyCard, publicCard } from './lib/tarot.js';
 import * as pay from './lib/payments.js';
 import * as uropay from './lib/uropay.js';
 import * as credits from './lib/credits.js';
+import * as accounts from './lib/accounts.js';
 import { getJSON as kvGet, setJSON as kvSet, cmd as kvCmd } from './lib/kv.js';
 import * as notify from './lib/notify.js';
 
@@ -32,7 +33,12 @@ const ensureReady = () => (readyPromise ??= Promise.all([pay.init(), notify.push
 process.on('unhandledRejection', (err) => console.error('Unhandled:', err?.message || err));
 if (process.env.VERCEL) process.on('uncaughtException', (err) => console.error('Uncaught:', err?.stack || err));
 app.use(async (req, res, next) => {
-  try { await ensureReady(); next(); } catch (err) {
+  try {
+    await ensureReady();
+    const uid = req.path.startsWith('/api/') ? accounts.sessionUser(req.get('x-astaara-session')) : null;
+    req.user = uid ? await accounts.getUser(uid) : null;
+    next();
+  } catch (err) {
     // Keep the health check answering, so a broken storage connection is easy to diagnose.
     if (req.path === '/api/health') return res.status(500).json({ ok: false, storage: kvMode, error: `Startup failed: ${err.message}` });
     next(err);
@@ -126,8 +132,12 @@ function allowAI(req, limit) {
 
 /** True when the paywall is off, or the request carries a valid Astaara Pass. */
 function isPremium(req) {
-  return !pay.paywallEnabled() || Boolean(pay.verifyToken(req.get('x-astaara-pass')));
+  return !pay.paywallEnabled() || Boolean(pay.verifyToken(req.get('x-astaara-pass'))) || (req.user?.passUntil || 0) > Date.now();
 }
+/** Signed-in users keep their question credits on the account; others on a device wallet. */
+const personaOf = (req) => req.user?.profile?.persona || (accounts.PERSONAS.includes(req.body?.persona) ? req.body.persona : 'astaara');
+const walletOf = (req) => (req.user ? `u_${req.user.id}` : credits.walletFrom(req.get('x-astaara-wallet')));
+const freeKeyOf = (req) => (req.user ? crypto.createHash('sha256').update(`acct:${req.user.id}`).digest('hex').slice(0, 24) : String(req.body?.deviceId || req.query?.deviceId || ''));
 
 function personSeed(body) {
   const b = parseBirth(body.birth);
@@ -144,6 +154,7 @@ function localDateStr(now, tz) {
 app.get('/api/meta', (_req, res) => {
   res.json({
     aiEnabled: aiEnabled(),
+    auth: { google: accounts.loginEnabled() ? accounts.googleClientId() : null },
     pass: { enabled: pay.paywallEnabled(), price: pay.PRICE_PAISE / 100, days: pay.PASS_DAYS, provider: pay.provider() },
     ask: { packs: aiEnabled() && pay.provider() === 'uropay' && pay.paywallEnabled(), packPrice: credits.PACK_PRICE_PAISE / 100, packSize: credits.PACK_SIZE, freeQuestions: credits.FREE_QUESTIONS },
     push: { enabled: notify.pushEnabled(), key: notify.pushEnabled() ? notify.publicKey() : null },
@@ -180,7 +191,7 @@ app.post('/api/today', async (req, res) => {
     reading.tarot = card;
     let narrative = null;
     if (req.body.ai && premium && aiEnabled() && allowAI(req, 20)) {
-      narrative = await narrate(reading, { name: String(req.body.name || '').slice(0, 40), lang });
+      narrative = await narrate(reading, { name: String(req.body.name || '').slice(0, 40), lang, persona: personaOf(req) });
     }
     reading.tarot = publicCard(card, premium);
     reading.natal = { moonSign: p.profile.moonSign, nakshatra: p.profile.nakshatra ?? null };
@@ -211,17 +222,17 @@ app.get('/api/rashifal', (req, res) => {
 const askStatus = async (req, wallet) => ({
   premium: pay.paywallEnabled() ? isPremium(req) : true,
   credits: await credits.balance(wallet),
-  free: await credits.freeLeft(String(req.body?.deviceId || req.query.deviceId || '')),
+  free: await credits.freeLeft(freeKeyOf(req)),
 });
-app.get('/api/ask/balance', async (req, res) => res.json(await askStatus(req, credits.walletFrom(req.get('x-astaara-wallet')))));
+app.get('/api/ask/balance', async (req, res) => res.json(await askStatus(req, walletOf(req))));
 
 /**
  * Takes one question from whoever pays for it: the pass, a question pack, or the free question.
  * Sends the 402/429 itself and returns null when nothing can pay.
  */
 async function chargeQuestion(req, res) {
-  const wallet = credits.walletFrom(req.get('x-astaara-wallet'));
-  const deviceId = String(req.body.deviceId || '');
+  const wallet = walletOf(req);
+  const deviceId = freeKeyOf(req);
   let paidWith = null;
   if (!pay.paywallEnabled() || isPremium(req)) {
     if (!allowAI(req, 30)) { bad(res, 'You have asked 30 questions today — the stars reset at midnight ✨', 429); return null; }
@@ -260,7 +271,7 @@ app.post('/api/ask', async (req, res) => {
     const now = new Date();
     const reading = dailyReading(p.profile, place, now);
     reading.tarot = dailyCard(personSeed(req.body), localDateStr(now, place.tz));
-    const result = await answerQuestion(question, { reading, chart: p.chart, lang, name: String(req.body.name || '').slice(0, 40), history });
+    const result = await answerQuestion(question, { reading, chart: p.chart, lang, name: String(req.body.name || '').slice(0, 40), history, persona: personaOf(req) });
     if (!result) { await refund(); return bad(res, 'Astaara could not answer right now — your question was not used. Try again in a moment.', 502); }
     res.json({ ...result, paidWith, ...(await askStatus(req, wallet)) });
   } catch (err) {
@@ -304,13 +315,70 @@ app.post('/api/reunite/reading', async (req, res) => {
     const data = reunionReading(inp.me, inp.them, { chart: inp.chart });
     const lang = LANGS.includes(req.body.lang) ? req.body.lang : 'english';
     const story = await reunionStory({ ...data, match: { total: data.match.total, verdict: data.match.verdict.label, kootas: data.match.kootas.map((k) => [k.name, k.score, k.max]), doshas: data.match.doshas } },
-      { name: inp.name, exName: inp.exName, lang, context: inp.context });
+      { name: inp.name, exName: inp.exName, lang, context: inp.context, persona: personaOf(req) });
     if (!story) { await charge.refund(); return bad(res, 'Astaara could not write your reading right now — your question was not used. Try again in a moment.', 502); }
     res.json({ ...story, paidWith: charge.paidWith, ...(await askStatus(req, charge.wallet)) });
   } catch (err) {
     await charge.refund();
     bad(res, err.message);
   }
+});
+
+// ---------- Accounts: Sign in with Google ----------
+/** Gives a signed-in user the pass (extending, never shortening). */
+async function attachPass(userId, pass) {
+  const user = userId && await accounts.getUser(userId);
+  if (user && pass) await accounts.saveUser({ ...user, passUntil: Math.max(user.passUntil || 0, pass.expiresAt) });
+}
+
+app.post('/api/auth/google', async (req, res) => {
+  if (!accounts.loginEnabled()) return bad(res, 'Google sign-in is not set up on this server yet.', 503);
+  if (limited(req, 'login', 60)) return bad(res, 'Too many sign-in attempts. Please try again later.', 429);
+  let claims;
+  try { claims = await accounts.verifyGoogleToken(req.body?.credential); } catch (err) { return bad(res, `Google sign-in failed: ${err.message}`, 401); }
+  const { user: u, isNew } = await accounts.upsertGoogleUser(claims);
+  let user = u;
+  // Bring along anything bought on this phone before signing in.
+  const pass = pay.verifyToken(req.body?.passToken);
+  if (pass) user = { ...user, passUntil: Math.max(user.passUntil || 0, pass.expiresAt) };
+  const oldWallet = credits.walletFrom(req.body?.walletToken);
+  if (oldWallet && Number(await kvCmd('HSETNX', 'ask:merged', oldWallet, user.id)) === 1) {
+    const n = await credits.balance(oldWallet);
+    if (n > 0) { await kvCmd('HINCRBY', 'ask:credits', `u_${user.id}`, n); await kvCmd('HINCRBY', 'ask:credits', oldWallet, -n); }
+  }
+  if (pass) await accounts.saveUser(user);
+  res.json({ session: accounts.issueSession(user.id), user: accounts.publicUser(user), isNew });
+});
+
+app.get('/api/me', async (req, res) => {
+  if (!req.user) return bad(res, 'Please sign in again.', 401);
+  res.json({ user: accounts.publicUser(req.user), ...(await askStatus(req, walletOf(req))) });
+});
+
+app.put('/api/me/profile', async (req, res) => {
+  if (!req.user) return bad(res, 'Please sign in again.', 401);
+  const { profile, error } = accounts.cleanProfile(req.body?.profile);
+  if (error) return bad(res, error);
+  const user = { ...req.user, profile, persona: profile.persona };
+  await accounts.saveUser(user);
+  res.json({ user: accounts.publicUser(user) });
+});
+
+app.put('/api/me/persona', async (req, res) => {
+  if (!req.user?.profile) return bad(res, 'Please sign in again.', 401);
+  const persona = accounts.PERSONAS.includes(req.body?.persona) ? req.body.persona : null;
+  if (!persona) return bad(res, 'Unknown persona.');
+  const user = { ...req.user, persona, profile: { ...req.user.profile, persona } };
+  await accounts.saveUser(user);
+  res.json({ user: accounts.publicUser(user) });
+});
+
+// Deletes the account and everything saved with it (profile and People Vault).
+app.delete('/api/me', async (req, res) => {
+  if (!req.user) return bad(res, 'Please sign in again.', 401);
+  await kvCmd('HDEL', 'users', req.user.id);
+  await kvCmd('DEL', `people:${req.user.id}`);
+  res.json({ ok: true });
 });
 
 // ---------- Studio login (private growth dashboard) ----------
@@ -356,6 +424,7 @@ async function completeUpiOrder(order) {
   }
   const pass = await pay.recordPass({ orderId: order.uroPayOrderId, paymentId: order.utr || order.uroPayOrderId, email: order.email, contact: null });
   await kvSet('upi:orders', order.uroPayOrderId, { ...done, passId: pass.id });
+  await attachPass(order.userId, pass);
   return { pass };
 }
 /** What the phone needs after a completed order. */
@@ -366,18 +435,18 @@ const deliveredBody = (order, got) => (got.questions
 app.post('/api/pass/upi/order', async (req, res) => {
   if (pay.provider() !== 'uropay' || !pay.paywallEnabled()) return bad(res, 'UPI payments are not set up on this server.', 503);
   if (limited(req, 'upi-order', 20)) return bad(res, 'Too many attempts today. Please try again tomorrow.', 429);
-  const email = String(req.body.email || '').trim().toLowerCase();
-  const name = String(req.body.name || '').trim().slice(0, 60) || 'Astaara friend';
+  const email = String(req.body.email || req.user?.email || '').trim().toLowerCase();
+  const name = String(req.body.name || req.user?.profile?.name || '').trim().slice(0, 60) || 'Astaara friend';
   if (!EMAIL_RE.test(email)) return bad(res, 'Enter a valid email — your receipt and restore option use it.');
   const product = req.body.product === 'questions' ? 'questions' : 'pass';
   const amountPaise = product === 'questions' ? credits.PACK_PRICE_PAISE : pay.PRICE_PAISE;
   // Question packs top up the phone's existing wallet if it has one.
-  const walletId = product === 'questions' ? credits.walletFrom(req.body.walletToken) || credits.newWalletId() : null;
+  const walletId = product === 'questions' ? (req.user ? `u_${req.user.id}` : credits.walletFrom(req.body.walletToken) || credits.newWalletId()) : null;
   const merchantOrderId = `AST${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
   const label = product === 'questions' ? `Astaara ${credits.PACK_SIZE} questions` : 'Astaara Pass';
   try {
     const o = await uropay.createOrder({ merchantOrderId, amountPaise, customerName: name, customerEmail: email, transactionNote: `${label} ${merchantOrderId}` });
-    await kvSet('upi:orders', o.uroPayOrderId, { uroPayOrderId: o.uroPayOrderId, merchantOrderId, email, name, product, amountPaise, walletId, status: 'CREATED', createdAt: Date.now() });
+    await kvSet('upi:orders', o.uroPayOrderId, { uroPayOrderId: o.uroPayOrderId, merchantOrderId, email, name, product, amountPaise, walletId, userId: req.user?.id || null, status: 'CREATED', createdAt: Date.now() });
     res.json({ orderId: o.uroPayOrderId, claim: claimFor(o.uroPayOrderId), upiString: o.upiString, qrCode: o.qrCode, amount: o.amountInRupees, product });
   } catch (err) {
     console.error('uropay order failed:', err.message);
@@ -463,7 +532,8 @@ app.post('/api/pass/verify', async (req, res) => {
   if (!pay.verifyCheckoutSignature(String(orderId || ''), String(paymentId || ''), String(signature || ''))) {
     return bad(res, 'Payment could not be verified. If money was debited, write to us with your payment ID.', 400);
   }
-  const pass = await pay.recordPass({ orderId, paymentId, email, contact });
+  const pass = await pay.recordPass({ orderId, paymentId, email: email || req.user?.email, contact });
+  await attachPass(req.user?.id, pass);
   res.json({ token: pay.issueToken(pass), expiresAt: pass.expiresAt });
 });
 
@@ -504,7 +574,7 @@ app.post('/api/match', async (req, res) => {
     const da = describe(a), db = describe(b);
     const premium = isPremium(req);
     let narrative = null;
-    if (req.body.ai && premium && aiEnabled() && allowAI(req, 30)) narrative = await matchReading(result, { a: da, b: db, lang });
+    if (req.body.ai && premium && aiEnabled() && allowAI(req, 30)) narrative = await matchReading(result, { a: da, b: db, lang, persona: personaOf(req) });
     res.json({ a: da, b: db, result, narrative, premium, aiEnabled: aiEnabled() });
   } catch (err) {
     bad(res, err.message);
