@@ -2177,10 +2177,17 @@ async function renderKundli() {
   <div class="hero"><h1>Janma Kundli</h1><p class="muted">${esc(profile.name || 'Your')} chart · ${fmtDate(profile.birth.date + 'T00:00:00Z', 0)}${c.timeKnown ? ` · ${profile.birth.time}` : ' · time unknown'}</p></div>
 
   <div class="card glow">
-    <div class="grid3 trio">
-      <div class="lucky"><div class="k">Lagna</div><div class="v">${c.lagna ? `${c.lagna.rashi}` : '—'}</div><div class="small muted">${c.lagna ? c.lagna.degree : 'needs birth time'}</div></div>
-      <div class="lucky"><div class="k">Rashi (Moon)</div><div class="v">${c.moonSign.symbol}\uFE0E ${c.moonSign.name}</div><div class="small muted">${c.moonSign.english}${c.moonUncertain ? ' · uncertain' : ''}</div></div>
-      <div class="lucky"><div class="k">Nakshatra</div><div class="v">${c.nakshatra.name}</div><div class="small muted">pada ${c.nakshatra.pada} · lord ${c.nakshatra.lord}</div></div>
+    <div class="luminaries">
+      <div class="lum sun"><span class="lum-glyph" aria-hidden="true">☉</span><div class="k">Vedic Sun sign</div>
+        <div class="v">${c.sunSign.symbol}\uFE0E ${c.sunSign.name}</div><div class="small muted">${c.sunSign.english} · ${c.planets.Sun.degree}</div>
+        <div class="lum-note">Your soul, will and father · ${c.planets.Sun.nakshatra.name}</div></div>
+      <div class="lum moon"><span class="lum-glyph" aria-hidden="true">☽</span><div class="k">Moon sign (Rashi)</div>
+        <div class="v">${c.moonSign.symbol}\uFE0E ${c.moonSign.name}</div><div class="small muted">${c.moonSign.english} · ${c.planets.Moon.degree}${c.moonUncertain ? ' · uncertain' : ''}</div>
+        <div class="lum-note">Your mind, feelings and mother · ${c.nakshatra.name}</div></div>
+    </div>
+    <div class="grid2 lum-row">
+      <div class="lucky"><div class="k">Lagna (Ascendant)</div><div class="v">${c.lagna ? `${c.lagna.rashi}` : '—'}</div><div class="small muted">${c.lagna ? c.lagna.degree : 'needs birth time'}</div></div>
+      <div class="lucky"><div class="k">Janma Nakshatra</div><div class="v">${c.nakshatra.name}</div><div class="small muted">pada ${c.nakshatra.pada} · lord ${c.nakshatra.lord}</div></div>
     </div>
     ${c.moonUncertain ? '<p class="small error">The Moon changed sign on your birth date — add your birth time for an accurate Rashi.</p>' : ''}
   </div>

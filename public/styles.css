@@ -1249,3 +1249,24 @@ html { scroll-behavior: smooth; }
 .sky-parallax { position: relative; margin-top: -10px; padding-top: 10px; }
 .sky-hero > .orn, .sky-hero .orn { z-index: 3; }
 .sky-hero > :not(.sky-parallax):not(.orn) { position: relative; z-index: 2; }
+
+/* Kundli: the Sun and the Moon, side by side */
+.luminaries { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.lum { position: relative; overflow: hidden; padding: 16px 14px 14px; border-radius: 18px; text-align: center; border: 1px solid rgba(230, 184, 92, .4); }
+.lum.sun { background: radial-gradient(circle at 50% 0%, rgba(243, 190, 90, .28), rgba(35, 25, 66, .6) 70%); }
+.lum.moon { background: radial-gradient(circle at 50% 0%, rgba(214, 214, 245, .2), rgba(35, 25, 66, .6) 70%); border-color: rgba(214, 204, 240, .4); }
+.lum-glyph { display: block; font-size: 2rem; line-height: 1; margin-bottom: 6px; }
+.lum.sun .lum-glyph { color: #f5c76a; text-shadow: 0 0 18px rgba(245, 199, 106, .8); }
+.lum.moon .lum-glyph { color: #e9e6ff; text-shadow: 0 0 16px rgba(233, 230, 255, .6); }
+.lum .k { font: 600 .7rem var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.lum.moon .k { color: #cfc8f0; }
+.lum .v { font: 400 1.6rem/1.15 var(--serif); color: var(--ivory); margin: 6px 0 2px; }
+.lum-note { margin-top: 8px; font-size: .76rem; color: var(--mist); line-height: 1.35; }
+.lum-row { margin-top: 12px; }
+.lum-west { margin: 12px 0 0; text-align: center; }
+@media (max-width: 360px) { .lum .v { font-size: 1.35rem; } }
+.lum .v { white-space: nowrap; }
+.lum-row { grid-template-columns: 1fr 1fr !important; gap: 12px; }
+.lum-row .lucky .v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 420px) { .lum { padding: 14px 8px 12px; } .lum .v { font-size: 1.3rem; } .lum .k { letter-spacing: .1em; font-size: .64rem; } .lum-row .lucky .v { font-size: 1.05rem; } }
+.lum .v { overflow: hidden; text-overflow: ellipsis; } @media (max-width: 370px) { .lum .v { font-size: 1.12rem; } }
