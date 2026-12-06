@@ -137,7 +137,7 @@ function updateStreak() {
 }
 
 // ---------- router ----------
-const VIEWS = ['today', 'match', 'kundli', 'panchang', 'ask', 'studio'];
+const VIEWS = ['today', 'match', 'reunite', 'kundli', 'panchang', 'ask', 'studio'];
 let currentView = null;
 function route() {
   const raw = location.hash.slice(1).split('?')[0];
@@ -148,7 +148,7 @@ function route() {
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === name));
   window.scrollTo({ top: 0 });
   if (!profile && !['studio', 'match'].includes(name)) { openOnboarding(); return; }
-  ({ today: renderToday, match: renderMatch, kundli: renderKundli, panchang: renderPanchang, ask: renderAsk, studio: renderStudio })[name]();
+  ({ today: renderToday, match: renderMatch, reunite: renderReunite, kundli: renderKundli, panchang: renderPanchang, ask: renderAsk, studio: renderStudio })[name]();
 }
 
 // ---------- onboarding ----------
@@ -566,6 +566,7 @@ function drawToday() {
 
   ${friendCard()}
 
+  <a class="card match-teaser reunite-teaser" href="#reunite"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.5" cy="12" r="5.5"/><circle cx="15.5" cy="12" r="5.5" stroke-dasharray="3 2"/></svg><div><b>Will my ex come back?</b><small>An honest reading of your bond and your timing, from both charts</small></div></a>
   <a class="card match-teaser" href="#match"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg><div><b>Check your match</b><small>Your Guna Milan with your crush, partner or bestie, out of 36</small></div></a>
 
   ${r.festivals.length ? `<div class="card"><h3>Special today</h3><ul class="list">${r.festivals.map((f) => `<li data-icon="✦">${esc(f)}</li>`).join('')}</ul></div>` : ''}
@@ -1098,6 +1099,129 @@ async function shareMatch() {
   toast('Saved — post it to your story 💞');
 }
 
+// ---------- WILL WE REUNITE? (the "will my ex come back" reading) ----------
+const fmtDay = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+let reunionLast = null;
+
+function wireSegs(root) {
+  $$('.pform', root).forEach((box) => {
+    $$('.mseg', box).forEach((b) => {
+      b.onclick = () => {
+        $$('.mseg', box).forEach((x) => x.classList.toggle('active', x === b));
+        $$('[data-pp]', box).forEach((pp) => { pp.hidden = pp.dataset.pp !== b.dataset.pm; });
+      };
+    });
+  });
+}
+
+async function renderReunite() {
+  const view = $('#view-reunite');
+  track('reunite_view');
+  const me = myPayload();
+  const saved = store.get('reuniteLast', {});
+  view.innerHTML = `
+  <div class="hero"><div class="match-hearts" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8.5" cy="12" r="5.5"/><circle cx="15.5" cy="12" r="5.5" stroke-dasharray="3 2"/></svg></div>
+    <h1 class="shimmer">Will we reunite?</h1>
+    <p class="muted">An honest reading from both your charts: your bond, your timing, and what the stars suggest you do next.</p></div>
+  <form class="card" id="reForm" novalidate>
+    ${me ? '' : personFields('a', 'You', profile?.name || '')}
+    ${personFields('b', 'Them', saved.name || '')}
+    <div class="row">
+      <label class="grow">Apart for<select name="apartFor"><option value="">Choose</option>${['under a month', '1–6 months', '6–12 months', 'over a year'].map((v) => `<option ${saved.apartFor === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label class="grow">Who ended it<select name="endedBy"><option value="">Choose</option>${['me', 'them', 'both of us', 'not sure'].map((v) => `<option ${saved.endedBy === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    </div>
+    <label>Anything Astaara should know? <small class="muted">(optional)</small><textarea name="note" maxlength="300" placeholder="e.g. We still talk sometimes. I don't know if I should message first."></textarea></label>
+    <p class="small muted">Nothing you type here is saved on our servers.</p>
+    <p class="error" id="reErr" hidden></p>
+    <button class="btn primary" style="width:100%">Read our stars ✦</button>
+  </form>
+  <div id="reResult"></div>`;
+  wireSegs(view);
+  if (saved.date) { const f = $('#reForm'); f.elements.bDate.value = saved.date; if (saved.time) f.elements.bTime.value = saved.time; }
+
+  $('#reForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target; const err = $('#reErr'); err.hidden = true;
+    const a = me || readPerson(f, 'a');
+    const b = readPerson(f, 'b');
+    if (!a || !b) { err.textContent = 'Add a birth date (or Rashi and star) for both of you.'; err.hidden = false; return; }
+    const context = { apartFor: f.elements.apartFor.value || undefined, endedBy: f.elements.endedBy.value || undefined, note: f.elements.note.value.trim() || undefined };
+    store.set('reuniteLast', { name: b.name, date: b.date, time: b.timeKnown ? b.time : '', apartFor: context.apartFor, endedBy: context.endedBy });
+    const btn = $('button.btn.primary', f); btn.disabled = true; btn.textContent = 'Reading both skies…';
+    try {
+      const body = { me: a, them: b, context, lang: profile?.lang || 'english', name: profile?.name };
+      const r = await api('/api/reunite', { method: 'POST', body });
+      track('reunite_free', r.match.total >= 25 ? 'high' : r.match.total >= 18 ? 'good' : 'low');
+      reunionLast = { body, r };
+      drawReunite();
+    } catch (e2) { err.textContent = e2.message; err.hidden = false; }
+    btn.disabled = false; btn.textContent = 'Read our stars ✦';
+  };
+}
+
+function drawReunite() {
+  const { r } = reunionLast;
+  const ex = esc(r.them.name || 'them');
+  const circ = 2 * Math.PI * 64;
+  const win = (w) => `<li data-icon="✦"><div><b class="re-date">${fmtDay(w.from)} – ${fmtDay(w.to)}</b>Venus in your ${ordinal(w.house)} house: ${esc(w.meaning)}</div></li>`;
+  const canRead = META.aiEnabled;
+  const cost = askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free — your first question' : `1 question · ₹${META.ask.packPrice} for ${META.ask.packSize}`;
+  const box = $('#reResult');
+  box.innerHTML = `
+  <div class="card glow match-result reveal">
+    <div class="eyebrow">You and ${ex}</div>
+    <div class="ring match-ring"><svg width="150" height="150" viewBox="0 0 150 150">
+      <defs><radialGradient id="rubyG3" cx=".35" cy=".3"><stop offset="0" stop-color="#ffb3a6"/><stop offset=".5" stop-color="#b3192f"/><stop offset="1" stop-color="#4a0612"/></radialGradient>
+      <linearGradient id="mg3" x1="0" x2="1"><stop offset="0" stop-color="#8e2a1c"/><stop offset=".55" stop-color="#c8553d"/><stop offset="1" stop-color="#f2d58c"/></linearGradient></defs>
+      <circle cx="75" cy="75" r="64" stroke="rgba(255,255,255,.08)" stroke-width="12" fill="none"/>
+      <circle cx="75" cy="75" r="64" stroke="url(#mg3)" stroke-width="12" fill="none" stroke-linecap="round" class="arc" stroke-dasharray="${circ}" stroke-dashoffset="${circ}" data-target="${circ * (1 - r.match.total / 36)}"/>
+      <circle class="track-in" cx="75" cy="75" r="54"/>
+      <g class="gem-orbit" data-rot="${(r.match.total / 36) * 360}"><circle class="gem" cx="139" cy="75" r="7" fill="url(#rubyG3)" stroke="#f2d58c" stroke-width="1.2"/></g></svg>
+      <div class="val"><div><b>${r.match.total}</b><small>bond, out of 36</small></div></div></div>
+    <p class="re-headline">${esc(r.headline)}</p>
+  </div>
+  <div class="card">
+    <h3>Your coming windows</h3>
+    <ul class="list">${r.windows.venus.map(win).join('') || '<li data-icon="✦">No strong Venus windows in the next six months — a season for healing and clarity.</li>'}
+      ${r.windows.mercuryRetrograde.map((m) => `<li data-icon="☿"><div><b class="re-date">${fmtDay(m.from)} – ${fmtDay(m.to)}</b>Mercury retrograde: old connections often resurface. Good for honest talks, not big decisions.</div></li>`).join('')}</ul>
+    <p class="small muted">Windows show when the sky favours reconnection. They are not promises about another person's choices.</p>
+  </div>
+  <div class="card re-locked">
+    <div class="eyebrow">Astaara's full reading</div>
+    <h3>Should you wait, reach out, or move on?</h3>
+    <p class="muted">What your two charts say about why it ended, the best moment for an honest message, and the path that brings you peace — written for you and ${ex}.</p>
+    <div id="reStory"></div>
+    ${canRead ? `<button class="btn primary pw-pay" id="reReadBtn">Reveal my full reading</button><p class="small muted" style="text-align:center" id="reCost">${cost}</p>` : '<p class="small muted">Full readings are coming soon.</p>'}
+  </div>`;
+  requestAnimationFrame(() => {
+    box.querySelector('.reveal')?.classList.add('in');
+    const arc = $('.match-ring .arc', box); arc.style.strokeDashoffset = arc.dataset.target;
+    const gem = $('.gem-orbit', box); gem.style.transform = `rotate(${gem.dataset.rot}deg)`;
+  });
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  refreshAskBalance().then(() => { const c = $('#reCost'); if (c) c.textContent = askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free — your first question' : `1 question · ₹${META.ask.packPrice} for ${META.ask.packSize}`; });
+  $('#reReadBtn')?.addEventListener('click', revealReunionStory);
+}
+
+async function revealReunionStory() {
+  const btn = $('#reReadBtn'); btn.disabled = true; btn.textContent = 'Astaara is reading both charts…';
+  try {
+    const s = await api('/api/reunite/reading', { method: 'POST', body: { ...reunionLast.body, deviceId: deviceId() } });
+    track('reunite_reading', s.paidWith);
+    askState = { premium: s.premium, credits: s.credits, free: s.free };
+    $('#reStory').innerHTML = `<div class="narrative">${paragraphs(s.answer)}</div>
+      ${s.followUps?.length ? `<p class="small muted" style="margin-top:12px">Ask Astaara next:</p><div class="chips">${s.followUps.map((f) => `<button class="chip next" data-follow="${esc(f)}">${esc(f)} →</button>`).join('')}</div>` : ''}`;
+    btn.remove(); $('#reCost')?.remove();
+    // Carry the reading into Ask, so follow-ups continue the same conversation.
+    const exName = reunionLast.r.them.name || 'my ex';
+    store.set('askHistory', [...store.get('askHistory', []), { q: `Will ${exName} and I get back together?`, a: s.answer, followUps: s.followUps }].slice(-20));
+    $$('[data-follow]').forEach((c) => { c.onclick = () => { location.hash = '#ask'; setTimeout(() => { const q = $('#askQ'); if (q) { q.value = c.dataset.follow; q.focus(); } }, 400); }; });
+  } catch (e) {
+    btn.disabled = false; btn.textContent = 'Reveal my full reading';
+    if (e.status === 402) openQuestionPack(); else toast(e.message);
+  }
+}
+
 // ---------- ASTAARA PASS (paywall) ----------
 function updatePassBadge() {
   const b = $('#passBtn');
@@ -1285,7 +1409,9 @@ async function checkUpiPending() {
     track('pay_success', 'questions');
     for (let k = 0; k < 4; k++) setTimeout(() => burst(innerWidth * Math.random(), innerHeight * (0.25 + Math.random() * 0.4), { count: 50, power: 6 }), k * 160);
     toast(`✦ ${r.credits} questions ready. Keep your UPI reference ${r.paymentId} to restore them on another phone.`);
-    if (currentView === 'ask') { refreshAskBalance(); $('#askQ')?.focus(); } else location.hash = '#ask';
+    if (currentView === 'ask') { refreshAskBalance(); $('#askQ')?.focus(); }
+    else if (currentView === 'reunite' && $('#reReadBtn')) { refreshAskBalance(); $('#reReadBtn').scrollIntoView({ block: 'center' }); }
+    else location.hash = '#ask';
   } else if (r.status === 'COMPLETED' && r.token) {
     store.set('upiPending', null);
     activatePass(r);
@@ -1477,6 +1603,7 @@ function renderAsk() {
   reveal(view);
   refreshAskBalance();
   const wireChips = () => $$('[data-q]', view).forEach((b) => { b.onclick = () => { $('#askQ').value = b.dataset.q; $('#askQ').focus(); }; });
+  view.querySelector('.chips')?.insertAdjacentHTML('afterbegin', '<a class="chip next" href="#reunite">Will my ex come back? →</a>');
   wireChips();
   $('#askNew')?.addEventListener('click', () => { store.set('askHistory', []); renderAsk(); });
   $('#askBtn').onclick = async () => {

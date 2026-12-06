@@ -5,8 +5,9 @@ import crypto from 'node:crypto';
 import { RASHIS, NAKSHATRAS, INDIAN_CITIES, PLANETS, MAHADASHA_THEMES } from './lib/knowledge.js';
 import { birthChart, panchang, currentDasha, westernSunSign, signIndex, siderealLongitude, fromLocal, localParts } from './lib/vedic.js';
 import { dailyReading, summarisePanchang } from './lib/horoscope.js';
-import { aiEnabled, narrate, answerQuestion, matchReading } from './lib/ai.js';
+import { aiEnabled, narrate, answerQuestion, matchReading, reunionStory } from './lib/ai.js';
 import { gunaMilan, personFrom, describe } from './lib/match.js';
+import { reunionReading } from './lib/reunite.js';
 import * as analytics from './lib/analytics.js';
 import { kvMode, flushLocal } from './lib/kv.js';
 import { dailyCard, publicCard } from './lib/tarot.js';
@@ -214,18 +215,16 @@ const askStatus = async (req, wallet) => ({
 });
 app.get('/api/ask/balance', async (req, res) => res.json(await askStatus(req, credits.walletFrom(req.get('x-astaara-wallet')))));
 
-app.post('/api/ask', async (req, res) => {
-  const question = String(req.body.question || '').trim().slice(0, 800);
-  if (question.length < 3) return bad(res, 'Ask a question first.');
-  if (!aiEnabled()) return bad(res, 'Ask Astaara is not switched on yet.', 503);
-  const p = profileFrom(req.body);
-  if (!p) return bad(res, 'Set up your profile first.');
+/**
+ * Takes one question from whoever pays for it: the pass, a question pack, or the free question.
+ * Sends the 402/429 itself and returns null when nothing can pay.
+ */
+async function chargeQuestion(req, res) {
   const wallet = credits.walletFrom(req.get('x-astaara-wallet'));
   const deviceId = String(req.body.deviceId || '');
-
   let paidWith = null;
   if (!pay.paywallEnabled() || isPremium(req)) {
-    if (!allowAI(req, 30)) return bad(res, 'You have asked 30 questions today — the stars reset at midnight ✨', 429);
+    if (!allowAI(req, 30)) { bad(res, 'You have asked 30 questions today — the stars reset at midnight ✨', 429); return null; }
     paidWith = 'pass';
   } else if (wallet && (await credits.spend(wallet)) !== null) {
     paidWith = 'wallet';
@@ -233,12 +232,25 @@ app.post('/api/ask', async (req, res) => {
     paidWith = 'free';
   }
   if (!paidWith) {
-    return res.status(402).json({
+    res.status(402).json({
       error: `Get ${credits.PACK_SIZE} more questions for ₹${credits.PACK_PRICE_PAISE / 100}, or ask without limits with the Astaara Pass.`,
       needQuestions: true,
     });
+    return null;
   }
   const refund = () => (paidWith === 'wallet' ? credits.refund(wallet) : paidWith === 'free' ? credits.giveBackFree(deviceId) : null);
+  return { paidWith, refund, wallet };
+}
+
+app.post('/api/ask', async (req, res) => {
+  const question = String(req.body.question || '').trim().slice(0, 800);
+  if (question.length < 3) return bad(res, 'Ask a question first.');
+  if (!aiEnabled()) return bad(res, 'Ask Astaara is not switched on yet.', 503);
+  const p = profileFrom(req.body);
+  if (!p) return bad(res, 'Set up your profile first.');
+  const charge = await chargeQuestion(req, res);
+  if (!charge) return;
+  const { paidWith, refund, wallet } = charge;
 
   const history = (Array.isArray(req.body.history) ? req.body.history : []).slice(-3)
     .map((h) => ({ q: String(h?.q || '').slice(0, 500), a: String(h?.a || '').slice(0, 1500) })).filter((h) => h.q && h.a);
@@ -253,6 +265,50 @@ app.post('/api/ask', async (req, res) => {
     res.json({ ...result, paidWith, ...(await askStatus(req, wallet)) });
   } catch (err) {
     await refund();
+    bad(res, err.message);
+  }
+});
+
+// ---------- Will we reunite? (the "will my ex come back" reading) ----------
+function reunionInputs(body) {
+  const clean = (x) => x && ({ ...x, name: String(x.name || '').trim().slice(0, 40) || undefined });
+  const me = personFrom(clean(body.me));
+  const them = personFrom(clean(body.them));
+  if (!me || !them) return null;
+  const chart = body.me?.date ? birthChart({ date: body.me.date, time: body.me.time || '12:00', tz: Number(body.me.tz) || 330, timeKnown: Boolean(body.me.timeKnown) }) : null;
+  const pick = (v, ok) => (ok.includes(v) ? v : undefined);
+  const context = {
+    apartFor: pick(body.context?.apartFor, ['under a month', '1–6 months', '6–12 months', 'over a year']),
+    endedBy: pick(body.context?.endedBy, ['me', 'them', 'both of us', 'not sure']),
+    note: String(body.context?.note || '').trim().slice(0, 300) || undefined,
+  };
+  return { me, them, chart, context, exName: String(body.them?.name || '').trim().slice(0, 40), name: String(body.me?.name || body.name || '').trim().slice(0, 40) };
+}
+
+// Free: the compatibility, today's relationship sky and the coming windows.
+app.post('/api/reunite', (req, res) => {
+  if (limited(req, 'reunite', 200)) return bad(res, 'Too many readings today. The stars need a rest 🌙', 429);
+  const inp = reunionInputs(req.body);
+  if (!inp) return bad(res, 'Add a birth date (or Rashi and star) for both of you.');
+  try { res.json({ ...reunionReading(inp.me, inp.them, { chart: inp.chart }), aiEnabled: aiEnabled() }); } catch (err) { bad(res, err.message); }
+});
+
+// Paid: Astaara's full, honest reading — costs one question (the free question works too).
+app.post('/api/reunite/reading', async (req, res) => {
+  if (!aiEnabled()) return bad(res, 'Full readings are not switched on yet.', 503);
+  const inp = reunionInputs(req.body);
+  if (!inp) return bad(res, 'Add a birth date (or Rashi and star) for both of you.');
+  const charge = await chargeQuestion(req, res);
+  if (!charge) return;
+  try {
+    const data = reunionReading(inp.me, inp.them, { chart: inp.chart });
+    const lang = LANGS.includes(req.body.lang) ? req.body.lang : 'english';
+    const story = await reunionStory({ ...data, match: { total: data.match.total, verdict: data.match.verdict.label, kootas: data.match.kootas.map((k) => [k.name, k.score, k.max]), doshas: data.match.doshas } },
+      { name: inp.name, exName: inp.exName, lang, context: inp.context });
+    if (!story) { await charge.refund(); return bad(res, 'Astaara could not write your reading right now — your question was not used. Try again in a moment.', 502); }
+    res.json({ ...story, paidWith: charge.paidWith, ...(await askStatus(req, charge.wallet)) });
+  } catch (err) {
+    await charge.refund();
     bad(res, err.message);
   }
 });

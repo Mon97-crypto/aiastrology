@@ -64,6 +64,12 @@ Tests (`npm test`) check the engine against real almanac dates: the Ram Mandir m
 - **Failed answers:** they refund their question.
 - **Answers:** each ends with a curiosity hook from the person's own chart and three tappable follow-up questions, and follow-ups remember the conversation.
 
+**Will we reunite?** (`lib/reunite.js`, `#reunite`) answers the internet's most-asked astrology question, "will my ex come back?", honestly:
+- **Free:** Guna Milan between the two charts, plus the coming windows that traditionally favour reconnection (Venus in the 5th, 7th or 11th house from the Moon sign, and Mercury retrograde) with real dates.
+- **Full reading:** costs one question (the free question works). It covers the bond, the timing, and whether to wait, reach out or move on.
+- **Guardrails:** it never promises the ex will return, never sells vashikaran or pujas, and may gently say "move on".
+- **Follow-ups:** they continue in Ask Astaara with the reading as context.
+
 Payments are one-time, with no auto-debit. **UroPay** (`lib/uropay.js`) takes UPI straight to your bank: a UPI link or QR code, then the customer's 12-digit UTR, confirmed by UroPay's companion app or a signed webhook. Razorpay remains as an alternative. The paywall switches on when `UROPAY_API_KEY` + `UROPAY_SECRET` (or the Razorpay keys) are set. A pass can be restored with email plus UTR (or Razorpay payment ID). **See [DEPLOY.md](DEPLOY.md) for hosting, domain and Razorpay activation.** Policy pages are at `/legal.html`; fill in your details before going live.
 
 ## Match 💞 (Guna Milan)
