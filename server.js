@@ -7,6 +7,7 @@ import { birthChart, panchang, currentDasha, westernSunSign, signIndex, sidereal
 import { dailyReading, summarisePanchang } from './lib/horoscope.js';
 import { aiEnabled, narrate, answerQuestion, matchReading, reunionStory, timingBrief, synastryAnswer } from './lib/ai.js';
 import * as people from './lib/people.js';
+import { aboutFrom, pulse as peoplePulse } from './lib/bestie.js';
 import { gunaMilan, personFrom, describe } from './lib/match.js';
 import { reunionReading } from './lib/reunite.js';
 import { cosmicCalendar, DECISIONS } from './lib/timing.js';
@@ -142,6 +143,12 @@ function isPremium(req) {
 }
 /** Signed-in users keep their question credits on the account; others on a device wallet. */
 const personaOf = (req) => req.user?.profile?.persona || (accounts.PERSONAS.includes(req.body?.persona) ? req.body.persona : 'astaara');
+/** What Astaara remembers about the person asking (profile, today's mood, their people). */
+async function aboutOf(req) {
+  let saved = [];
+  if (req.user) { try { saved = await people.list(req.user.id); } catch { /* storage hiccup: answer without them */ } }
+  return aboutFrom(req.body, req.user, saved);
+}
 const walletOf = (req) => (req.user ? `u_${req.user.id}` : credits.walletFrom(req.get('x-astaara-wallet')));
 const freeKeyOf = (req) => (req.user ? crypto.createHash('sha256').update(`acct:${req.user.id}`).digest('hex').slice(0, 24) : String(req.body?.deviceId || req.query?.deviceId || ''));
 
@@ -198,7 +205,7 @@ app.post('/api/today', async (req, res) => {
     reading.tarot = card;
     let narrative = null;
     if (req.body.ai && premium && aiEnabled() && allowAI(req, 20)) {
-      narrative = await narrate(reading, { name: String(req.body.name || '').slice(0, 40), lang, persona: personaOf(req) });
+      narrative = await narrate(reading, { name: String(req.body.name || '').slice(0, 40), lang, persona: personaOf(req), about: await aboutOf(req) });
     }
     reading.tarot = publicCard(card, premium);
     reading.natal = { moonSign: p.profile.moonSign, nakshatra: p.profile.nakshatra ?? null };
@@ -278,7 +285,7 @@ app.post('/api/ask', async (req, res) => {
     const now = new Date();
     const reading = dailyReading(p.profile, place, now);
     reading.tarot = dailyCard(personSeed(req.body), localDateStr(now, place.tz));
-    const result = await answerQuestion(question, { reading, chart: p.chart, lang, name: String(req.body.name || '').slice(0, 40), history, persona: personaOf(req) });
+    const result = await answerQuestion(question, { reading, chart: p.chart, lang, name: String(req.body.name || '').slice(0, 40), history, persona: personaOf(req), about: await aboutOf(req) });
     if (!result) { await refund(); return bad(res, 'Astaara could not answer right now — your question was not used. Try again in a moment.', 502); }
     res.json({ ...result, paidWith, ...(await askStatus(req, wallet)) });
   } catch (err) {
@@ -328,7 +335,7 @@ app.post('/api/timing/brief', async (req, res) => {
     avoid: c.avoid,
   };
   try {
-    const brief = await timingBrief(slim, { question: String(req.body.question || '').slice(0, 400), name: String(req.body.name || '').slice(0, 40), lang: LANGS.includes(req.body.lang) ? req.body.lang : 'english', persona: personaOf(req) });
+    const brief = await timingBrief(slim, { question: String(req.body.question || '').slice(0, 400), name: String(req.body.name || '').slice(0, 40), lang: LANGS.includes(req.body.lang) ? req.body.lang : 'english', persona: personaOf(req), about: await aboutOf(req) });
     if (!brief) { await charge.refund(); return bad(res, 'Astaara could not write your brief right now — your question was not used. Try again in a moment.', 502); }
     res.json({ ...brief, paidWith: charge.paidWith, ...(await askStatus(req, charge.wallet)) });
   } catch (err) { await charge.refund(); bad(res, err.message); }
@@ -369,7 +376,7 @@ app.post('/api/reunite/reading', async (req, res) => {
     const data = reunionReading(inp.me, inp.them, { chart: inp.chart });
     const lang = LANGS.includes(req.body.lang) ? req.body.lang : 'english';
     const story = await reunionStory({ ...data, match: { total: data.match.total, verdict: data.match.verdict.label, kootas: data.match.kootas.map((k) => [k.name, k.score, k.max]), doshas: data.match.doshas } },
-      { name: inp.name, exName: inp.exName, lang, context: inp.context, persona: personaOf(req) });
+      { name: inp.name, exName: inp.exName, lang, context: inp.context, persona: personaOf(req), about: await aboutOf(req) });
     if (!story) { await charge.refund(); return bad(res, 'Astaara could not write your reading right now — your question was not used. Try again in a moment.', 502); }
     res.json({ ...story, paidWith: charge.paidWith, ...(await askStatus(req, charge.wallet)) });
   } catch (err) {
@@ -479,6 +486,18 @@ app.delete('/api/people/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
+// Free: one line per saved person for today (birthdays, tender days, open days) for the Today screen.
+app.post('/api/people/pulse', async (req, res) => {
+  if (!req.user) return res.json({ pulse: [] });
+  try {
+    const list = await people.list(req.user.id);
+    const usable = hasPass(req) ? list : list.slice(0, people.MAX_FREE_PEOPLE);
+    const place = parsePlace(req.body.place);
+    const today = localDateStr(new Date(), place.tz);
+    res.json({ pulse: peoplePulse(meInputOf(req.body), usable, { place, today }) });
+  } catch (err) { bad(res, err.message); }
+});
+
 // Free: compatibility plus both skies on a chosen day.
 app.post('/api/people/:id/snapshot', async (req, res) => {
   if (needAccount(req, res)) return;
@@ -516,7 +535,7 @@ app.post('/api/people/:id/ask', async (req, res) => {
     const result = await synastryAnswer(question, {
       snapshot: { ...snap, bond: { ...snap.bond, kootas: snap.bond.kootas.map((k) => [k.name, k.score, k.max, k.detail]) } },
       myChart: people.chartSummary(req.body.birth), theirChart: people.chartSummary(person), notes: person.notes,
-      image, history, lang: LANGS.includes(req.body.lang) ? req.body.lang : 'english', name: String(req.body.name || '').slice(0, 40), persona: personaOf(req),
+      image, history, lang: LANGS.includes(req.body.lang) ? req.body.lang : 'english', name: String(req.body.name || '').slice(0, 40), persona: personaOf(req), about: await aboutOf(req),
     });
     if (!result) { await charge.refund(); return bad(res, 'Astaara could not answer right now — your question was not used. Try again in a moment.', 502); }
     res.json({ ...result, paidWith: charge.paidWith, ...(await askStatus(req, charge.wallet)) });
@@ -716,7 +735,7 @@ app.post('/api/match', async (req, res) => {
     const da = describe(a), db = describe(b);
     const premium = isPremium(req);
     let narrative = null;
-    if (req.body.ai && premium && aiEnabled() && allowAI(req, 30)) narrative = await matchReading(result, { a: da, b: db, lang, persona: personaOf(req) });
+    if (req.body.ai && premium && aiEnabled() && allowAI(req, 30)) narrative = await matchReading(result, { a: da, b: db, lang, persona: personaOf(req), about: await aboutOf(req) });
     res.json({ a: da, b: db, result, narrative, premium, aiEnabled: aiEnabled() });
   } catch (err) {
     bad(res, err.message);

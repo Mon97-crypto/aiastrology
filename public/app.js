@@ -108,7 +108,9 @@ function toast(msg) {
 }
 
 function requestBody(extra = {}) {
-  const body = { place: profile.place, lang: profile.lang, name: profile.name, persona: profile.persona, ...extra };
+  const body = { place: profile.place, lang: profile.lang, name: profile.name, persona: profile.persona,
+    gender: profile.gender, relationship: profile.relationship, work: profile.work, focus: profile.focus,
+    mood: todayMood() || undefined, streak: store.get('streak', { count: 0 }).count, ...extra };
   if (profile.mode === 'birth') body.birth = profile.birth;
   else { body.moonSign = profile.moonSign; if (profile.nakshatra !== '' && profile.nakshatra != null) body.nakshatra = profile.nakshatra; }
   return body;
@@ -550,6 +552,8 @@ function drawToday() {
     <p class="muted">${r.moonSign.symbol}\uFE0E ${r.moonSign.name} Rashi${profile.mode === 'birth' || profile.nakshatra !== '' ? '' : ' · add your Nakshatra for sharper readings'}</p>
   </div>
 
+  ${bestieCard(r)}
+
   <div class="card glow">
     <div class="eyebrow">Today's energy</div>
     <h2>${esc(r.headline)}</h2>
@@ -661,6 +665,7 @@ function drawToday() {
 
   const view = $('#view-today');
   reveal(view);
+  wireBestie(r);
   requestAnimationFrame(() => requestAnimationFrame(() => {
     const arc = $('.ring .arc', view); if (arc) arc.style.strokeDashoffset = arc.dataset.target;
     const gem = $('.ring .gem-orbit', view); if (gem) gem.style.transform = `rotate(${gem.dataset.rot}deg)`;
@@ -1515,12 +1520,160 @@ async function getTimingBrief() {
   }
 }
 
+// ---------- ASTAARA, YOUR BEST FRIEND IN THE STARS ----------
+// A daily check-in on Today: a greeting that remembers you, a mood check whose reply comes
+// from your own sky, your focus area, and how the people in your life are doing today.
+const MOOD_LIST = [['low', '😔', 'Low'], ['anxious', '😟', 'Anxious'], ['okay', '😐', 'Okay'], ['good', '🙂', 'Good'], ['glowing', '✨', 'Glowing']];
+const todayMood = () => { const m = store.get('moods', []).find((x) => x.d === isoDay()); return m?.m || null; };
+const firstName = () => String(profile?.name || '').split(' ')[0];
+const AREA_OF_FOCUS = { love: 'love', career: 'career', money: 'money', health: 'health', family: 'love', growth: 'mind' };
+const AREA_LABEL = { love: 'love', career: 'work', money: 'money', health: 'energy', mind: 'mind' };
+const AREA_ACTION = {
+  love: 'reach out to someone you love, or say yes to plans',
+  career: 'pitch the idea, send the email, ask for what you want at work',
+  money: 'sort out one money task you have been putting off',
+  health: 'move your body and get something hard done early',
+  mind: 'study, write, plan, or have the deep conversation',
+};
+
+function bestArea(r) { return Object.entries(r.scores).filter(([k]) => k !== 'overall').sort((a, b) => b[1] - a[1])[0]; }
+
+function greeting() {
+  const h = new Date(Date.now() + (tzNow() + new Date().getTimezoneOffset()) * 60000).getHours();
+  const n = firstName();
+  const hi = h < 5 ? `Still up${n ? `, ${n}` : ''}? 🌙` : h < 12 ? `Good morning${n ? `, ${n}` : ''} ☀️` : h < 17 ? `Hey${n ? ` ${n}` : ''}, how's your day? 🌤️` : h < 22 ? `Good evening${n ? `, ${n}` : ''} 🌆` : `Winding down${n ? `, ${n}` : ''}? 🌙`;
+  return hi;
+}
+
+/** One line that shows Astaara remembers: yesterday's mood, a gap since the last visit, the streak. */
+function memoryLine(r) {
+  const moods = store.get('moods', []);
+  const yesterday = moods.find((x) => x.d === isoDay(-1));
+  const seen = store.get('lastSeenDay', null);
+  const gap = seen ? Math.round((Date.parse(isoDay()) - Date.parse(seen)) / 86400000) : null;
+  const streak = store.get('streak', { count: 0 }).count;
+  const better = r.scores.overall >= 60;
+  if (gap !== null && gap >= 3) return `I missed you! It's been ${gap} days. Here's what the sky has been saving for you.`;
+  if (yesterday && ['low', 'anxious'].includes(yesterday.m)) return better ? `Yesterday felt ${yesterday.m === 'low' ? 'heavy' : 'tense'} for you. Good news: today's sky is kinder.` : `Yesterday felt ${yesterday.m === 'low' ? 'heavy' : 'tense'}. Go gently today too; I'm right here.`;
+  if (yesterday && ['good', 'glowing'].includes(yesterday.m)) return `You were ${yesterday.m} yesterday ✨ Let's keep that going.`;
+  if (!seen) return "I'm Astaara, your friend in the stars. I'll check in with you every day.";
+  if (streak > 1) return `Day ${streak} together 🔥 I love that you keep showing up for yourself.`;
+  return 'Here for you, every day.';
+}
+
+/** What a friend who can read your chart would say back. */
+function moodReply(mood, r) {
+  const n = firstName() || 'love';
+  const [area, score] = bestArea(r);
+  const ch = r.moon?.chandrashtama;
+  const hardTara = r.tara && ['bad', 'very bad'].includes(r.tara.effect);
+  switch (mood) {
+    case 'low':
+      if (ch) return `It's not just you, ${n}. The Moon is in your 8th today, the heaviest day of its month for you. Be soft with yourself; this lifts in about two days. 🤍`;
+      if (r.scores.overall >= 60) return `I hear you, ${n}. The sky is actually on your side today: your ${AREA_LABEL[area]} is at ${score}. One small win could turn this around, so ${AREA_ACTION[area]}.`;
+      return `Sending you the biggest hug, ${n}. Today's sky is quiet for you too, so don't push. Water, fresh air, an early night. Tomorrow the Moon moves on.`;
+    case 'anxious':
+      return `Breathe with me: in for 4, out for 6. ${hardTara ? `Today is a ${r.tara.name} tara day for you, so worries feel louder than they are.` : ch ? 'The Moon in your 8th makes everything feel bigger today.' : "The sky isn't against you today; this worry can be handled."} Write it down, then pick one thing you can control.`;
+    case 'okay':
+      return `Okay is a good place to build from. Your strongest area today is ${AREA_LABEL[area]} (${score}), so ${AREA_ACTION[area]}.`;
+    case 'good':
+      return `Love that, ${n}! Your ${AREA_LABEL[area]} energy is at ${score} today, so ${AREA_ACTION[area]}.`;
+    case 'glowing':
+      return `Look at you ✨ Ride it: ${AREA_ACTION[area]}. And tell someone you love how you feel; this glow is contagious.`;
+    default: return '';
+  }
+}
+
+/** One tip for what they said they care about. */
+function focusLine(r) {
+  const focus = profile?.focus || [];
+  if (!focus.length) return '';
+  if (focus[0] === 'timing') return '<a class="bf-link" href="#timing">Planning something big? Your go / no-go dates are ready →</a>';
+  const area = AREA_OF_FOCUS[focus[0]];
+  const sc = r.scores[area];
+  const rel = profile.relationship;
+  let tip;
+  if (area === 'love' && rel === 'single') tip = sc >= 65 ? 'a lovely day to be seen: say yes to that plan, post the photo, start the chat.' : 'a day to love yourself first; save the big moves for a brighter day.';
+  else if (area === 'love' && ['in a relationship', 'married', 'dating'].includes(rel)) tip = sc >= 65 ? 'plan something sweet together tonight.' : 'listen more than you talk today; small misunderstandings are likely.';
+  else if (area === 'love' && ['separated', "it's complicated"].includes(rel)) tip = sc >= 65 ? 'clarity comes easier today; say what you need.' : 'protect your peace today. No 2 a.m. texts. <a class="bf-link" href="#reunite">Will we reunite? →</a>';
+  else if (area === 'career' && profile.work === 'looking for work') tip = sc >= 65 ? 'send applications and follow up today.' : 'polish your CV and prepare; send them on a brighter day.';
+  else if (area === 'career' && profile.work === 'student') tip = sc >= 65 ? 'study the hardest subject first today.' : 'revise, don\'t start something new.';
+  else tip = sc >= 65 ? 'the sky backs you today.' : 'go steady today; it\'s not your loudest day.';
+  return `<p class="bf-focus"><b>Your ${focus[0] === 'family' ? 'family' : AREA_LABEL[area]}</b> · ${sc}/100 · ${tip}</p>`;
+}
+
+function bestieCard(r) {
+  const mood = todayMood();
+  const bday = profile?.birth?.date && profile.birth.date.slice(5) === isoDay().slice(5);
+  return `<div class="card bestie" id="bestie">
+    ${bday ? `<div class="bf-bday">🎂 <b>Happy birthday, ${esc(firstName())}!</b> A new solar year starts today. Make a wish; I'm making one for you too.</div>` : ''}
+    <div class="bf-head"><span class="bf-av" aria-hidden="true">🌙</span><div><b>${esc(greeting())}</b><small>${esc(memoryLine(r))}</small></div></div>
+    <p class="bf-q">${mood ? 'You told me you feel' : 'How are you feeling today?'}</p>
+    <div class="mood-row" role="group" aria-label="How are you feeling?">${MOOD_LIST.map(([k, e, l]) => `<button class="mood ${mood === k ? 'on' : ''}" data-mood="${k}" aria-pressed="${mood === k}"><span>${e}</span><small>${l}</small></button>`).join('')}</div>
+    <p class="bf-reply" id="bfReply" ${mood ? '' : 'hidden'}>${mood ? esc(moodReply(mood, r)) : ''}</p>
+    ${focusLine(r)}
+    <div id="bfPulse"></div>
+  </div>`;
+}
+
+function wireBestie(r) {
+  $$('#bestie [data-mood]').forEach((b) => {
+    b.onclick = () => {
+      const d = isoDay();
+      store.set('moods', [...store.get('moods', []).filter((x) => x.d !== d), { d, m: b.dataset.mood }].slice(-30));
+      $$('#bestie [data-mood]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+      const rep = $('#bfReply'); rep.textContent = moodReply(b.dataset.mood, r); rep.hidden = false;
+      $('#bestie .bf-q').textContent = 'You told me you feel';
+      track('mood', b.dataset.mood);
+      if (b.dataset.mood === 'glowing') { const rc = b.getBoundingClientRect(); burst(rc.left + rc.width / 2, rc.top, { count: 40, power: 5 }); }
+    };
+  });
+  if (profile?.birth?.date && profile.birth.date.slice(5) === isoDay().slice(5) && !sessionStorage.getItem('bdayBurst')) {
+    sessionStorage.setItem('bdayBurst', '1');
+    for (let i = 0; i < 5; i++) setTimeout(() => burst(innerWidth * Math.random(), innerHeight * 0.4, { count: 50, power: 6 }), 400 + i * 220);
+  }
+  store.set('lastSeenDay', isoDay());
+  if (ME && META.auth?.google) {
+    api('/api/people/pulse', { method: 'POST', body: requestBody() }).then(({ pulse }) => {
+      const box = $('#bfPulse'); if (!box || !pulse?.length) return;
+      box.innerHTML = `<div class="bf-pulse-h">Your people today</div>${pulse.map((x) => `<a class="bf-pulse ${x.kind}" href="#people?id=${encodeURIComponent(x.id)}"><span>${relIcon(x.relation)}</span><span>${esc(x.text)}</span></a>`).join('')}`;
+    }).catch(() => {});
+  }
+}
+
+/** Ask suggestions shaped by who they are. */
+function personalSuggestions() {
+  const out = [];
+  const rel = profile?.relationship; const work = profile?.work; const focus = profile?.focus || [];
+  if (focus.includes('love') || rel) {
+    if (rel === 'single') out.push('When will I meet someone special?');
+    else if (rel === 'dating') out.push('Is this person right for me long term?');
+    else if (['in a relationship', 'married'].includes(rel)) out.push('Where is my relationship heading this year?');
+    else if (['separated', "it's complicated"].includes(rel)) out.push('Should I move on or wait?');
+  }
+  if (focus.includes('career') || work) {
+    if (work === 'student') out.push('Which career path suits my chart?');
+    else if (work === 'looking for work') out.push('When will I get a good job offer?');
+    else if (work === 'business owner') out.push('When will my business grow?');
+    else out.push('Is this a good year to switch jobs?');
+  }
+  if (focus.includes('money')) out.push('When will my finances improve?');
+  if (focus.includes('family')) out.push('How can I bring peace at home?');
+  if (focus.includes('growth')) out.push('What is my soul here to learn?');
+  if (focus.includes('health')) out.push('How do I protect my energy this month?');
+  if (todayMood() === 'low' || todayMood() === 'anxious') out.unshift('Why do I feel this way lately?');
+  const first = vault?.people?.[0];
+  if (first) out.push(`What does ${first.name} need from me right now?`);
+  return [...new Set(out)].slice(0, 4);
+}
+
 // ---------- THE PEOPLE VAULT ----------
 let vault = null; // { people, limit, relations }
 const peopleChats = {}; // person id → [{ q, a, followUps }] (this session only)
 const relIcon = (r) => vault?.relations?.[r]?.icon || META.people?.relations?.[r]?.icon || '✦';
 const relLabel = (r) => vault?.relations?.[r]?.label || META.people?.relations?.[r]?.label || r;
-const isoDay = (offset = 0) => fmtDate(Date.now() + offset * 86400000);
+/** The person's local calendar date as YYYY-MM-DD, `offset` days from today. */
+const isoDay = (offset = 0) => new Date(Date.now() + tzNow() * 60000 + offset * 86400000).toISOString().slice(0, 10);
 
 async function renderPeople() {
   const view = $('#view-people');
@@ -2112,7 +2265,7 @@ function renderAsk() {
   ${profile.mode !== 'birth' ? '<div class="card small muted">Tip: add your birth details for answers based on your full Kundli and Dasha.</div>' : ''}
   <div class="card small" id="askPill">${askPill()}</div>
   <div class="qa" id="qa">${history.map((h) => `<div class="bubble q">${esc(h.q)}</div><div class="bubble a">${esc(h.a)}</div>`).join('')}</div>
-  <div class="chips" id="askChips">${(last?.followUps?.length ? last.followUps : SUGGESTED).map((q) => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+  <div class="chips" id="askChips">${(last?.followUps?.length ? last.followUps : [...personalSuggestions(), ...SUGGESTED].slice(0, 6)).map((q) => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
   <div class="card">
     <label>Your question<textarea id="askQ" maxlength="800" placeholder="Ask about love, career, timing, remedies…"></textarea></label>
     <button class="btn primary" id="askBtn">Ask ✦</button>

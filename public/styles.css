@@ -1027,3 +1027,27 @@ dialog.login { max-width: 440px; text-align: center; }
 .match-teaser .mt-icon { color: var(--rose); stroke: var(--rose); }
 .person-card .pc-rel { background: radial-gradient(circle at 35% 30%, rgba(243, 217, 153, .26), rgba(35, 25, 66, .6)); }
 .verdict-line { color: var(--rose); }
+
+/* Astaara, your best friend */
+.bestie { background: linear-gradient(160deg, rgba(58, 40, 104, .7), rgba(20, 15, 46, .9)); border-color: rgba(230, 184, 92, .4); }
+.bf-head { display: flex; gap: 12px; align-items: center; }
+.bf-head b { display: block; font: 600 1.15rem var(--sans); color: var(--ivory); }
+.bf-head small { color: var(--mist); line-height: 1.4; display: block; margin-top: 2px; }
+.bf-av { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 50%; font-size: 1.5rem; background: radial-gradient(circle at 35% 30%, rgba(243, 217, 153, .35), rgba(35, 25, 66, .8)); border: 1px solid rgba(230, 184, 92, .55); box-shadow: 0 0 24px rgba(230, 184, 92, .18); animation: bfGlow 5s ease-in-out infinite; }
+@keyframes bfGlow { 50% { box-shadow: 0 0 34px rgba(230, 184, 92, .32); } }
+.bf-q { margin: 14px 0 8px; font-size: .9rem; color: var(--gold-light); }
+.mood-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.mood { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; border-radius: 14px; border: 1px solid var(--line); background: rgba(247, 244, 235, .03); color: var(--mist); cursor: pointer; font: 500 .72rem var(--sans); transition: transform .2s, border-color .2s, background .2s; }
+.mood span { font-size: 1.45rem; line-height: 1.2; }
+.mood:active { transform: scale(.94); }
+.mood.on { border-color: var(--gold); background: rgba(230, 184, 92, .16); color: var(--gold-light); transform: translateY(-2px); }
+.bf-reply { margin: 12px 0 0; padding: 12px 14px; border-radius: 14px; background: rgba(247, 244, 235, .05); border-left: 3px solid var(--gold); color: var(--ivory); line-height: 1.5; animation: bfIn .5s ease; }
+@keyframes bfIn { from { opacity: 0; transform: translateY(6px); } }
+.bf-focus { margin: 12px 0 0; font-size: .9rem; color: var(--mist); }
+.bf-focus b { color: var(--gold-light); }
+.bf-link { color: var(--gold-light); }
+.bf-bday { margin: -4px 0 12px; padding: 10px 12px; border-radius: 12px; background: linear-gradient(120deg, rgba(230, 184, 92, .22), rgba(217, 155, 155, .18)); color: var(--ivory); }
+.bf-pulse-h { margin: 14px 0 6px; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
+.bf-pulse { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; margin: 6px 0; border-radius: 12px; text-decoration: none; color: var(--ivory); font-size: .88rem; line-height: 1.4; background: rgba(247, 244, 235, .04); border: 1px solid rgba(217, 155, 155, .25); }
+.bf-pulse.birthday { border-color: rgba(230, 184, 92, .6); background: rgba(230, 184, 92, .12); }
+.bf-pulse.open { border-color: rgba(58, 166, 148, .4); }

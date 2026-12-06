@@ -25,8 +25,9 @@ Astaara runs on Vercel as a static site plus one server function. The static fil
 |---|---|
 | `ADMIN_PASSWORD` | Your Studio password (`/#studio`) |
 | `SESSION_SECRET` | A long random string. Optional: one is generated and kept in Redis if you skip it. |
-| `CRON_SECRET` | A long random string. It protects the notes endpoint. |
-| `VAPID_SUBJECT` | `mailto:` plus your support email. iPhones need a real one. |
+| `GOOGLE_CLIENT_ID` | From Google Cloud (section 5). Turns on sign-in, profiles, the People Vault and the daily check-in pulse. Not a secret. |
+| `CRON_SECRET` | At least 16 random characters (e.g. the output of `openssl rand -hex 32`). It protects the notes endpoint; use the same value in cron-job.org. |
+| `VAPID_SUBJECT` | `mailto:` plus your support email, e.g. `mailto:hello@yourdomain.in`. Push services contact this address if something goes wrong; iPhones need a real one. The push keys themselves are generated and stored for you. |
 | `ANTHROPIC_API_KEY` | For Astaara's AI readings and Ask. |
 | `UROPAY_API_KEY`, `UROPAY_SECRET` | To sell the pass by UPI with UroPay. See "Payments with UroPay" below. |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | When you're ready to sell the pass. Leave them empty and everything stays unlocked. |

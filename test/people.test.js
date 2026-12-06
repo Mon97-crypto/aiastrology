@@ -65,16 +65,20 @@ test('People Vault API: sign-in, free limit, snapshot and a paid question with a
   const list = await call('/api/people');
   assert.equal(list.data.people.length, 1); assert.equal(list.data.limit, 1);
 
+  const pl = await call('/api/people/pulse', 'POST', me);
+  assert.equal(pl.status, 200); assert.ok(Array.isArray(pl.data.pulse));
   const snap = await call(`/api/people/${id}/snapshot`, 'POST', { ...me, date: '2026-12-05' });
   assert.equal(snap.status, 200); assert.equal(snap.data.person.name, 'Rohan');
 
   const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-  const ask = await call(`/api/people/${id}/ask`, 'POST', { ...me, date: '2026-12-05', question: 'Why did he go quiet yesterday?', image: pixel });
+  const ask = await call(`/api/people/${id}/ask`, 'POST', { ...me, name: 'Ananya', focus: ['love'], relationship: 'dating', mood: 'anxious', date: '2026-12-05', question: 'Why did he go quiet yesterday?', image: pixel });
   assert.equal(ask.status, 200, JSON.stringify(ask.data));
   assert.equal(ask.data.paidWith, 'free'); assert.equal(ask.data.followUps.length, 3);
   const content = sentToClaude.messages[0].content;
   assert.equal(content[0].type, 'image'); assert.match(content[1].text, /Rohan/);
   assert.equal(sentToClaude.model, 'claude-haiku-5-5');
+  // Astaara remembers who is asking: name, mood, relationship and their people.
+  assert.match(sentToClaude.system, /best friend/); assert.match(sentToClaude.system, /anxious/); assert.match(sentToClaude.system, /Rohan \(crush\)/); assert.match(sentToClaude.system, /dating/);
 
   const again = await call(`/api/people/${id}/ask`, 'POST', { ...me, question: 'And today?' });
   assert.equal(again.status, 402); assert.ok(again.data.needQuestions);

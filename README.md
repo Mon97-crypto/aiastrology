@@ -75,6 +75,21 @@ Tests (`npm test`) check the engine against real almanac dates: the Ram Mandir m
 
 Payments are one-time, with no auto-debit. **UroPay** (`lib/uropay.js`) takes UPI straight to your bank: a UPI link or QR code, then the customer's 12-digit UTR, confirmed by UroPay's companion app or a signed webhook. Razorpay remains as an alternative. The paywall switches on when `UROPAY_API_KEY` + `UROPAY_SECRET` (or the Razorpay keys) are set. A pass can be restored with email plus UTR (or Razorpay payment ID). **See [DEPLOY.md](DEPLOY.md) for hosting, domain and Razorpay activation.** Policy pages are at `/legal.html`; fill in your details before going live.
 
+## Your best friend in the stars 🌙
+
+Astaara remembers each person and talks like a friend who knows them (`lib/bestie.js`, the top of Today).
+
+- **Daily check-in card on Today:**
+  - A greeting for the time of day, with their name.
+  - A line that remembers them: yesterday's mood ("Yesterday felt heavy. Good news: today's sky is kinder."), a gap since their last visit ("I missed you! It's been 4 days."), their streak, or their first visit.
+  - A five-emoji mood check. The reply comes from their own sky (Chandrashtama, a hard tara, their strongest area of the day), not from a generic list.
+  - A tip for their first focus area, shaped by relationship status or work (single vs in a relationship, student vs job hunting).
+  - A birthday card with confetti on their birthday.
+- **Your people today:** one line per saved person. Birthdays today or in the next 7 days come first, then tender days ("Rohan is having a sensitive day. Short replies aren't about you; be gentle.") and open days.
+- **Every AI answer remembers them:** name, gender (for Hindi/Hinglish grammar), relationship, work, focus areas, today's mood, streak and the people in their vault. All of it goes into the system prompt with instructions to use it naturally, acknowledge today's mood first, and never recite it like a form.
+- **Ask suggestions** come from their life ("When will I meet someone special?" for single people, "When will I get a good job offer?" for job seekers, "What does Rohan need from me right now?").
+- **Mood history** stays on the phone (last 30 days).
+
 ## People Vault 👥
 
 Saved people for partner, crush, ex, spouse, boss, colleague, business partner, family and friends (`lib/people.js`, routes under `/api/people`). It needs Google sign-in, because people are stored with the account (hash `people:<userId>`).
