@@ -92,7 +92,7 @@ function frame(now) {
 const GOLD = '<linearGradient id="og" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1c1"/><stop offset=".45" stop-color="#e2b95f"/><stop offset=".75" stop-color="#9c6f24"/><stop offset="1" stop-color="#f2d58c"/></linearGradient>';
 export const ORNAMENTS = {
   lantern: `<svg viewBox="0 0 60 120" aria-hidden="true"><defs>${GOLD}<radialGradient id="ruby" cx=".35" cy=".3"><stop offset="0" stop-color="#ff9a8a"/><stop offset=".5" stop-color="#b3192f"/><stop offset="1" stop-color="#4a0612"/></radialGradient></defs>
-    <path d="M30 4 L34 22 L50 14 L40 30 L58 36 L40 42 L50 58 L34 50 L30 68 L26 50 L10 58 L20 42 L2 36 L20 30 L10 14 L26 22Z" fill="rgba(10,18,48,.55)" stroke="url(#og)" stroke-width="2"/>
+    <path d="M30 4 L34 22 L50 14 L40 30 L58 36 L40 42 L50 58 L34 50 L30 68 L26 50 L10 58 L20 42 L2 36 L20 30 L10 14 L26 22Z" fill="rgba(11, 16, 38,.55)" stroke="url(#og)" stroke-width="2"/>
     <path d="M30 16 L33 30 L44 26 L37 36 L44 46 L33 42 L30 56 L27 42 L16 46 L23 36 L16 26 L27 30Z" fill="none" stroke="url(#og)" stroke-width="1" opacity=".8"/>
     <circle cx="30" cy="36" r="5.5" fill="url(#ruby)" stroke="url(#og)" stroke-width="1.2"/>
     <path d="M30 68 v10" stroke="url(#og)" stroke-width="1.4"/><circle cx="30" cy="81" r="3" fill="url(#og)"/>

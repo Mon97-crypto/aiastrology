@@ -8,16 +8,19 @@
 
 ## Look and feel: "Sheesh Mahal at midnight"
 
-Indian miniature paintings and palace ceilings showed the night sky as lapis-lazuli blue covered in gold leaf. Astaara uses that palette instead of a generic purple glow:
+Brand palette: **Celestial Midnight & Gold**, with one dusty-rose accent kept for love. Indian miniature paintings showed the night sky as deep indigo covered in gold leaf, and the palette follows that: one dark ground, one precious metal, one warm white.
 
 | Colour | Hex | Role |
 |---|---|---|
-| Lapis night | `#0A1230` | page background |
-| Lapis | `#13204A` | panels |
-| Gold leaf | `#D9B464` (foil gradient for type and buttons) | ornament and actions |
-| Ivory | `#F1E9D8` | text |
-| Sindoor | `#C2412D` | love and Match |
-| Peacock | `#2F8F83` | sparing "good" signals |
+| Midnight | `#0B1026` | page background, top and tab bars |
+| Plum-indigo | `#231942` | raised panels, selected states, the stone texture |
+| Warm gold | `#E6B85C` (24k foil gradient for type and buttons) | ornament, headings and actions; the only metal |
+| Starlight ivory | `#F7F4EB` | body text |
+| Lavender mist | `#B8A9D9` | secondary text |
+| Dusty rose | `#D99B9B` | romance only: People, Match, Reunite |
+| Peacock / sindoor | `#3AA694` / `#C8553D` | GO / AVOID signals in the Cosmic Calendar |
+
+The tokens are at the end of `public/styles.css` (`--midnight`, `--plum`, `--gold`, `--ivory`, `--mist`, `--rose`).
 
 - **Type:** Rozha One for display and Mukta for body text. Both cover Latin and Devanagari, so Hindi readings look native.
 - **Signature element:** a gold **jharokha** (a cusped Mughal palace window) frames your live sky on Today, and it is the doorway you step through on the welcome screen.

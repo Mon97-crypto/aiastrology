@@ -442,7 +442,7 @@ function maybeAskInstall(moment) {
 }
 
 // ---------- TODAY ----------
-const JHAROKHA = `<svg viewBox="0 -34 400 674" aria-hidden="true" focusable="false"><defs><linearGradient id="jhFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9b464"/><stop offset=".62" stop-color="#d9b464" stop-opacity=".65"/><stop offset="1" stop-color="#d9b464" stop-opacity="0"/></linearGradient></defs><path class="jh-glass" d="M18.0,640 V244.0 A43.6,43.6 0 0 1 25.3,174.0 A37.5,37.5 0 0 1 47.1,117.6 A34.8,34.8 0 0 1 83.5,74.8 A36.4,36.4 0 0 1 134.5,45.6 A41.8,41.8 0 0 1 200.0,30.0 A41.8,41.8 0 0 1 265.5,45.6 A36.4,36.4 0 0 1 316.5,74.8 A34.8,34.8 0 0 1 352.9,117.6 A37.5,37.5 0 0 1 374.7,174.0 A43.6,43.6 0 0 1 382.0,244.0 V640"/><path class="jh-line" stroke="url(#jhFade)" d="M6.0,640 V236.0 Q6.0,34.0 200.0,6.0 Q394.0,34.0 394.0,236.0 V640"/><path class="jh-line" stroke="url(#jhFade)" d="M18.0,640 V244.0 A43.6,43.6 0 0 1 25.3,174.0 A37.5,37.5 0 0 1 47.1,117.6 A34.8,34.8 0 0 1 83.5,74.8 A36.4,36.4 0 0 1 134.5,45.6 A41.8,41.8 0 0 1 200.0,30.0 A41.8,41.8 0 0 1 265.5,45.6 A36.4,36.4 0 0 1 316.5,74.8 A34.8,34.8 0 0 1 352.9,117.6 A37.5,37.5 0 0 1 374.7,174.0 A43.6,43.6 0 0 1 382.0,244.0 V640"/><path class="jh-inner" stroke="url(#jhFade)" d="M11.0,640 V240.0 Q11.0,42.0 200.0,16.0 Q389.0,42.0 389.0,240.0 V640"/><path class="jh-finial" d="M200,-30 c-7,10 -9,18 0,26 c9,-8 7,-16 0,-26Z M196,-2 h8 v6 h-8Z"/><path class="mirror" style="--d:2.93s" d="M7.3,199.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:0.83s" d="M392.7,199.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.76s" d="M11.4,169.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.66s" d="M388.6,169.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.59s" d="M18.1,141.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.49s" d="M381.9,141.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.42s" d="M27.6,116.7 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.32s" d="M372.4,116.7 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:0.25s" d="M39.7,93.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.15s" d="M360.3,93.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.08s" d="M54.5,73.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.98s" d="M345.5,73.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.91s" d="M72.0,55.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.81s" d="M328.0,55.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.74s" d="M92.2,40.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:0.64s" d="M307.8,40.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.57s" d="M115.1,26.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.47s" d="M284.9,26.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.40s" d="M140.7,16.2 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.30s" d="M259.3,16.2 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.23s" d="M169.0,7.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.13s" d="M231.0,7.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.36s" d="M6.0,266.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.63s" d="M394.0,266.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.61s" d="M6.0,312.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:0.87s" d="M394.0,312.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.85s" d="M6.0,358.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.11s" d="M394.0,358.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.09s" d="M6.0,404.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.36s" d="M394.0,404.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:0.34s" d="M6.0,450.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.60s" d="M394.0,450.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.58s" d="M6.0,496.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.84s" d="M394.0,496.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.82s" d="M6.0,542.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.09s" d="M394.0,542.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.07s" d="M6.0,588.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.33s" d="M394.0,588.0 l3,4 -3,4 -3,-4Z"/></svg>`;
+const JHAROKHA = `<svg viewBox="0 -34 400 674" aria-hidden="true" focusable="false"><defs><linearGradient id="jhFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6b85c"/><stop offset=".62" stop-color="#e6b85c" stop-opacity=".65"/><stop offset="1" stop-color="#e6b85c" stop-opacity="0"/></linearGradient></defs><path class="jh-glass" d="M18.0,640 V244.0 A43.6,43.6 0 0 1 25.3,174.0 A37.5,37.5 0 0 1 47.1,117.6 A34.8,34.8 0 0 1 83.5,74.8 A36.4,36.4 0 0 1 134.5,45.6 A41.8,41.8 0 0 1 200.0,30.0 A41.8,41.8 0 0 1 265.5,45.6 A36.4,36.4 0 0 1 316.5,74.8 A34.8,34.8 0 0 1 352.9,117.6 A37.5,37.5 0 0 1 374.7,174.0 A43.6,43.6 0 0 1 382.0,244.0 V640"/><path class="jh-line" stroke="url(#jhFade)" d="M6.0,640 V236.0 Q6.0,34.0 200.0,6.0 Q394.0,34.0 394.0,236.0 V640"/><path class="jh-line" stroke="url(#jhFade)" d="M18.0,640 V244.0 A43.6,43.6 0 0 1 25.3,174.0 A37.5,37.5 0 0 1 47.1,117.6 A34.8,34.8 0 0 1 83.5,74.8 A36.4,36.4 0 0 1 134.5,45.6 A41.8,41.8 0 0 1 200.0,30.0 A41.8,41.8 0 0 1 265.5,45.6 A36.4,36.4 0 0 1 316.5,74.8 A34.8,34.8 0 0 1 352.9,117.6 A37.5,37.5 0 0 1 374.7,174.0 A43.6,43.6 0 0 1 382.0,244.0 V640"/><path class="jh-inner" stroke="url(#jhFade)" d="M11.0,640 V240.0 Q11.0,42.0 200.0,16.0 Q389.0,42.0 389.0,240.0 V640"/><path class="jh-finial" d="M200,-30 c-7,10 -9,18 0,26 c9,-8 7,-16 0,-26Z M196,-2 h8 v6 h-8Z"/><path class="mirror" style="--d:2.93s" d="M7.3,199.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:0.83s" d="M392.7,199.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.76s" d="M11.4,169.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.66s" d="M388.6,169.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.59s" d="M18.1,141.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.49s" d="M381.9,141.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.42s" d="M27.6,116.7 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.32s" d="M372.4,116.7 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:0.25s" d="M39.7,93.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.15s" d="M360.3,93.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.08s" d="M54.5,73.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.98s" d="M345.5,73.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.91s" d="M72.0,55.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.81s" d="M328.0,55.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.74s" d="M92.2,40.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:0.64s" d="M307.8,40.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.57s" d="M115.1,26.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.47s" d="M284.9,26.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.40s" d="M140.7,16.2 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.30s" d="M259.3,16.2 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.23s" d="M169.0,7.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.13s" d="M231.0,7.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.36s" d="M6.0,266.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.63s" d="M394.0,266.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.61s" d="M6.0,312.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:0.87s" d="M394.0,312.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.85s" d="M6.0,358.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.11s" d="M394.0,358.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.09s" d="M6.0,404.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.36s" d="M394.0,404.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:0.34s" d="M6.0,450.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.60s" d="M394.0,450.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.58s" d="M6.0,496.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.84s" d="M394.0,496.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.82s" d="M6.0,542.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.09s" d="M394.0,542.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.07s" d="M6.0,588.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.33s" d="M394.0,588.0 l3,4 -3,4 -3,-4Z"/></svg>`;
 const GLYPH = { Sun: '☉', Moon: '☽', Mars: '♂', Mercury: '☿', Jupiter: '♃', Venus: '♀', Saturn: '♄', Rahu: '☊', Ketu: '☋' };
 const PCOL = { Sun: '#ffb347', Moon: '#e8ecff', Mars: '#ff6b6b', Mercury: '#7ee0b5', Jupiter: '#ffe082', Venus: '#ffb3d1', Saturn: '#8fa8ff', Rahu: '#b388ff', Ketu: '#b0bec5' };
 const ORBIT = { Moon: 116, Sun: 104, Mercury: 93, Venus: 82, Mars: 71, Jupiter: 60, Saturn: 49, Rahu: 38, Ketu: 38 };
@@ -469,7 +469,7 @@ function skyWheel(gochara, moonSign) {
       <text x="${x}" y="${y - 11}" text-anchor="middle" class="pglyph" fill="${PCOL[name]}">${GLYPH[name]}</text></g>`;
   }).join('');
   return `<svg viewBox="0 0 340 340" role="img" aria-label="The sidereal sky right now with all nine grahas">
-    <defs><radialGradient id="core"><stop offset="0" stop-color="#f6ecd2" stop-opacity=".9"/><stop offset=".35" stop-color="#b08a3e" stop-opacity=".35"/><stop offset="1" stop-color="#1a2b5e" stop-opacity="0"/></radialGradient></defs>
+    <defs><radialGradient id="core"><stop offset="0" stop-color="#f6ecd2" stop-opacity=".9"/><stop offset=".35" stop-color="#b08a3e" stop-opacity=".35"/><stop offset="1" stop-color="#231942" stop-opacity="0"/></radialGradient></defs>
     <g class="wheel-spin">
       <circle class="z-ring" cx="${c}" cy="${c}" r="162"/><circle class="z-ring" cx="${c}" cy="${c}" r="128"/>
       <circle class="z-ticks" cx="${c}" cy="${c}" r="166"/>
@@ -745,7 +745,7 @@ function tarotFace(t) {
   }
   const top = t.arcana === 'major' ? ROMAN[t.number] : t.number <= 10 ? (t.number === 1 ? 'ACE' : String(t.number)) : t.rank.toUpperCase();
   return `<svg viewBox="0 0 ${W} ${H}" class="tarot-svg" role="img" aria-label="${esc(t.name)}">
-    <defs><radialGradient id="tg${t.id}" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="${bg}"/><stop offset="1" stop-color="#0a1230"/></radialGradient></defs>
+    <defs><radialGradient id="tg${t.id}" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="${bg}"/><stop offset="1" stop-color="#0b1026"/></radialGradient></defs>
     <rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="14" fill="url(#tg${t.id})" stroke="${fg}" stroke-width="1.5"/>
     <rect x="9" y="9" width="${W - 18}" height="${H - 18}" rx="9" fill="none" stroke="${fg}" stroke-opacity=".45" stroke-dasharray="1 3"/>
     ${[[20, 20], [180, 20], [20, 310], [180, 310]].map(([x, y]) => `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="10" fill="${fg}">✦</text>`).join('')}
@@ -837,18 +837,18 @@ function constellationSvg(c) {
   const by = Object.fromEntries(stars.map((s) => [s.name, s]));
   if (by.Lagna) { edges.push([by.Lagna, by.Moon], [by.Lagna, by.Sun]); }
   const dust = Array.from({ length: 90 }, () => `<circle cx="${(rnd() * 400).toFixed(1)}" cy="${(rnd() * 400).toFixed(1)}" r="${(rnd() * 0.9 + 0.2).toFixed(2)}" fill="#fff" opacity="${(rnd() * 0.5 + 0.15).toFixed(2)}"/>`).join('');
-  const lines = edges.map(([a, b], i) => `<line class="cl" style="--i:${i}" pathLength="1" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="#d9b464" stroke-opacity=".55" stroke-width="1"/>`).join('');
+  const lines = edges.map(([a, b], i) => `<line class="cl" style="--i:${i}" pathLength="1" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="#e6b85c" stroke-opacity=".55" stroke-width="1"/>`).join('');
   const nodes = stars.map((s, i) => {
     const col = s.name === 'Lagna' ? '#b08a3e' : PCOL[s.name];
     const r = STAR_SIZE[s.name];
     return `<g class="cs" style="--i:${i}"><circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="${r * 3.2}" fill="${col}" opacity=".16"/>
       <circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="${r}" fill="#fff8ec"/><circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="${r * 0.6}" fill="${col}"/>
-      <text x="${s.x.toFixed(1)}" y="${(s.y + r + 12).toFixed(1)}" text-anchor="middle" font-size="10" letter-spacing="1.5" fill="#f1e9d8" font-family="Inter, sans-serif">${s.name === 'Lagna' ? 'LAGNA' : `${GLYPH[s.name]}︎ ${s.name.toUpperCase()}`}</text></g>`;
+      <text x="${s.x.toFixed(1)}" y="${(s.y + r + 12).toFixed(1)}" text-anchor="middle" font-size="10" letter-spacing="1.5" fill="#f7f4eb" font-family="Inter, sans-serif">${s.name === 'Lagna' ? 'LAGNA' : `${GLYPH[s.name]}︎ ${s.name.toUpperCase()}`}</text></g>`;
   }).join('');
   return `<svg id="constSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" class="constellation" role="img" aria-label="Your birth constellation">
-    <defs><radialGradient id="cbg" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#13204a"/><stop offset=".6" stop-color="#0f0b2c"/><stop offset="1" stop-color="#0a1230"/></radialGradient></defs>
+    <defs><radialGradient id="cbg" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#1a1538"/><stop offset=".6" stop-color="#0f0b2c"/><stop offset="1" stop-color="#0b1026"/></radialGradient></defs>
     <rect width="400" height="400" rx="24" fill="url(#cbg)"/>${dust}
-    <circle cx="200" cy="200" r="186" fill="none" stroke="#d9b464" stroke-opacity=".18" stroke-dasharray="1 5"/>${lines}${nodes}</svg>`;
+    <circle cx="200" cy="200" r="186" fill="none" stroke="#e6b85c" stroke-opacity=".18" stroke-dasharray="1 5"/>${lines}${nodes}</svg>`;
 }
 
 function constellationCard(c) {
@@ -870,12 +870,12 @@ async function shareConstellation(c) {
   await img.decode();
   const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350;
   const g = cv.getContext('2d');
-  g.fillStyle = '#0a1230'; g.fillRect(0, 0, 1080, 1350);
+  g.fillStyle = '#0b1026'; g.fillRect(0, 0, 1080, 1350);
   g.drawImage(img, 40, 180, 1000, 1000);
-  g.textAlign = 'center'; g.fillStyle = '#d9b464';
+  g.textAlign = 'center'; g.fillStyle = '#e6b85c';
   g.font = '600 64px "Cormorant Garamond", Georgia, serif';
   g.fillText(`The ${c.nakshatra.name} Constellation`, 540, 120);
-  g.fillStyle = '#9aa6c6'; g.font = '32px Inter, sans-serif';
+  g.fillStyle = '#b8a9d9'; g.font = '32px Inter, sans-serif';
   g.fillText(`${profile.name || 'My'} sky at birth · Astaara`, 540, 1260);
   const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
   const file = new File([blob], 'my-constellation.png', { type: 'image/png' });
@@ -1073,23 +1073,23 @@ async function shareMatch() {
   const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350;
   const g = cv.getContext('2d');
   const bg = g.createRadialGradient(540, 520, 60, 540, 620, 900);
-  bg.addColorStop(0, '#1d2f66'); bg.addColorStop(1, '#0a1230');
+  bg.addColorStop(0, '#2a1f4f'); bg.addColorStop(1, '#0b1026');
   g.fillStyle = bg; g.fillRect(0, 0, 1080, 1350);
   for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.7})`; g.beginPath(); g.arc(Math.random() * 1080, Math.random() * 1350, Math.random() * 2.2, 0, 7); g.fill(); }
   g.textAlign = 'center';
-  g.fillStyle = '#9aa6c6'; g.font = '600 34px Inter, sans-serif'; g.fillText('GUNA MILAN', 540, 150);
+  g.fillStyle = '#b8a9d9'; g.font = '600 34px Inter, sans-serif'; g.fillText('GUNA MILAN', 540, 150);
   g.fillStyle = '#f6ecd2'; g.font = '600 76px "Cormorant Garamond", Georgia, serif';
   g.fillText(`${A}  💞  ${B}`, 540, 270, 980);
   g.lineWidth = 34; g.lineCap = 'round';
   g.strokeStyle = 'rgba(255,255,255,.1)'; g.beginPath(); g.arc(540, 620, 230, 0, Math.PI * 2); g.stroke();
-  const grad = g.createLinearGradient(310, 0, 770, 0); grad.addColorStop(0, '#c8553d'); grad.addColorStop(1, '#d9b464');
+  const grad = g.createLinearGradient(310, 0, 770, 0); grad.addColorStop(0, '#c8553d'); grad.addColorStop(1, '#e6b85c');
   g.strokeStyle = grad; g.beginPath(); g.arc(540, 620, 230, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * r.total) / 36); g.stroke();
   g.fillStyle = '#fff'; g.font = '700 170px "Cormorant Garamond", Georgia, serif'; g.fillText(String(r.total), 540, 660);
-  g.fillStyle = '#9aa6c6'; g.font = '36px Inter, sans-serif'; g.fillText('out of 36', 540, 720);
-  g.fillStyle = '#d9b464'; g.font = '600 64px "Cormorant Garamond", Georgia, serif'; g.fillText(`${r.verdict.emoji} ${r.verdict.label}`, 540, 960);
+  g.fillStyle = '#b8a9d9'; g.font = '36px Inter, sans-serif'; g.fillText('out of 36', 540, 720);
+  g.fillStyle = '#e6b85c'; g.font = '600 64px "Cormorant Garamond", Georgia, serif'; g.fillText(`${r.verdict.emoji} ${r.verdict.label}`, 540, 960);
   const best = [...r.kootas].sort((x, y) => y.score / y.max - x.score / x.max).slice(0, 3).map((k) => k.name).join(' · ');
-  g.fillStyle = '#f1e9d8'; g.font = '34px Inter, sans-serif'; g.fillText(`Strongest: ${best}`, 540, 1040, 980);
-  g.fillStyle = '#9aa6c6'; g.font = '32px Inter, sans-serif'; g.fillText('Check yours on Astaara ✨', 540, 1250);
+  g.fillStyle = '#f7f4eb'; g.font = '34px Inter, sans-serif'; g.fillText(`Strongest: ${best}`, 540, 1040, 980);
+  g.fillStyle = '#b8a9d9'; g.font = '32px Inter, sans-serif'; g.fillText('Check yours on Astaara ✨', 540, 1250);
   const blob = await new Promise((ok) => cv.toBlob(ok, 'image/png'));
   const file = new File([blob], 'our-match.png', { type: 'image/png' });
   track('match_share', 'image');
@@ -1822,7 +1822,7 @@ function openPaywall() {
         key: order.keyId, amount: order.amount, currency: order.currency, order_id: order.orderId,
         name: 'Astaara', description: `Astaara Pass · ${META.pass.days} days`,
         prefill: { email, name: profile?.name || '' }, notes: { email },
-        theme: { color: '#d9b464', backdrop_color: '#0a1230' },
+        theme: { color: '#e6b85c', backdrop_color: '#0b1026' },
         handler: async (r) => {
           try {
             const v = await api('/api/pass/verify', { method: 'POST', body: { orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature, email } });
