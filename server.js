@@ -28,6 +28,7 @@ const ensureReady = () => (readyPromise ??= Promise.all([pay.init(), notify.push
   .catch((err) => { readyPromise = null; console.error('Astaara startup failed:', err.message); throw err; }));
 // Never let a stray promise crash the server function; log it instead.
 process.on('unhandledRejection', (err) => console.error('Unhandled:', err?.message || err));
+if (process.env.VERCEL) process.on('uncaughtException', (err) => console.error('Uncaught:', err?.stack || err));
 app.use(async (req, res, next) => {
   try { await ensureReady(); next(); } catch (err) {
     // Keep the health check answering, so a broken storage connection is easy to diagnose.

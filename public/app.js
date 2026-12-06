@@ -140,7 +140,7 @@ const VIEWS = ['today', 'match', 'kundli', 'panchang', 'ask', 'studio'];
 let currentView = null;
 function route() {
   const raw = location.hash.slice(1).split('?')[0];
-  const name = VIEWS.includes(raw) ? raw : 'today';
+  const name = VIEWS.includes(raw) && !(raw === 'ask' && !META?.aiEnabled) ? raw : 'today';
   if (currentView && currentView !== name) surge();
   currentView = name;
   $$('.view').forEach((v) => { v.hidden = v.dataset.view !== name; });
@@ -1150,8 +1150,7 @@ function openPaywall() {
       <p>Unlock the entire cosmos for ${META.pass.days} days</p></div>
     <div class="pw-price"><b>₹${META.pass.price}</b><span>for ${META.pass.days} days · about ₹${perDay} a day</span></div>
     <ul class="pw-list">
-      <li><span>🔮</span><div><b>Unlimited Ask Astaara</b><small>Answers from your real Kundli, Dasha and today's sky (fair use: 30 questions a day)</small></div></li>
-      <li><span>📜</span><div><b>Your personal daily reading</b><small>Written for your chart in English, Hinglish or हिंदी</small></div></li>
+      ${META.aiEnabled ? `<li><span>🔮</span><div><b>Unlimited Ask Astaara</b><small>Answers from your real Kundli, Dasha and today's sky (fair use: 30 questions a day)</small></div></li><li><span>📜</span><div><b>Your personal daily reading</b><small>Written for your chart in English, Hinglish or हिंदी</small></div></li>` : ''}
       <li><span>🃏</span><div><b>Full tarot of the day</b><small>Love, career and advice for your card, every morning</small></div></li>
       <li><span>🪐</span><div><b>Dasha timeline, Manglik & Sade Sati</b><small>The periods shaping your life, decade by decade</small></div></li>
     </ul>
@@ -1598,6 +1597,8 @@ async function boot() {
     return;
   }
   fillSelects();
+  // Without an AI key there is no Ask tab (the rest of Astaara is computed, not AI).
+  if (!META.aiEnabled) { $('a[data-tab="ask"]')?.remove(); $('.tabbar').style.gridTemplateColumns = 'repeat(4, 1fr)'; }
   track('app_open', isInstalled() ? 'installed' : 'browser');
   syncInstallBar();
   $('#installBar .x').onclick = () => { sessionStorage.setItem('installBarClosed', '1'); syncInstallBar(); };
