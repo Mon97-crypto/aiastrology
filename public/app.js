@@ -1257,8 +1257,7 @@ function showLogin() {
     const inApp = inAppBrowser();
     dlg.innerHTML = `
       <div class="login-inner">
-        <div class="jh-mini">${JHAROKHA}</div>
-        <h1 class="shimmer login-title">Astaara</h1>
+        <img class="login-logo" src="/brand/logo.webp" alt="Astaara" width="360" height="360">
         <p class="login-sub">Your chart, your timing, your people.<br>Sign in to keep your readings on every phone.</p>
         ${inApp ? `<div class="ins-warn">Google sign-in doesn't work inside ${/Instagram/i.test(navigator.userAgent) ? 'Instagram' : 'this app'}'s browser.</div>
           <div class="btn-row" style="justify-content:center">${isAndroid() ? `<a class="btn primary" href="intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(location.origin)};end">Open in Chrome</a>` : ''}<button class="btn" id="loginCopy">Copy link</button></div>

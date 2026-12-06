@@ -1122,3 +1122,12 @@ dialog.login { max-width: 440px; text-align: center; }
   #view-today:not([hidden]) { column-gap: 64px; }
 }
 @media (min-width: 1024px) and (max-width: 1180px) { .brand-deva { display: none; } .tabbar a { padding: 9px 12px; } }
+
+/* The Astaara logo */
+.brand { align-items: center; }
+.brand-logo { width: 34px; height: 34px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(230, 184, 92, .45), 0 0 18px rgba(230, 184, 92, .25); }
+.login-logo { display: block; width: min(300px, 72vw); height: auto; margin: -6px auto 0; border-radius: 50%;
+  -webkit-mask-image: radial-gradient(circle, #000 52%, transparent 71%); mask-image: radial-gradient(circle, #000 52%, transparent 71%); }
+.portal-emblem { width: 128px; height: 128px; border-radius: 50%; border: 1px solid rgba(230, 184, 92, .55); opacity: 0; animation: fade-up 1.2s ease forwards .4s; box-shadow: 0 0 40px rgba(230, 184, 92, .35); }
+@media (prefers-reduced-motion: reduce) { .portal-emblem { opacity: 1; animation: none; } }
+@media (min-width: 1024px) { .brand-logo { width: 38px; height: 38px; } }
