@@ -58,7 +58,7 @@ async function api(path, opts = {}) {
   const data = await res.json().catch(() => null);
   if (!res.ok || data === null) {
     const e = new Error(data?.error || (data === null && res.ok ? 'The server sent something that is not Astaara data.' : `Request failed (${res.status})`));
-    e.status = res.status; throw e;
+    e.status = res.status; e.data = data; throw e;
   }
   return data;
 }
@@ -138,7 +138,7 @@ function updateStreak() {
 }
 
 // ---------- router ----------
-const VIEWS = ['today', 'timing', 'match', 'reunite', 'kundli', 'panchang', 'ask', 'studio'];
+const VIEWS = ['today', 'timing', 'people', 'match', 'reunite', 'kundli', 'panchang', 'ask', 'studio'];
 let currentView = null;
 function route() {
   const raw = location.hash.slice(1).split('?')[0];
@@ -146,10 +146,11 @@ function route() {
   if (currentView && currentView !== name) surge();
   currentView = name;
   $$('.view').forEach((v) => { v.hidden = v.dataset.view !== name; });
-  $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === name));
+  const tab = ['match', 'reunite'].includes(name) ? 'people' : name === 'panchang' ? 'today' : name;
+  $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo({ top: 0 });
   if (!profile && !['studio', 'match'].includes(name)) { if (META?.auth?.google) runWizard().then(route); else openOnboarding(); return; }
-  ({ today: renderToday, timing: renderTiming, match: renderMatch, reunite: renderReunite, kundli: renderKundli, panchang: renderPanchang, ask: renderAsk, studio: renderStudio })[name]();
+  ({ today: renderToday, timing: renderTiming, people: renderPeople, match: renderMatch, reunite: renderReunite, kundli: renderKundli, panchang: renderPanchang, ask: renderAsk, studio: renderStudio })[name]();
 }
 
 // ---------- onboarding ----------
@@ -1512,6 +1513,230 @@ async function getTimingBrief() {
     btn.disabled = false; btn.textContent = 'Get my timing brief';
     if (e.status === 402) openQuestionPack(); else toast(e.message);
   }
+}
+
+// ---------- THE PEOPLE VAULT ----------
+let vault = null; // { people, limit, relations }
+const peopleChats = {}; // person id → [{ q, a, followUps }] (this session only)
+const relIcon = (r) => vault?.relations?.[r]?.icon || META.people?.relations?.[r]?.icon || '✦';
+const relLabel = (r) => vault?.relations?.[r]?.label || META.people?.relations?.[r]?.label || r;
+const isoDay = (offset = 0) => fmtDate(Date.now() + offset * 86400000);
+
+async function renderPeople() {
+  const view = $('#view-people');
+  const id = new URLSearchParams(location.hash.split('?')[1] || '').get('id');
+  if (!META.auth?.google) {
+    view.innerHTML = `<div class="hero"><h1 class="shimmer">Your people</h1><p class="muted">Save your partner, crush, boss and family, and see what the sky is doing to each of them.</p></div>
+      <div class="card"><p>The People Vault opens soon. Until then you can check anyone instantly:</p>
+      <div class="btn-row"><a class="btn primary" href="#match">Check a match 💞</a><a class="btn" href="#reunite">Will we reunite? 🌗</a></div></div>`;
+    return;
+  }
+  if (!ME) {
+    view.innerHTML = `<div class="hero"><h1 class="shimmer">Your people</h1><p class="muted">Sign in to keep the people who matter in one private place.</p></div><div class="card"><button class="btn primary" id="pvSign">Sign in with Google</button></div>`;
+    $('#pvSign').onclick = async () => { await ensureSignedIn(); renderPeople(); };
+    return;
+  }
+  view.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div>';
+  try { vault = await api('/api/people'); } catch (e) { view.innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p></div>`; return; }
+  if (id) { const i = vault.people.findIndex((p) => p.id === id); if (i >= 0) return renderPerson(vault.people[i], i); }
+  track('people_view', String(vault.people.length));
+  const locked = (i) => vault.limit !== null && i >= vault.limit;
+  view.innerHTML = `
+  <div class="hero"><h1 class="shimmer">Your people</h1>
+    <p class="muted">Partner, crush, ex, boss, family. Your chart against theirs, and what <i>their</i> sky was doing on the day that matters.</p></div>
+  <div class="people-list">${vault.people.map((p, i) => {
+    const st = p.moonSign != null ? META.rashis[p.moonSign] : null;
+    return `<a class="card person-card ${locked(i) ? 'locked' : ''}" href="#people?id=${encodeURIComponent(p.id)}"><span class="pc-rel">${relIcon(p.relation)}</span>
+      <div><b>${esc(p.name)}</b><small>${esc(relLabel(p.relation))}${st ? ` · ${esc(st.name)}` : p.date ? ` · born ${esc(p.date.slice(0, 4))}` : ''}</small></div>${locked(i) ? '<span class="pill gold">🔒 Pass</span>' : '<span class="chev">›</span>'}</a>`;
+  }).join('')}
+  ${vault.people.length ? '' : '<div class="card empty-people"><p><b>Who is on your mind?</b></p><p class="muted small">Add one person free. Ask things like “Why did he go quiet yesterday?” or “Is Friday a good day to talk to my boss?”</p></div>'}</div>
+  <button class="btn primary" id="pvAdd" style="width:100%">＋ Add a person</button>
+  ${vault.limit !== null ? `<p class="small muted" style="text-align:center">Free accounts keep ${vault.limit} ${vault.limit === 1 ? 'person' : 'people'}. <a href="#" id="pvPass">The Astaara Pass unlocks everyone.</a></p>` : ''}
+  <div class="card-row">
+    <a class="card match-teaser" href="#match"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg><div><b>Quick match</b><small>Guna Milan with anyone, nothing saved</small></div></a>
+    <a class="card match-teaser reunite-teaser" href="#reunite"><span class="mt-icon" aria-hidden="true">🌗</span><div><b>Will we reunite?</b><small>An honest reading for an ex</small></div></a>
+  </div>`;
+  reveal(view);
+  $('#pvPass')?.addEventListener('click', (e) => { e.preventDefault(); openPaywall(); });
+  $('#pvAdd').onclick = () => {
+    if (vault.limit !== null && vault.people.length >= vault.limit) { track('people_limit'); toast(`Free accounts keep ${vault.limit} person. Unlock everyone with the Astaara Pass ✦`); openPaywall(); return; }
+    personForm();
+  };
+}
+
+/** Add or edit a person (in the shared sheet). */
+function personForm(existing = null) {
+  const dlg = $('#paywall');
+  const rels = vault?.relations || META.people.relations;
+  dlg.innerHTML = `<form id="pvForm" novalidate>
+    <h2>${existing ? `Edit ${esc(existing.name)}` : 'Add a person'}</h2>
+    <label>Who are they to you?<select name="rel">${Object.entries(rels).map(([k, r]) => `<option value="${k}" ${existing?.relation === k ? 'selected' : ''}>${r.icon} ${esc(r.label)}</option>`).join('')}</select></label>
+    ${personFields('v', 'Their details', existing?.name || '')}
+    <label>Notes <small class="muted">(optional, private: how you met, what's going on)</small><textarea name="notes" maxlength="300">${esc(existing?.notes || '')}</textarea></label>
+    <p class="small muted">Only add someone's birth details if you know them personally. They're kept private to your account and you can delete them anytime.</p>
+    <p class="error" id="pvErr" hidden></p>
+    <div class="btn-row"><button class="btn primary">${existing ? 'Save' : 'Add to my people'}</button><button type="button" class="btn" id="pvCancel">Cancel</button></div>
+  </form>`;
+  const f = $('#pvForm');
+  const box = $('[data-p="v"]', f);
+  const setMode = (m) => { $$('.mseg', box).forEach((x) => x.classList.toggle('active', x.dataset.pm === m)); $$('[data-pp]', box).forEach((pp) => { pp.hidden = pp.dataset.pp !== m; }); };
+  $$('.mseg', box).forEach((b) => { b.onclick = () => setMode(b.dataset.pm); });
+  if (existing?.date) { f.elements.vDate.value = existing.date; if (existing.timeKnown) f.elements.vTime.value = existing.time; }
+  else if (existing) { setMode('rashi'); f.elements.vSign.value = existing.moonSign; f.elements.vNak.value = existing.nakshatra; }
+  $('#pvCancel').onclick = () => dlg.close();
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const err = (m) => { $('#pvErr').textContent = m; $('#pvErr').hidden = false; };
+    const p = readPerson(f, 'v');
+    if (!p) return err('Add their birth date (or Rashi & star).');
+    if (!p.name) return err('Add their name.');
+    const body = { person: { ...p, relation: f.elements.rel.value, notes: f.elements.notes.value } };
+    try {
+      const r = existing ? await api(`/api/people/${encodeURIComponent(existing.id)}`, { method: 'PUT', body }) : await api('/api/people', { method: 'POST', body });
+      if (!existing) track('people_add', r.person.relation);
+      dlg.close();
+      location.hash = `#people?id=${encodeURIComponent(r.person.id)}`;
+      if (existing) renderPeople();
+    } catch (e2) { if (e2.status === 402) { dlg.close(); openPaywall(); } else err(e2.message); }
+  };
+  if (!dlg.open) dlg.showModal();
+}
+
+async function renderPerson(p, index) {
+  const view = $('#view-people');
+  const locked = vault.limit !== null && index >= vault.limit;
+  if (locked) {
+    view.innerHTML = `<a class="back" href="#people">‹ Your people</a><div class="card" style="text-align:center"><h2>${esc(p.name)}</h2><p class="muted">Free accounts keep ${vault.limit} person. Unlock ${esc(p.name)} and everyone else with the Astaara Pass.</p><button class="btn primary" id="pvUnlock">Unlock everyone ✦</button></div>`;
+    $('#pvUnlock').onclick = openPaywall;
+    return;
+  }
+  const state = { date: isoDay(-1) };
+  view.innerHTML = `
+  <a class="back" href="#people">‹ Your people</a>
+  <div class="hero person-hero"><span class="ph-rel">${relIcon(p.relation)}</span><h1 class="shimmer">${esc(p.name)}</h1><p class="muted" id="pvSub">${esc(relLabel(p.relation))}</p></div>
+  <div id="pvBond"><div class="skeleton"></div></div>
+  <div class="card">
+    <div class="eyebrow">${esc(p.name)}'s sky on</div>
+    <div class="seg" id="pvDays"><button class="mseg active" data-d="-1">Yesterday</button><button class="mseg" data-d="0">Today</button><button class="mseg" data-d="1">Tomorrow</button><label class="mseg pv-pick">📅<input type="date" id="pvDate" aria-label="Pick a day"></label></div>
+    <div id="pvSky"><div class="skeleton"></div></div>
+  </div>
+  <div class="card re-locked">
+    <div class="eyebrow">Ask about ${esc(p.name)}</div>
+    <div class="qa" id="pvQa">${(peopleChats[p.id] || []).map((h) => `<div class="bubble q">${esc(h.q)}</div><div class="bubble a">${esc(h.a)}</div>`).join('')}</div>
+    <div class="chips" id="pvChips" style="flex-wrap:wrap;overflow:visible">${suggestedFor(p).map((q) => `<button class="chip" data-pq="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+    <label>Your question<textarea id="pvQ" maxlength="600" placeholder="e.g. Why did ${esc(p.name)} go quiet yesterday?"></textarea></label>
+    <div class="shot-row"><label class="btn small shot-btn">📎 Add a chat screenshot<input type="file" id="pvShot" accept="image/*" hidden></label><span id="pvShotPrev"></span></div>
+    <p class="small muted">Screenshots are read once to answer you and never stored.</p>
+    ${META.aiEnabled ? `<button class="btn primary pw-pay" id="pvAsk">Ask ✦</button><p class="small muted" style="text-align:center" id="pvCost"></p>` : '<p class="small muted">Readings about your people are coming soon.</p>'}
+  </div>
+  <div class="btn-row" style="justify-content:center"><button class="btn small" id="pvEdit">Edit ${esc(p.name)}</button><button class="btn small" id="pvDel">Remove</button></div>`;
+  reveal(view);
+
+  const loadSky = async () => {
+    $('#pvSky').innerHTML = '<div class="skeleton"></div>';
+    try {
+      const s = await api(`/api/people/${encodeURIComponent(p.id)}/snapshot`, { method: 'POST', body: requestBody({ date: state.date }) });
+      track('people_snapshot', p.relation);
+      if (!$('#pvBond .bond-card')) drawBond(s, p);
+      $('#pvSub').textContent = `${relLabel(p.relation)} · ${s.person.rashi} Moon · ${s.person.nakshatra}${s.person.uncertain ? ' (approx.)' : ''}`;
+      const t = s.theirs;
+      $('#pvSky').innerHTML = `
+        <div class="sky-dual">
+          <div class="sky-col"><small>${esc(p.name)}</small>${pRing(t.overall)}<em class="ring-cap">day score / 100</em><p class="small">${esc(t.headline)}</p></div>
+          <div class="sky-col"><small>You</small>${pRing(s.mine.overall)}<em class="ring-cap">day score / 100</em><p class="small">${esc(s.mine.headline)}</p></div>
+        </div>
+        ${s.signals.length ? `<ul class="list small">${s.signals.map((x) => `<li data-icon="✦">${esc(x)}</li>`).join('')}</ul>` : `<p class="small muted">A steady day for ${esc(p.name)}: their Moon sits in their ${ordinal(t.moonHouse)}, with nothing unusual pulling at them.</p>`}`;
+      requestAnimationFrame(() => $$('#pvSky .p-arc').forEach((a) => { a.style.strokeDashoffset = a.dataset.target; }));
+    } catch (e) { $('#pvSky').innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+  };
+  $$('#pvDays [data-d]').forEach((b) => { b.onclick = () => { state.date = isoDay(Number(b.dataset.d)); $$('#pvDays .mseg').forEach((x) => x.classList.toggle('active', x === b)); loadSky(); }; });
+  $('#pvDate').onchange = (e) => { if (!e.target.value) return; state.date = e.target.value; $$('#pvDays .mseg').forEach((x) => x.classList.toggle('active', x.classList.contains('pv-pick'))); loadSky(); };
+  loadSky();
+
+  let shot = null;
+  $('#pvShot').onchange = async (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    try { shot = await shrinkImage(file); $('#pvShotPrev').innerHTML = `<img src="${shot}" alt="Screenshot to send" class="shot-thumb"><button class="chip" id="pvShotX">✕</button>`; $('#pvShotX').onclick = () => { shot = null; $('#pvShotPrev').innerHTML = ''; $('#pvShot').value = ''; }; }
+    catch { toast('That image could not be opened.'); }
+  };
+  const cost = () => { const el = $('#pvCost'); if (el) el.textContent = askState.premium ? 'Included in your Astaara Pass' : askState.credits > 0 ? `Uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'Free: your first question' : `1 question · ₹${META.ask?.packPrice} for ${META.ask?.packSize}`; };
+  refreshAskBalance().then(cost);
+  const wireChips = () => $$('[data-pq]', view).forEach((b) => { b.onclick = () => { $('#pvQ').value = b.dataset.pq; $('#pvQ').focus(); }; });
+  wireChips();
+  $('#pvAsk')?.addEventListener('click', async () => {
+    const q = $('#pvQ').value.trim(); if (q.length < 3) { $('#pvQ').focus(); return; }
+    const btn = $('#pvAsk'); btn.disabled = true; btn.textContent = `Reading ${p.name}'s sky…`;
+    const qa = $('#pvQa');
+    qa.insertAdjacentHTML('beforeend', `<div class="bubble q">${esc(q)}${shot ? ' 📎' : ''}</div><div class="bubble a" id="pvPending">✦ ✦ ✦</div>`);
+    const hist = peopleChats[p.id] || [];
+    try {
+      const r = await api(`/api/people/${encodeURIComponent(p.id)}/ask`, { method: 'POST', body: requestBody({ question: q, date: state.date, image: shot || undefined, deviceId: deviceId(), history: hist.slice(-3).map(({ q: qq, a }) => ({ q: qq, a })) }) });
+      track('people_ask', shot ? 'image' : p.relation);
+      $('#pvPending').textContent = r.answer; $('#pvPending').removeAttribute('id');
+      peopleChats[p.id] = [...hist, { q, a: r.answer, followUps: r.followUps }].slice(-10);
+      askState = { premium: r.premium, credits: r.credits, free: r.free }; cost();
+      if (r.followUps?.length) { $('#pvChips').innerHTML = r.followUps.map((f) => `<button class="chip next" data-pq="${esc(f)}">${esc(f)} →</button>`).join(''); wireChips(); }
+      $('#pvQ').value = ''; shot = null; $('#pvShotPrev').innerHTML = ''; $('#pvShot').value = '';
+      if (!r.premium && r.credits === 0 && r.free === 0 && META.ask?.packs) setTimeout(() => toast(`There's more to ${p.name}'s story. ${META.ask.packSize} questions are ₹${META.ask.packPrice}.`), 1500);
+    } catch (e) {
+      $('#pvPending').textContent = e.message; $('#pvPending').removeAttribute('id');
+      if (e.status === 402) { qa.lastElementChild.remove(); qa.lastElementChild.remove(); if (e.data?.needPass) openPaywall(); else openQuestionPack(); }
+    }
+    btn.disabled = false; btn.textContent = 'Ask ✦';
+  });
+  $('#pvEdit').onclick = () => personForm(p);
+  $('#pvDel').onclick = async () => {
+    if (!confirm(`Remove ${p.name} from your people?`)) return;
+    try { await api(`/api/people/${encodeURIComponent(p.id)}`, { method: 'DELETE' }); delete peopleChats[p.id]; location.hash = '#people'; } catch (e) { toast(e.message); }
+  };
+}
+
+function drawBond(s, p) {
+  const b = s.bond;
+  const pct = Math.round((b.score / b.max) * 100);
+  $('#pvBond').innerHTML = `<div class="card glow bond-card">
+    <div class="bond-top">${pRing(pct, `${pct}%`)}<div><div class="eyebrow">${b.kind === 'romantic' ? 'Guna Milan' : 'Working chemistry'}</div><h2>${b.score}<small>/${b.max}</small></h2><p class="verdict-line">${esc(b.verdict)}</p></div></div>
+    <div class="koota-mini">${b.kootas.map((k) => `<div><span>${esc(k.name)}</span><i><b style="width:${Math.round((k.score / k.max) * 100)}%"></b></i><em>${k.score}/${k.max}</em></div>`).join('')}</div>
+    ${b.doshas?.length ? `<p class="small muted">⚠ ${b.doshas.map((d) => esc(d.cancelled ? `${d.name} (cancelled)` : d.name)).join(' · ')}</p>` : ''}
+  </div>`;
+  requestAnimationFrame(() => $$('#pvBond .p-arc').forEach((a) => { a.style.strokeDashoffset = a.dataset.target; }));
+}
+
+function suggestedFor(p) {
+  const n = p.name;
+  return ({
+    partner: [`Why is ${n} distant lately?`, `Best day this week for a serious talk with ${n}?`, `What does ${n} need from me right now?`],
+    spouse: [`Why are ${n} and I fighting more?`, `How do I support ${n} this month?`, `Best time for a big family decision?`],
+    crush: [`Does ${n} feel the same way?`, `When should I text ${n}?`, `Why did ${n} go quiet yesterday?`],
+    ex: [`Why did ${n} reach out now?`, `Is it worth replying to ${n}?`, `What was the real pattern between us?`],
+    boss: [`Best day to ask ${n} for a raise?`, `Why was ${n} so harsh yesterday?`, `How do I win ${n}'s trust?`],
+    colleague: [`Why is ${n} competitive with me?`, `How do I work better with ${n}?`, `Best day to raise an issue with ${n}?`],
+    business: [`Can I trust ${n} with money?`, `Best week to sign with ${n}?`, `Where will ${n} and I clash?`],
+    family: [`Why is ${n} upset with me?`, `How do I bring up something hard with ${n}?`, `What is ${n} going through this month?`],
+    friend: [`Why has ${n} pulled away?`, `Is ${n} a true friend?`, `What does ${n} need from me now?`],
+  }[p.relation] || [`What is ${n} going through right now?`]);
+}
+
+/** Shrinks a screenshot on the phone before upload: max 1280 px, JPEG. */
+function shrinkImage(file, max = 1280) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      resolve(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = reject;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+function pRing(score, label = String(score)) {
+  const r = 30; const c = 2 * Math.PI * r;
+  return `<div class="p-ring"><svg width="76" height="76" viewBox="0 0 76 76"><defs><linearGradient id="prg" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#7a5418"/><stop offset=".45" stop-color="#f6e2a6"/><stop offset="1" stop-color="#c9993f"/></linearGradient></defs><circle cx="38" cy="38" r="${r}" stroke="rgba(255,255,255,.08)" stroke-width="7" fill="none"/>
+    <circle cx="38" cy="38" r="${r}" stroke="url(#prg)" stroke-width="7" fill="none" stroke-linecap="round" class="p-arc" stroke-dasharray="${c}" stroke-dashoffset="${c}" data-target="${c * (1 - Math.max(0, Math.min(100, score)) / 100)}"/></svg><b>${esc(label)}</b></div>`;
 }
 
 // ---------- ASTAARA PASS (paywall) ----------

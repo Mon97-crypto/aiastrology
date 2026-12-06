@@ -965,3 +965,48 @@ dialog.login { max-width: 440px; text-align: center; }
 @media (max-width: 400px) { .risk-card { flex-direction: column; text-align: center; } }
 .date-link { display: block; color: var(--muted); text-decoration: none; }
 .date-link:hover { color: var(--gold-light); }
+
+/* People Vault */
+.people-list { display: grid; gap: 10px; margin-bottom: 12px; }
+.person-card { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); margin: 0; }
+.person-card > div { flex: 1; min-width: 0; }
+.person-card b { display: block; font-size: 1.05rem; }
+.person-card small { color: var(--muted); }
+.person-card.locked { opacity: .7; }
+.pc-rel, .ph-rel { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 50%; font-size: 1.3rem; background: radial-gradient(circle at 35% 30%, rgba(246, 226, 166, .28), rgba(217, 180, 100, .06)); border: 1px solid rgba(217, 180, 100, .45); }
+.ph-rel { margin: 0 auto 6px; width: 58px; height: 58px; font-size: 1.7rem; }
+.chev { color: var(--gold); font-size: 1.5rem; }
+.card-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.card-row .match-teaser { margin: 0; }
+.back { display: inline-block; color: var(--gold-light); text-decoration: none; margin: 4px 0 6px; font-size: .9rem; }
+.bond-top { display: flex; gap: 16px; align-items: center; }
+.bond-top h2 { margin: 2px 0; font-size: 2rem; }
+.bond-top h2 small { font-size: 1rem; color: var(--muted); }
+.verdict-line { margin: 0; color: var(--gold-light); }
+.koota-mini { display: grid; gap: 6px; margin-top: 12px; }
+.koota-mini div { display: grid; grid-template-columns: 7.5em 1fr 3em; gap: 8px; align-items: center; font-size: .8rem; }
+.koota-mini i { height: 6px; border-radius: 9px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.koota-mini i b { display: block; height: 100%; background: linear-gradient(90deg, #a87a2a, #f2d58c); border-radius: 9px; }
+.koota-mini em { font-style: normal; color: var(--muted); text-align: right; }
+.p-ring { position: relative; width: 76px; height: 76px; flex: none; }
+.p-ring svg { transform: rotate(-90deg); }
+.p-ring .p-arc { transition: stroke-dashoffset 1.2s cubic-bezier(.2, .8, .2, 1); }
+.p-ring b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 1.05rem var(--sans); color: var(--ivory); }
+.sky-dual { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+.sky-col { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 10px 8px; border-radius: 14px; background: rgba(255, 255, 255, .03); border: 1px solid var(--line); }
+.sky-col > small { color: var(--gold-light); font-weight: 600; }
+.sky-col p { margin: 4px 0 0; }
+#pvDays { flex-wrap: wrap; }
+.pv-pick { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+.pv-pick input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.shot-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0; }
+.shot-btn { cursor: pointer; }
+.shot-thumb { height: 56px; border-radius: 8px; border: 1px solid var(--line); vertical-align: middle; }
+#pvShotPrev { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 380px) { .card-row { grid-template-columns: 1fr; } .koota-mini div { grid-template-columns: 6.5em 1fr 2.8em; } }
+.card-row .match-teaser { flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px; }
+.card-row .match-teaser b { font-size: 1.05rem; line-height: 1.2; }
+.card-row .match-teaser small { line-height: 1.35; }
+#pvDays { display: grid; grid-template-columns: 1fr 1fr 1fr auto; }
+#pvDays .mseg { padding-left: 6px; padding-right: 6px; }
+.ring-cap { font-style: normal; font-size: .68rem; color: var(--muted); letter-spacing: .04em; }

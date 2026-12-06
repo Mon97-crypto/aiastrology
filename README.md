@@ -72,6 +72,15 @@ Tests (`npm test`) check the engine against real almanac dates: the Ram Mandir m
 
 Payments are one-time, with no auto-debit. **UroPay** (`lib/uropay.js`) takes UPI straight to your bank: a UPI link or QR code, then the customer's 12-digit UTR, confirmed by UroPay's companion app or a signed webhook. Razorpay remains as an alternative. The paywall switches on when `UROPAY_API_KEY` + `UROPAY_SECRET` (or the Razorpay keys) are set. A pass can be restored with email plus UTR (or Razorpay payment ID). **See [DEPLOY.md](DEPLOY.md) for hosting, domain and Razorpay activation.** Policy pages are at `/legal.html`; fill in your details before going live.
 
+## People Vault 👥
+
+Saved people for partner, crush, ex, spouse, boss, colleague, business partner, family and friends (`lib/people.js`, routes under `/api/people`). It needs Google sign-in, because people are stored with the account (hash `people:<userId>`).
+
+- **Free per person:** the bond between you and them (full Guna Milan for romantic relations, and Graha Maitri, Gana and Tara "working chemistry" for everyone else). Plus *their* sky on yesterday, today, tomorrow or any date: their Moon house, Chandrashtama, tara and Sade Sati, next to yours. This answers "why was he distant yesterday?" from his chart, not yours.
+- **Ask about them:** costs one question (pass, pack or the free one). It can include a chat or dating-profile screenshot, which the phone shrinks to 1280 px JPEG, Claude reads once, and is never stored. The chosen persona answers, and the answer ends with follow-ups about that person.
+- **Paywall hook:** free accounts keep 1 person (`FREE_PEOPLE`). The Astaara Pass unlocks unlimited people. If a pass lapses, everyone past the first is locked, not deleted.
+- **Tab bar:** Today · Timing · People · Ask · Kundli. Match and "Will we reunite?" open from People.
+
 ## Match 💞 (Guna Milan)
 
 `lib/match.js` computes the classical **Ashtakoota Guna Milan** (36 points) from both Moon signs and birth stars:

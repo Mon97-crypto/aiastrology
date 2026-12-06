@@ -5,7 +5,8 @@ import crypto from 'node:crypto';
 import { RASHIS, NAKSHATRAS, INDIAN_CITIES, PLANETS, MAHADASHA_THEMES } from './lib/knowledge.js';
 import { birthChart, panchang, currentDasha, westernSunSign, signIndex, siderealLongitude, fromLocal, localParts } from './lib/vedic.js';
 import { dailyReading, summarisePanchang } from './lib/horoscope.js';
-import { aiEnabled, narrate, answerQuestion, matchReading, reunionStory, timingBrief } from './lib/ai.js';
+import { aiEnabled, narrate, answerQuestion, matchReading, reunionStory, timingBrief, synastryAnswer } from './lib/ai.js';
+import * as people from './lib/people.js';
 import { gunaMilan, personFrom, describe } from './lib/match.js';
 import { reunionReading } from './lib/reunite.js';
 import { cosmicCalendar, DECISIONS } from './lib/timing.js';
@@ -22,7 +23,11 @@ import * as notify from './lib/notify.js';
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1); // behind Render/Railway/Cloudflare: use the real client IP for rate limits
-app.use(express.json({ limit: '100kb' }));
+// Small JSON bodies everywhere, except the People Vault chat, which may carry one shrunken
+// screenshot (the phone resizes it first; Vercel's own request limit is 4.5 MB).
+const smallJson = express.json({ limit: '100kb' });
+const imageJson = express.json({ limit: '4mb' });
+app.use((req, res, next) => (/^\/api\/people\/[^/]+\/ask$/.test(req.path) ? imageJson : smallJson)(req, res, next));
 
 // Shared secrets (pass signing, notification keys) load once per server instance before any request.
 // Started on the first request, and retried on the next one if it fails (e.g. the database
@@ -158,6 +163,7 @@ app.get('/api/meta', (_req, res) => {
     auth: { google: accounts.loginEnabled() ? accounts.googleClientId() : null },
     pass: { enabled: pay.paywallEnabled(), price: pay.PRICE_PAISE / 100, days: pay.PASS_DAYS, provider: pay.provider() },
     ask: { packs: aiEnabled() && pay.provider() === 'uropay' && pay.paywallEnabled(), packPrice: credits.PACK_PRICE_PAISE / 100, packSize: credits.PACK_SIZE, freeQuestions: credits.FREE_QUESTIONS },
+    people: { freeLimit: people.MAX_FREE_PEOPLE, relations: people.RELATIONS },
     push: { enabled: notify.pushEnabled(), key: notify.pushEnabled() ? notify.publicKey() : null },
     rashis: RASHIS, nakshatras: NAKSHATRAS.map((n) => ({ name: n.name, lord: n.lord })),
     cities: INDIAN_CITIES, planets: PLANETS,
@@ -427,6 +433,94 @@ app.delete('/api/me', async (req, res) => {
   await kvCmd('HDEL', 'users', req.user.id);
   await kvCmd('DEL', `people:${req.user.id}`);
   res.json({ ok: true });
+});
+
+// ---------- The People Vault (saved people + synastry chat) ----------
+// Needs a signed-in account. Free accounts keep MAX_FREE_PEOPLE people; the Astaara Pass
+// unlocks unlimited people. Chat screenshots are sent straight to Claude and never stored.
+const hasPass = (req) => !pay.paywallEnabled() || isPremium(req);
+const needAccount = (req, res) => { if (req.user) return false; bad(res, 'Sign in to use your People Vault.', 401); return true; };
+const passLimit = () => res402(`Free accounts keep ${people.MAX_FREE_PEOPLE} ${people.MAX_FREE_PEOPLE === 1 ? 'person' : 'people'}. The Astaara Pass unlocks unlimited people and dynamic readings for everyone in your life.`);
+const res402 = (error) => ({ status: 402, body: { error, needPass: true } });
+/** Free accounts can only use their first N people (by when they were added). */
+async function personFor(req, res) {
+  const list = await people.list(req.user.id);
+  const i = list.findIndex((p) => p.id === req.params.id);
+  if (i < 0) { bad(res, 'That person is not in your vault any more.', 404); return null; }
+  if (i >= people.MAX_FREE_PEOPLE && !hasPass(req)) { const r = passLimit(); res.status(r.status).json(r.body); return null; }
+  return list[i];
+}
+const meInputOf = (body) => (body.birth?.date ? { date: body.birth.date, time: body.birth.time, timeKnown: body.birth.timeKnown, tz: body.birth.tz } : { moonSign: body.moonSign, nakshatra: body.nakshatra });
+
+app.get('/api/people', async (req, res) => {
+  if (needAccount(req, res)) return;
+  res.json({ people: await people.list(req.user.id), limit: hasPass(req) ? null : people.MAX_FREE_PEOPLE, relations: people.RELATIONS });
+});
+
+app.post('/api/people', async (req, res) => {
+  if (needAccount(req, res)) return;
+  const { person, error } = people.cleanPerson(req.body?.person);
+  if (error) return bad(res, error);
+  if (!hasPass(req) && (await people.count(req.user.id)) >= people.MAX_FREE_PEOPLE) { const r = passLimit(); return res.status(r.status).json(r.body); }
+  try { res.json({ person: await people.save(req.user.id, person) }); } catch (err) { bad(res, err.message); }
+});
+
+app.put('/api/people/:id', async (req, res) => {
+  if (needAccount(req, res)) return;
+  if (!(await people.get(req.user.id, req.params.id))) return bad(res, 'That person is not in your vault any more.', 404);
+  const { person, error } = people.cleanPerson(req.body?.person, req.params.id);
+  if (error) return bad(res, error);
+  res.json({ person: await people.save(req.user.id, person) });
+});
+
+app.delete('/api/people/:id', async (req, res) => {
+  if (needAccount(req, res)) return;
+  await people.remove(req.user.id, req.params.id);
+  res.json({ ok: true });
+});
+
+// Free: compatibility plus both skies on a chosen day.
+app.post('/api/people/:id/snapshot', async (req, res) => {
+  if (needAccount(req, res)) return;
+  const person = await personFor(req, res);
+  if (!person) return;
+  try {
+    const date = DATE_RE.test(req.body.date || '') ? req.body.date : null;
+    res.json(people.snapshot(meInputOf(req.body), person, { place: parsePlace(req.body.place), date }));
+  } catch (err) { bad(res, err.message); }
+});
+
+// Paid: ask about this person ("Why did he withdraw yesterday?"), optionally with a chat screenshot.
+const IMAGE_RE = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/;
+app.post('/api/people/:id/ask', async (req, res) => {
+  if (needAccount(req, res)) return;
+  if (!aiEnabled()) return bad(res, 'Readings about your people are not switched on yet.', 503);
+  const question = String(req.body.question || '').trim().slice(0, 600);
+  if (question.length < 3) return bad(res, 'Ask a question first.');
+  let image = null;
+  if (req.body.image) {
+    const m = IMAGE_RE.exec(String(req.body.image));
+    if (!m || m[2].length > 3_500_000) return bad(res, 'That screenshot could not be read. Try a smaller one.');
+    image = { mediaType: `image/${m[1]}`, data: m[2] };
+  }
+  const person = await personFor(req, res);
+  if (!person) return;
+  let snap;
+  try { snap = people.snapshot(meInputOf(req.body), person, { place: parsePlace(req.body.place), date: DATE_RE.test(req.body.date || '') ? req.body.date : null }); }
+  catch (err) { return bad(res, err.message); }
+  const charge = await chargeQuestion(req, res);
+  if (!charge) return;
+  const history = (Array.isArray(req.body.history) ? req.body.history : []).slice(-3)
+    .map((h) => ({ q: String(h?.q || '').slice(0, 500), a: String(h?.a || '').slice(0, 1500) })).filter((h) => h.q && h.a);
+  try {
+    const result = await synastryAnswer(question, {
+      snapshot: { ...snap, bond: { ...snap.bond, kootas: snap.bond.kootas.map((k) => [k.name, k.score, k.max, k.detail]) } },
+      myChart: people.chartSummary(req.body.birth), theirChart: people.chartSummary(person), notes: person.notes,
+      image, history, lang: LANGS.includes(req.body.lang) ? req.body.lang : 'english', name: String(req.body.name || '').slice(0, 40), persona: personaOf(req),
+    });
+    if (!result) { await charge.refund(); return bad(res, 'Astaara could not answer right now — your question was not used. Try again in a moment.', 502); }
+    res.json({ ...result, paidWith: charge.paidWith, ...(await askStatus(req, charge.wallet)) });
+  } catch (err) { await charge.refund(); bad(res, err.message); }
 });
 
 // ---------- Studio login (private growth dashboard) ----------
