@@ -1,6 +1,6 @@
 // Astaara client — vanilla JS, no build step.
 import { initCosmos, burst, surge, yantra, portal, reveal, countUp } from './cosmos.js';
-import { startTanpura, stopTanpura, tanpuraOn, currentRaga } from './sound.js';
+import { startMusic, stopMusic, musicOn, currentRaga } from './sound.js';
 import { initLux, ornaments } from './lux.js';
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -2921,9 +2921,9 @@ async function renderAnalytics(auth) {
 // ---------- boot ----------
 function syncSoundBtn() {
   const b = $('#soundBtn');
-  b.classList.toggle('on', tanpuraOn());
-  b.setAttribute('aria-pressed', String(tanpuraOn()));
-  b.title = tanpuraOn() ? `Mute the music · Raga ${currentRaga()}` : 'Play the background music';
+  b.classList.toggle('on', musicOn());
+  b.setAttribute('aria-pressed', String(musicOn()));
+  b.title = musicOn() ? `Mute the music · Raga ${currentRaga()}` : 'Play the background music';
 }
 const soundPref = () => store.get('sound', true);
 
@@ -2931,13 +2931,13 @@ async function boot() {
   initCosmos();
   initLux();
   $('.portal')?.insertAdjacentHTML('beforeend', ornaments());
-  const gate = portal(() => { if (soundPref()) { startTanpura(); syncSoundBtn(); } });
+  const gate = portal(() => { if (soundPref()) { startMusic(); syncSoundBtn(); } });
   $('#soundBtn').onclick = () => {
-    if (tanpuraOn()) { stopTanpura(); store.set('sound', false); } else { startTanpura(); store.set('sound', true); toast(`🎶 Raga ${currentRaga()}, the raga of this hour`); }
+    if (musicOn()) { stopMusic(); store.set('sound', false); } else { startMusic(); store.set('sound', true); toast(`🎶 Bansuri in Raga ${currentRaga()}, the raga of this hour`); }
     syncSoundBtn();
   };
   // Returning in the same session (no portal): begin the drone on the first touch.
-  addEventListener('pointerdown', () => { if (soundPref() && !tanpuraOn()) { startTanpura(); syncSoundBtn(); } }, { once: true });
+  addEventListener('pointerdown', () => { if (soundPref() && !musicOn()) { startMusic(); syncSoundBtn(); } }, { once: true });
   try { META = await api('/api/meta'); } catch (e) {
     const why = e.status === 404 ? 'The server part of Astaara is not running (the API returned 404).' : e.message;
     document.querySelector('main').insertAdjacentHTML('afterbegin', `<div class="card" style="text-align:center"><h2>Astaara could not start</h2><p class="error">${esc(why)}</p><p class="small muted">If you run this site, open <a href="/api/health">/api/health</a> to see what is wrong.</p><button class="btn primary" onclick="location.reload()">Try again</button></div>`);
