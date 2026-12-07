@@ -9,6 +9,8 @@ import { aiEnabled, narrate, answerQuestion, matchReading, reunionStory, timingB
 import * as people from './lib/people.js';
 import { aboutFrom, pulse as peoplePulse } from './lib/bestie.js';
 import { secretFor } from './lib/secret.js';
+import { premiumChart, premiumTeaser } from './lib/premium.js';
+import { yearForecast, yearTeaser } from './lib/year.js';
 import { gunaMilan, personFrom, describe } from './lib/match.js';
 import { reunionReading } from './lib/reunite.js';
 import { cosmicCalendar, DECISIONS } from './lib/timing.js';
@@ -347,6 +349,26 @@ app.post('/api/timing/brief', async (req, res) => {
     if (!brief) { await charge.refund(); return bad(res, 'Astaara could not write your brief right now — your question was not used. Try again in a moment.', 502); }
     res.json({ ...brief, paidWith: charge.paidWith, ...(await askStatus(req, charge.wallet)) });
   } catch (err) { await charge.refund(); bad(res, err.message); }
+});
+
+// ---------- The premium birth chart (Astaara Pass) ----------
+// Navamsa, soul planet, yogas, planet strength and all twelve houses. Free users get the real
+// counts (how many yogas, how many rare) but not what they are.
+app.post('/api/chart/premium', (req, res) => {
+  const birth = parseBirth(req.body);
+  if (!birth) return bad(res, 'Add your birth date, time and place first.');
+  try {
+    const full = premiumChart(birthChart(birth));
+    res.json(isPremium(req) ? full : premiumTeaser(full));
+  } catch (err) { bad(res, err.message); }
+});
+
+// ---------- Your 2027: a year forecast for each Moon sign ----------
+app.get('/api/year/:sign', (req, res) => {
+  const sign = Number(req.params.sign);
+  if (!Number.isInteger(sign) || sign < 0 || sign > 11) return bad(res, 'Choose a sign.');
+  const f = yearForecast(sign, 2027);
+  res.json(isPremium(req) ? f : yearTeaser(f));
 });
 
 // ---------- The Secret: 90 affirmations and the 21-day 3·6·9 ritual (Astaara Pass) ----------

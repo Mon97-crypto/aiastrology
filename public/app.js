@@ -142,7 +142,7 @@ function updateStreak() {
 }
 
 // ---------- router ----------
-const VIEWS = ['today', 'timing', 'people', 'match', 'reunite', 'kundli', 'panchang', 'ask', 'secret', 'studio'];
+const VIEWS = ['today', 'timing', 'people', 'match', 'reunite', 'kundli', 'panchang', 'ask', 'secret', 'year', 'studio'];
 let currentView = null;
 function route() {
   const raw = location.hash.slice(1).split('?')[0];
@@ -150,11 +150,11 @@ function route() {
   if (currentView && currentView !== name) surge();
   currentView = name;
   $$('.view').forEach((v) => { v.hidden = v.dataset.view !== name; });
-  const tab = ['match', 'reunite'].includes(name) ? 'people' : name === 'panchang' ? 'today' : name;
+  const tab = ['match', 'reunite'].includes(name) ? 'people' : name === 'panchang' ? 'today' : name === 'year' ? 'kundli' : name;
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo({ top: 0 });
   if (!profile && !['studio', 'match'].includes(name)) { if (META?.auth?.google) runWizard().then(route); else openOnboarding(); return; }
-  ({ today: renderToday, timing: renderTiming, people: renderPeople, secret: renderSecret, match: renderMatch, reunite: renderReunite, kundli: renderKundli, panchang: renderPanchang, ask: renderAsk, studio: renderStudio })[name]();
+  ({ today: renderToday, timing: renderTiming, people: renderPeople, secret: renderSecret, year: renderYear, match: renderMatch, reunite: renderReunite, kundli: renderKundli, panchang: renderPanchang, ask: renderAsk, studio: renderStudio })[name]();
 }
 
 // ---------- scroll polish: gold progress line, calmer top bar, the sky drifting away ----------
@@ -644,6 +644,7 @@ function drawToday() {
   <div class="invites" role="list">
     <a class="invite timing-invite" role="listitem" href="#timing"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/></svg><b>Planning something big?</b><small>Go / no-go dates for jobs, deals, dates and travel</small><span class="inv-go">Open calendar →</span></a>
     <a class="invite reunite-invite" role="listitem" href="#reunite"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.5" cy="12" r="5.5"/><circle cx="15.5" cy="12" r="5.5" stroke-dasharray="3 2"/></svg><b>Will my ex come back?</b><small>An honest reading from both charts</small><span class="inv-go">Read it →</span></a>
+    <a class="invite year-invite" role="listitem" href="#year"><span class="yi-num" aria-hidden="true">2027</span><b>Your year ahead</b><small>Your best months for love, career and money</small><span class="inv-go">See my 2027</span></a>
     <a class="invite secret-invite" role="listitem" href="#secret"><span class="mt-icon sx-inv-icon" aria-hidden="true">🗝️</span><b>The Secret</b><small>90 affirmations · the 21-day 3·6·9 ritual</small><span class="inv-go">Open →</span></a>
     <a class="invite match-invite" role="listitem" href="#match"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg><b>Check your match</b><small>Guna Milan with anyone, out of 36</small><span class="inv-go">Check now →</span></a>
   </div>
@@ -1688,6 +1689,179 @@ function personalSuggestions() {
   return [...new Set(out)].slice(0, 4);
 }
 
+// ---------- THE PREMIUM BIRTH CHART (Astaara Pass) ----------
+const PLANET_GLYPH = { Sun: '☉', Moon: '☽', Mars: '♂', Mercury: '☿', Jupiter: '♃', Venus: '♀', Saturn: '♄', Rahu: '☊', Ketu: '☋' };
+
+function medallion(glyph, planet) {
+  const col = PCOL[planet] || '#f3d999';
+  return `<div class="medal" aria-hidden="true"><svg viewBox="0 0 220 220">
+    <defs><radialGradient id="mdG" cx=".5" cy=".42" r=".6"><stop offset="0" stop-color="${col}" stop-opacity=".55"/><stop offset=".55" stop-color="#3a2868" stop-opacity=".9"/><stop offset="1" stop-color="#140f30"/></radialGradient></defs>
+    <circle cx="110" cy="110" r="104" fill="none" stroke="#e6b85c" stroke-opacity=".35" stroke-dasharray="1 5"/>
+    <circle cx="110" cy="110" r="92" fill="none" stroke="#e6b85c" stroke-width="1.4"/>
+    <circle cx="110" cy="110" r="78" fill="url(#mdG)" stroke="#f3d999" stroke-opacity=".6"/>
+    ${Array.from({ length: 12 }, (_, i) => { const a = (i * Math.PI) / 6; return `<circle cx="${110 + 98 * Math.cos(a)}" cy="${110 + 98 * Math.sin(a)}" r="2.2" fill="#e6b85c"/>`; }).join('')}
+  </svg><span class="medal-glyph">${glyph}</span></div>`;
+}
+
+async function premiumKundli(c) {
+  const box = $('#pkBox'); if (!box) return;
+  let p;
+  try { p = await api('/api/chart/premium', { method: 'POST', body: profile.birth }); } catch (e) { box.innerHTML = ''; return; }
+  track('premium_chart_view', p.locked ? 'locked' : 'pass');
+  if (p.locked) {
+    box.innerHTML = `<section class="card glow pk-lock">
+      ${medallion('?', 'Sun')}
+      <h2 class="pk-lock-h">Your chart holds ${p.yogaCount} yoga${p.yogaCount === 1 ? '' : 's'}${p.rareCount ? `, and ${p.rareCount} of them ${p.rareCount === 1 ? 'is' : 'are'} rare` : ''}.</h2>
+      <p class="muted">We found them in your birth chart using the classical rules of Parashara. Unlock your premium chart to see which ones you were born with and what they promise.</p>
+      <ul class="pk-blur" aria-hidden="true">${Array.from({ length: Math.min(4, Math.max(2, p.yogaCount)) }, (_, i) => `<li><i class="gem-dot ${i < p.rareCount ? 'rare' : ''}"></i><span>${['Rajadhiraja Yoga', 'Mahalakshmi Yoga', 'Hamsa Prabha Yoga', 'Shubha Kartari'][i]}</span></li>`).join('')}</ul>
+      <p class="pk-includes">Also inside: your soul planet, your Navamsa (D9) chart${p.vargottama ? ` with ${p.vargottama} vargottama planet${p.vargottama === 1 ? '' : 's'}` : ''}, the strength of every planet, all twelve houses read for you, and your 2027.</p>
+      <button class="btn primary pw-pay" id="pkUnlock">Unlock my premium chart</button>
+    </section>`;
+    $('#pkUnlock').onclick = () => { track('premium_unlock_click'); openPaywall(); };
+    return;
+  }
+  const lagnaSign = c.lagna ? c.lagna.sign : c.moonSign.index;
+  const d9Lagna = p.navamsa.lagna ?? p.navamsa.planets.Moon.sign;
+  const d9Planets = Object.fromEntries(Object.entries(p.navamsa.planets).map(([k, v]) => [k, { sign: v.sign, retrograde: c.planets[k]?.retrograde }]));
+  const varg = Object.entries(p.navamsa.planets).filter(([, v]) => v.vargottama).map(([k]) => k);
+  const ord = ordinal;
+  box.innerHTML = `
+  <section class="pk">
+    <div class="soul">
+      ${medallion(PLANET_GLYPH[p.soul.planet], p.soul.planet)}
+      <div class="soul-copy">
+        <p class="soul-k">Your soul planet</p>
+        <h2 class="soul-h">${esc(p.soul.planet)} in ${esc(p.soul.sign)}</h2>
+        <p>${esc(p.soul.text)}</p>
+        <dl class="karakas"><div><dt>Career guide</dt><dd>${esc(p.karakas.amatyakaraka)}</dd></div><div><dt>Partner</dt><dd>${esc(p.karakas.darakaraka)}</dd></div></dl>
+        <p class="small muted">${esc(p.soul.career)} ${esc(p.soul.spouse)}</p>
+      </div>
+    </div>
+
+    <div class="card pk-charts">
+      <div class="seg pk-seg" role="tablist"><button class="mseg active" data-chart="d1" role="tab">Birth chart · D1</button><button class="mseg" data-chart="d9" role="tab">Navamsa · D9</button></div>
+      <div data-pane="d1">${northChart(lagnaSign, c.planets, c.lagna ? 'Lagna chart' : 'Chandra chart')}<p class="small muted pk-cap">Your body and your life as it unfolds.</p></div>
+      <div data-pane="d9" hidden>${northChart(d9Lagna, d9Planets, p.navamsa.lagna != null ? 'Lagna chart' : 'Navamsa')}<p class="small muted pk-cap">The Navamsa is the chart of marriage, dharma and the strength behind each planet. ${varg.length ? `${varg.join(', ')} ${varg.length > 1 ? 'are' : 'is'} vargottama (in the same sign in both charts), which makes ${varg.length > 1 ? 'them' : 'it'} especially strong.` : 'No planet is vargottama in your chart.'}</p></div>
+    </div>
+
+    <div class="pk-yogas">
+      <h2 class="pk-h">Yogas you were born with</h2>
+      ${p.yogas.length ? `<ul>${p.yogas.map((y) => `<li class="yoga ${y.kind === 'challenge' ? 'challenge' : ''}"><i class="gem-dot ${y.rare ? 'rare' : ''}" aria-hidden="true"></i><div><h3>${esc(y.name)}${y.rare ? ' <span class="rare-tag">rare</span>' : ''}</h3><p>${esc(y.text)}</p></div></li>`).join('')}</ul>` : '<p class="muted">Your strength comes from planets standing on their own rather than special combinations; see their strength below.</p>'}
+    </div>
+
+    <div class="pk-strength">
+      <h2 class="pk-h">How strong each planet is</h2>
+      ${p.strengths.map((s) => `<div class="str-row"><span class="str-p">${PLANET_GLYPH[s.planet]} ${s.planet}</span><span class="str-bar"><i style="--w:${s.score}%"></i></span><span class="str-n">${s.score}</span>${s.notes.length ? `<small>${esc(s.notes.join(', '))}</small>` : ''}</div>`).join('')}
+    </div>
+
+    <div class="pk-houses">
+      <h2 class="pk-h">Your twelve houses</h2>
+      <p class="small muted">Counted from your ${p.reference === 'Lagna' ? 'rising sign' : 'Moon sign (add your birth time for the rising sign)'}. Tap a house to read it.</p>
+      ${p.houses.map((h) => `<details class="house"><summary><span class="h-n">${h.house}</span><span class="h-name">${esc(h.name)}</span><span class="h-meta">${esc(h.sign)}${h.occupants.length ? ` · ${h.occupants.map((o) => PLANET_GLYPH[o]).join(' ')}` : ''}</span></summary><p>${esc(h.reading)}</p></details>`).join('')}
+    </div>
+
+    <a class="year-link" href="#year?sign=${c.moonSign.index}"><span class="yl-num">2027</span><span><b>Your year ahead</b><small>Month by month for ${esc(c.moonSign.name)} Moon, with every key date</small></span></a>
+  </section>`;
+  $$('.pk-seg .mseg', box).forEach((b) => { b.onclick = () => { $$('.pk-seg .mseg', box).forEach((x) => x.classList.toggle('active', x === b)); $$('[data-pane]', box).forEach((x) => { x.hidden = x.dataset.pane !== b.dataset.chart; }); }; });
+  requestAnimationFrame(() => $$('.str-bar i', box).forEach((i) => i.classList.add('in')));
+}
+
+// ---------- YOUR 2027 ----------
+let yearState = { sign: null, data: null, month: null };
+const SHORT = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+
+function yearWheel(f) {
+  const cx = 160, cy = 160, r0 = 66;
+  const arc = (a0, a1, rIn, rOut) => {
+    const p = (a, r) => `${cx + r * Math.sin(a)},${cy - r * Math.cos(a)}`;
+    return `M${p(a0, rIn)} A${rIn},${rIn} 0 0 1 ${p(a1, rIn)} L${p(a1, rOut)} A${rOut},${rOut} 0 0 0 ${p(a0, rOut)} Z`;
+  };
+  const seg = (Math.PI * 2) / 12, gap = 0.035;
+  const marks = (f.keyDates || []).filter((d) => /enters|eclipse/.test(d.title)).map((d) => {
+    const dt = new Date(`${d.date}T12:00:00Z`); const doy = (dt - Date.UTC(2027, 0, 1)) / (365 * 86400000);
+    const a = doy * Math.PI * 2; const r = 152;
+    return `<g class="mark ${/eclipse/.test(d.title) ? 'ecl' : 'ingress'}"><title>${esc(d.title)} · ${esc(d.date)}</title><path d="M0,-5 L4,0 L0,5 L-4,0Z" transform="translate(${cx + r * Math.sin(a)},${cy - r * Math.cos(a)}) rotate(${(a * 180) / Math.PI})"/></g>`;
+  }).join('');
+  return `<svg class="wheel" viewBox="0 0 320 320" role="img" aria-label="Your 2027, month by month">
+    <circle cx="${cx}" cy="${cy}" r="146" class="w-ring"/><circle cx="${cx}" cy="${cy}" r="${r0 - 6}" class="w-core"/>
+    ${f.months.map((m, i) => { const out = r0 + 16 + (m.overall / 100) * 58; return `<path class="w-arc ${yearState.month === i ? 'sel' : ''}" data-m="${i}" d="${arc(i * seg + gap, (i + 1) * seg - gap, r0, out)}" style="--o:${(0.25 + (m.overall / 100) * 0.75).toFixed(2)}"><title>${m.month}: ${m.overall}</title></path>
+      <text class="w-lbl" x="${cx + 136 * Math.sin((i + 0.5) * seg)}" y="${cy - 136 * Math.cos((i + 0.5) * seg) + 4}" text-anchor="middle">${SHORT[i]}</text>`; }).join('')}
+    ${marks}
+    <text x="${cx}" y="${cy - 8}" text-anchor="middle" class="w-sym">${f.symbol}︎</text>
+    <text x="${cx}" y="${cy + 22}" text-anchor="middle" class="w-word">${esc(f.word)}</text>
+  </svg>`;
+}
+
+async function renderYear() {
+  const view = $('#view-year');
+  const q = new URLSearchParams(location.hash.split('?')[1] || '');
+  view.innerHTML = '<div class="skeleton" style="height:420px"></div>';
+  // Their own Moon sign: from today's reading if it is loaded, else from their birth chart.
+  if (yearState.mine == null) {
+    yearState.mine = myStar()?.moonSign ?? null;
+    if (yearState.mine == null && profile?.mode === 'birth') {
+      try { yearState.mine = (await api('/api/chart', { method: 'POST', body: profile.birth })).moonSign.index; } catch { /* fall back below */ }
+    }
+  }
+  yearState.sign = q.has('sign') ? Number(q.get('sign')) : (yearState.sign ?? yearState.mine ?? 0);
+  try { yearState.data = await api(`/api/year/${yearState.sign}`); } catch (e) { view.innerHTML = `<div class="card error">${esc(e.message)}</div>`; return; }
+  track('year_view', yearState.data.locked ? 'locked' : 'pass');
+  const now = new Date(); yearState.month = yearState.data.locked ? null : (now.getFullYear() === 2027 ? now.getMonth() : null);
+  drawYear();
+}
+
+function drawYear() {
+  const f = yearState.data; const view = $('#view-year');
+  const mine = yearState.mine;
+  view.innerHTML = `
+  <div class="year-hero">
+    <div class="sign-strip" role="tablist" aria-label="Choose a Moon sign">${META.rashis.map((r, i) => `<button class="sgn ${i === f.sign ? 'on' : ''}" data-sign="${i}" role="tab" aria-selected="${i === f.sign}" title="${r.name} (${r.english})"><span>${r.symbol}︎</span><small>${r.name}${i === mine ? ' ·you' : ''}</small></button>`).join('')}</div>
+    <h1 class="year-num">2027</h1>
+    <p class="year-for">${esc(f.rashi)} Moon · ${esc(f.english)}</p>
+    ${yearWheel(f)}
+    <p class="year-theme">${esc(f.theme)}</p>
+  </div>
+  <div id="yearBody"></div>`;
+  $$('[data-sign]', view).forEach((b) => { b.onclick = async () => { yearState.sign = Number(b.dataset.sign); yearState.month = null; track('year_sign', META.rashis[yearState.sign].name.toLowerCase()); history.replaceState(null, '', `#year?sign=${yearState.sign}`); await renderYear(); }; });
+  $('.sgn.on', view)?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  const body = $('#yearBody');
+  if (f.locked) {
+    body.innerHTML = `<section class="card glow year-lock">
+      <h2>Your best months for love, career and money are mapped.</h2>
+      <div class="best-grid blurred" aria-hidden="true">${['Love', 'Career', 'Money'].map((k) => `<div><small>${k}</small><b>September · April</b></div>`).join('')}</div>
+      <p class="muted">The full ${esc(f.rashi)} forecast has all twelve months with love, career and money scores, the ${f.keyDateCount} dates that matter for you in 2027 (Jupiter and Saturn moving, Mercury retrogrades, the August total solar eclipse) and what to do in each season.</p>
+      <button class="btn primary pw-pay" id="yrUnlock">Unlock my 2027</button>
+    </section>`;
+    $('#yrUnlock').onclick = () => { track('year_unlock_click'); openPaywall(); };
+    $$('.w-arc', view).forEach((a) => { a.onclick = () => { track('year_unlock_click', 'wheel'); openPaywall(); }; });
+    return;
+  }
+  const icon = { love: '♀', career: '♄', money: '♃' };
+  body.innerHTML = `
+  <section class="year-best">${['love', 'career', 'money'].map((k) => `<div><span class="yb-g" aria-hidden="true">${icon[k]}</span><small>Best for ${k}</small><b>${f.best[k].join(' & ')}</b></div>`).join('')}</section>
+  <p class="year-saturn">${esc(f.saturn)} The hardest stretch is around ${esc(f.hardest)}; move gently then.</p>
+  <div id="monthBox"></div>
+  <section class="year-q"><h2 class="pk-h">Season by season</h2>${f.quarters.map((q) => `<div><h3>${esc(q.name)}</h3><p>${esc(q.text)}</p></div>`).join('')}</section>
+  <section class="year-dates"><h2 class="pk-h">Dates that matter for you</h2><ol>${f.keyDates.map((d) => `<li class="${d.tone}"><time datetime="${d.date}">${new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</time><div><b>${esc(d.title)}</b><p>${esc(d.text)}</p></div></li>`).join('')}</ol></section>`;
+  const showMonth = (i) => {
+    yearState.month = i;
+    $$('.w-arc', view).forEach((a) => a.classList.toggle('sel', Number(a.dataset.m) === i));
+    const m = f.months[i];
+    const notes = [];
+    if (m.jupiterHouse === 5 || m.jupiterHouse === 7 || m.venusHouse === 5 || m.venusHouse === 7) notes.push('Romance is strongly supported; say yes to plans and say what you feel.');
+    if (m.sunHouse === 10 || m.sunHouse === 11) notes.push('Your work gets noticed this month; ask for what you want.');
+    if (m.jupiterHouse === 2 || m.jupiterHouse === 11) notes.push('A good month for money: invest, negotiate, collect what is owed.');
+    if (m.mercuryRetro) notes.push('Mercury is retrograde for part of this month: review, do not sign in a hurry.');
+    if (m.sadeSati) notes.push('Sade Sati is active: steady effort beats shortcuts.');
+    if (m.marsHouse === 8 || m.marsHouse === 7) notes.push('Mars stirs tempers in relationships; count to ten before replying.');
+    $('#monthBox').innerHTML = `<section class="card month-card"><div class="mc-head"><h2>${m.month}</h2><span class="mc-score">${m.overall}</span></div>
+      ${['love', 'career', 'money'].map((k) => `<div class="str-row"><span class="str-p">${k[0].toUpperCase()}${k.slice(1)}</span><span class="str-bar"><i class="in" style="--w:${m[k]}%"></i></span><span class="str-n">${m[k]}</span></div>`).join('')}
+      ${notes.length ? `<ul class="list small">${notes.map((n) => `<li data-icon="✦">${esc(n)}</li>`).join('')}</ul>` : '<p class="small muted">An even month. Keep doing what works.</p>'}</section>`;
+  };
+  $$('.w-arc', view).forEach((a) => { a.onclick = () => showMonth(Number(a.dataset.m)); });
+  showMonth(yearState.month ?? f.months.reduce((bi, m, i, arr) => (m.overall > arr[bi].overall ? i : bi), 0));
+}
+
 // ---------- THE SECRET: 90 affirmations and the 21-day 3·6·9 ritual (Astaara Pass) ----------
 const SESSIONS = { m: { label: 'Morning', icon: '☀️', target: 3, when: 'as you wake up' }, e: { label: 'Evening', icon: '🌆', target: 6, when: 'after sunset' }, n: { label: 'Night', icon: '🌙', target: 9, when: 'in bed, drowsy, just before sleep' } };
 let secretData = null;
@@ -2130,6 +2304,8 @@ function openPaywall() {
     <div class="pw-price"><b>₹${META.pass.price}</b><span>for ${META.pass.days} days · about ₹${perDay} a day</span></div>
     <ul class="pw-list">
       ${META.aiEnabled ? `<li><span>🔮</span><div><b>Unlimited Ask Astaara</b><small>Answers from your real Kundli, Dasha and today's sky (fair use: 30 questions a day)</small></div></li><li><span>📜</span><div><b>Your personal daily reading</b><small>Written for your chart in English, Hinglish or हिंदी</small></div></li>` : ''}
+      <li><span>🪐</span><div><b>Your premium birth chart</b><small>Your soul planet, Navamsa (D9), the yogas you were born with and all twelve houses</small></div></li>
+      <li><span>✨</span><div><b>Your 2027, month by month</b><small>Best months for love, career and money and every date that matters for your sign</small></div></li>
       <li><span>🗝️</span><div><b>The Secret: 90 affirmations</b><small>Neville Goddard's method and the 21-day 3·6·9 ritual for money, love, luck, beauty, fame, a new job and more</small></div></li>
       <li><span>🃏</span><div><b>Full tarot of the day</b><small>Love, career and advice for your card, every morning</small></div></li>
       <li><span>🪐</span><div><b>Dasha timeline, Manglik & Sade Sati</b><small>The periods shaping your life, decade by decade</small></div></li>
@@ -2267,6 +2443,7 @@ async function checkUpiPending() {
     if (currentView === 'ask') { refreshAskBalance(); $('#askQ')?.focus(); }
     else if (currentView === 'reunite' && $('#reReadBtn')) { refreshAskBalance(); $('#reReadBtn').scrollIntoView({ block: 'center' }); }
     else if (currentView === 'secret') renderSecret();
+    else if (currentView === 'year') renderYear();
     else if (currentView === 'timing' && $('#tmBriefBtn')) { refreshAskBalance(); $('#tmBriefBtn').scrollIntoView({ block: 'center' }); }
     else location.hash = '#ask';
   } else if (r.status === 'COMPLETED' && r.token) {
@@ -2360,6 +2537,8 @@ async function renderKundli() {
     <p class="small muted report-note">A 4-page PDF: your chart, planets and what your signs say${c.locked ? '. Dasha, Manglik and Sade Sati pages come with the Astaara Pass' : ', plus your Dasha timeline, Manglik and Sade Sati'}.</p>
   </div>
 
+  <div id="pkBox"></div>
+
   ${constellationCard(c)}
 
   ${westernDiff ? `<div class="card"><div class="eyebrow">Plot twist</div><h3>You're not really a ${c.westernSunSign} ☀️</h3>
@@ -2392,6 +2571,7 @@ async function renderKundli() {
   reveal(view);
   $('#saveConst').onclick = () => shareConstellation(c).catch(() => toast('Could not create the image on this device'));
   $('#reportBtn').onclick = () => downloadReport(c);
+  premiumKundli(c);
 }
 
 /** Makes the birth chart PDF on this phone and offers it to save or share. */
