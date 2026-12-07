@@ -6,6 +6,7 @@ process.env.VERCEL = '1';
 process.env.UROPAY_API_KEY = 'k'; process.env.UROPAY_SECRET = 's';
 process.env.ANTHROPIC_API_KEY = 'test';
 process.env.GOSSIP_TEXTS = '3';
+process.env.GOSSIP_MONTHLY = '5';
 const calls = []; let fail = false;
 const claude = http.createServer((req, res) => {
   let b = ''; req.on('data', (c) => { b += c; });
@@ -55,5 +56,24 @@ test('the gossip partner is Pass-only, cheap, friendly, and capped per day', asy
     assert.equal((await post({ text: 'last one' }, h)).data.left, 0);
     const over = await post({ text: 'one more' }, h);
     assert.equal(over.status, 429); assert.match(over.data.error, /for today/);
+  } finally { server.close(); server.closeAllConnections?.(); }
+});
+
+test('a monthly ceiling stops heavy use even when each day is under its limit', async () => {
+  const server = app.listen(0); const base = `http://localhost:${server.address().port}`;
+  const post = (body, headers) => fetch(`${base}/api/gossip`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, data: await r.json() }));
+  try {
+    const h = { 'x-astaara-pass': pay.issueToken(await pay.recordPass({ orderId: 'o2', paymentId: 'gossip-pass-2', email: 'c@d.co' })) };
+    // Simulate 4 earlier days: 4 texts used this month, none today.
+    const { cmd } = await import('../lib/kv.js');
+    const t = pay.verifyToken(h['x-astaara-pass']);
+    const month = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 7);
+    await cmd('HINCRBY', `gossip:${month}`, `p_${t.id}`, 4);
+    const first = await post({ text: 'hi' }, h);
+    assert.equal(first.status, 200); assert.equal(first.data.left, 0, 'left is the smaller of today and this month');
+    const over = await post({ text: 'again' }, h);
+    assert.equal(over.status, 429); assert.match(over.data.error, /for this month/);
+    // The refused text did not eat into today's allowance.
+    assert.equal((await fetch(`${base}/api/gossip/status`, { headers: h }).then((r) => r.json())).left, 0);
   } finally { server.close(); server.closeAllConnections?.(); }
 });

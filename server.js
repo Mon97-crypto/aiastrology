@@ -635,26 +635,38 @@ app.post('/api/people/:id/ask', async (req, res) => {
 
 // Gossip partner (Astaara Pass only): a friend to text with, on the cheapest model. Each person gets
 // GOSSIP_TEXTS texts a day (default 200, India time), counted per account (or Pass) in hash "gossip:<day>".
-const GOSSIP_TEXTS = Number(process.env.GOSSIP_TEXTS || 200);
+const GOSSIP_TEXTS = Number(process.env.GOSSIP_TEXTS || 200); // a day
+const GOSSIP_MONTHLY = Number(process.env.GOSSIP_MONTHLY || 2500); // a month: a ceiling normal users never reach
 const gossipDay = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+const gossipMonth = () => gossipDay().slice(0, 7);
 const gossipWho = (req) => {
   if (isTester(req)) return 'tester';
   if (req.user) return `u_${req.user.id}`;
   const t = pay.verifyToken(req.get('x-astaara-pass'));
   return t ? `p_${t.id}` : null;
 };
-const gossipUsed = async (who) => Number(await kvCmd('HGET', `gossip:${gossipDay()}`, who)) || 0;
-const gossipGiveBack = (who) => (who === 'tester' ? null : kvCmd('HINCRBY', `gossip:${gossipDay()}`, who, -1));
+const gossipUsed = async (who, key) => Number(await kvCmd('HGET', key, who)) || 0;
+const gossipGiveBack = async (who, keys) => { if (who !== 'tester') for (const k of keys) await kvCmd('HINCRBY', k, who, -1); };
+/** Takes one text from today's and this month's allowance. Returns { keys } on success or { stop: 'day' | 'month' }. */
 async function gossipTake(who) {
-  if (who === 'tester') return true;
-  const key = `gossip:${gossipDay()}`;
-  const n = Number(await kvCmd('HINCRBY', key, who, 1));
-  if (n === 1) await kvCmd('EXPIRE', key, 3 * 86400);
-  if (n <= GOSSIP_TEXTS) return true;
-  await kvCmd('HINCRBY', key, who, -1);
-  return false;
+  if (who === 'tester') return { keys: [] };
+  const dayKey = `gossip:${gossipDay()}`; const monthKey = `gossip:${gossipMonth()}`;
+  const d = Number(await kvCmd('HINCRBY', dayKey, who, 1));
+  if (d === 1) await kvCmd('EXPIRE', dayKey, 3 * 86400);
+  if (d > GOSSIP_TEXTS) { await kvCmd('HINCRBY', dayKey, who, -1); return { stop: 'day' }; }
+  const m = Number(await kvCmd('HINCRBY', monthKey, who, 1));
+  if (m === 1) await kvCmd('EXPIRE', monthKey, 40 * 86400);
+  if (m > GOSSIP_MONTHLY) { await kvCmd('HINCRBY', monthKey, who, -1); await kvCmd('HINCRBY', dayKey, who, -1); return { stop: 'month' }; }
+  return { keys: [dayKey, monthKey] };
 }
-const gossipLeft = async (who) => (who === 'tester' ? GOSSIP_TEXTS : Math.max(0, GOSSIP_TEXTS - (who ? await gossipUsed(who) : 0)));
+/** Texts left right now: the smaller of what is left today and this month. */
+async function gossipLeft(who) {
+  if (who === 'tester') return GOSSIP_TEXTS;
+  if (!who) return 0;
+  const day = GOSSIP_TEXTS - await gossipUsed(who, `gossip:${gossipDay()}`);
+  const month = GOSSIP_MONTHLY - await gossipUsed(who, `gossip:${gossipMonth()}`);
+  return Math.max(0, Math.min(day, month));
+}
 const gossipNextReset = () => new Date(Date.now() + 330 * 60000 + 86400000).toISOString().slice(0, 10);
 app.get('/api/gossip/status', async (req, res) => {
   res.json({ premium: isPremium(req), left: isPremium(req) ? await gossipLeft(gossipWho(req)) : 0, total: GOSSIP_TEXTS, resets: gossipNextReset() });
@@ -673,16 +685,20 @@ app.post('/api/gossip', async (req, res) => {
   if (!text && !image) return bad(res, 'Type something first.');
   // Guests are counted by their guest id; a Pass without an account by its pass id.
   const who = gossipWho(req) || (req.user ? `u_${req.user.id}` : null) || `d_${String(req.body.deviceId || req.ip).slice(0, 40)}`;
-  if (!(await gossipTake(who))) {
-    return res.status(429).json({ error: `You have used your ${GOSSIP_TEXTS} texts for today. They refresh at midnight, India time.`, left: 0, total: GOSSIP_TEXTS, resets: gossipNextReset() });
+  const taken = await gossipTake(who);
+  if (taken.stop) {
+    const error = taken.stop === 'month'
+      ? `You have used all ${GOSSIP_MONTHLY} texts for this month. They refresh on the 1st, India time.`
+      : `You have used your ${GOSSIP_TEXTS} texts for today. They refresh at midnight, India time.`;
+    return res.status(429).json({ error, left: 0, total: GOSSIP_TEXTS, resets: gossipNextReset() });
   }
   const history = (Array.isArray(req.body.history) ? req.body.history : []).slice(-8)
     .map((h) => ({ r: h?.r === 'me' ? 'me' : 'her', t: String(h?.t || '').slice(0, 600) })).filter((h) => h.t);
   try {
     const reply = await gossipChat(text, { history, image, lang: LANGS.includes(req.body.lang) ? req.body.lang : 'english', name: String(req.body.name || '').slice(0, 40), about: await aboutOf(req) });
-    if (!reply) { await gossipGiveBack(who); return bad(res, 'Astaara could not reply just now. That text was not counted. Try again in a moment.', 502); }
+    if (!reply) { await gossipGiveBack(who, taken.keys); return bad(res, 'Astaara could not reply just now. That text was not counted. Try again in a moment.', 502); }
     res.json({ reply, left: await gossipLeft(who), total: GOSSIP_TEXTS, resets: gossipNextReset() });
-  } catch (err) { await gossipGiveBack(who); bad(res, err.message); }
+  } catch (err) { await gossipGiveBack(who, taken.keys); bad(res, err.message); }
 });
 
 // Chat Reader (Astaara Pass only): is it love, or a gossip partner? Screenshots are read once and never stored.
