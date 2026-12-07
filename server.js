@@ -8,6 +8,7 @@ import { dailyReading, summarisePanchang } from './lib/horoscope.js';
 import { aiEnabled, narrate, answerQuestion, matchReading, reunionStory, timingBrief, synastryAnswer } from './lib/ai.js';
 import * as people from './lib/people.js';
 import { aboutFrom, pulse as peoplePulse } from './lib/bestie.js';
+import { secretFor } from './lib/secret.js';
 import { gunaMilan, personFrom, describe } from './lib/match.js';
 import { reunionReading } from './lib/reunite.js';
 import { cosmicCalendar, DECISIONS } from './lib/timing.js';
@@ -346,6 +347,13 @@ app.post('/api/timing/brief', async (req, res) => {
     if (!brief) { await charge.refund(); return bad(res, 'Astaara could not write your brief right now — your question was not used. Try again in a moment.', 502); }
     res.json({ ...brief, paidWith: charge.paidWith, ...(await askStatus(req, charge.wallet)) });
   } catch (err) { await charge.refund(); bad(res, err.message); }
+});
+
+// ---------- The Secret: 90 affirmations and the 21-day 3·6·9 ritual (Astaara Pass) ----------
+// The affirmations are only ever sent to pass holders; everyone else gets one sample per topic.
+app.get('/api/secret', (req, res) => {
+  const premium = isPremium(req);
+  res.json({ premium, topics: secretFor(premium) });
 });
 
 // ---------- Will we reunite? (the "will my ex come back" reading) ----------

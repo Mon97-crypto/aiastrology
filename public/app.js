@@ -142,7 +142,7 @@ function updateStreak() {
 }
 
 // ---------- router ----------
-const VIEWS = ['today', 'timing', 'people', 'match', 'reunite', 'kundli', 'panchang', 'ask', 'studio'];
+const VIEWS = ['today', 'timing', 'people', 'match', 'reunite', 'kundli', 'panchang', 'ask', 'secret', 'studio'];
 let currentView = null;
 function route() {
   const raw = location.hash.slice(1).split('?')[0];
@@ -154,7 +154,7 @@ function route() {
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo({ top: 0 });
   if (!profile && !['studio', 'match'].includes(name)) { if (META?.auth?.google) runWizard().then(route); else openOnboarding(); return; }
-  ({ today: renderToday, timing: renderTiming, people: renderPeople, match: renderMatch, reunite: renderReunite, kundli: renderKundli, panchang: renderPanchang, ask: renderAsk, studio: renderStudio })[name]();
+  ({ today: renderToday, timing: renderTiming, people: renderPeople, secret: renderSecret, match: renderMatch, reunite: renderReunite, kundli: renderKundli, panchang: renderPanchang, ask: renderAsk, studio: renderStudio })[name]();
 }
 
 // ---------- scroll polish: gold progress line, calmer top bar, the sky drifting away ----------
@@ -644,6 +644,7 @@ function drawToday() {
   <div class="invites" role="list">
     <a class="invite timing-invite" role="listitem" href="#timing"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/></svg><b>Planning something big?</b><small>Go / no-go dates for jobs, deals, dates and travel</small><span class="inv-go">Open calendar →</span></a>
     <a class="invite reunite-invite" role="listitem" href="#reunite"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.5" cy="12" r="5.5"/><circle cx="15.5" cy="12" r="5.5" stroke-dasharray="3 2"/></svg><b>Will my ex come back?</b><small>An honest reading from both charts</small><span class="inv-go">Read it →</span></a>
+    <a class="invite secret-invite" role="listitem" href="#secret"><span class="mt-icon sx-inv-icon" aria-hidden="true">🗝️</span><b>The Secret</b><small>90 affirmations · the 21-day 3·6·9 ritual</small><span class="inv-go">Open →</span></a>
     <a class="invite match-invite" role="listitem" href="#match"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg><b>Check your match</b><small>Guna Milan with anyone, out of 36</small><span class="inv-go">Check now →</span></a>
   </div>
 
@@ -1687,6 +1688,169 @@ function personalSuggestions() {
   return [...new Set(out)].slice(0, 4);
 }
 
+// ---------- THE SECRET: 90 affirmations and the 21-day 3·6·9 ritual (Astaara Pass) ----------
+const SESSIONS = { m: { label: 'Morning', icon: '☀️', target: 3, when: 'as you wake up' }, e: { label: 'Evening', icon: '🌆', target: 6, when: 'after sunset' }, n: { label: 'Night', icon: '🌙', target: 9, when: 'in bed, drowsy, just before sleep' } };
+let secretData = null;
+const ritual = () => store.get('ritual', null);
+const saveRitual = (r) => store.set('ritual', r);
+const sessionNow = () => { const h = new Date(Date.now() + (tzNow() + new Date().getTimezoneOffset()) * 60000).getHours(); return h >= 4 && h < 12 ? 'm' : h >= 12 && h < 19 ? 'e' : 'n'; };
+const dayDone = (d) => d && d.m >= 3 && d.e >= 6 && d.n >= 9;
+const gadgetText = (t, r) => t.replaceAll('{gadget}', (r?.gadget || 'phone').trim() || 'phone');
+const ritualStats = (r) => {
+  const done = Object.entries(r.days || {}).filter(([, d]) => dayDone(d)).map(([k]) => k).sort();
+  return { done: done.length, today: r.days?.[isoDay()] || { m: 0, e: 0, n: 0 } };
+};
+
+const NEVILLE_STEPS = [
+  ['Choose your wish', 'Pick one topic and up to three affirmations that make your heart beat faster. Say them in the present tense, as if it has already happened. Never "I will"; always "I am".'],
+  ['Feel it as done', 'Before you begin, close your eyes for thirty seconds and step into the scene shown with your affirmation: the moment that would only happen once your wish came true. Neville called this "living in the end". Feel it, do not just picture it.'],
+  ['3 · 6 · 9', 'Say your affirmations 3 times when you wake, to set your day. 6 times in the evening, to strengthen it. 9 times at night, in bed and drowsy, letting the last one carry you into sleep. Neville taught that the feeling you fall asleep in is the one your deeper mind accepts as true.'],
+  ['Persist for 21 days', '"An assumption, though false, if persisted in, will harden into fact." (Neville Goddard). Do not look for proof or ask "when?". You would not dig up a seed to check if it is growing. If doubt comes, replay your scene the way you want it, and carry on.'],
+  ['Say thank you', 'End every session with gratitude, as if it is already here: "Thank you. It is done." Gratitude is the feeling of the wish fulfilled.'],
+];
+
+function nevilleGuide(open = false) {
+  return `<details class="card neville" ${open ? 'open' : ''}><summary><span class="eyebrow">The method</span><b>How to do it the Neville Goddard way</b><i aria-hidden="true"></i></summary>
+    <ol class="nv-steps">${NEVILLE_STEPS.map(([t, d], i) => `<li><span class="nv-n">${i + 1}</span><div><b>${t}</b><p>${esc(d)}</p></div></li>`).join('')}</ol>
+    <div class="nv-why"><b>Why 21 days?</b><p>It takes about three weeks of daily repetition for a new thought to stop feeling like a wish and start feeling like a fact about you. Neville taught that once the feeling is natural, life rearranges itself to match it. Give it 21 days with full belief, and watch your life begin to change.</p></div>
+  </details>`;
+}
+
+async function renderSecret() {
+  const view = $('#view-secret');
+  view.innerHTML = '<div class="skeleton" style="height:300px"></div>';
+  try { secretData = await api('/api/secret'); } catch (e) { view.innerHTML = `<div class="card error">${esc(e.message)}</div>`; return; }
+  track('secret_view', secretData.premium ? 'pass' : 'locked');
+  if (!secretData.premium) return drawSecretLocked(view);
+  const r = ritual();
+  if (r && secretData.topics.some((t) => t.key === r.topic)) drawRitual(view); else drawSecretLibrary(view);
+}
+
+function secretHero(sub) {
+  return `<div class="hero secret-hero"><div class="keyhole" aria-hidden="true"><svg viewBox="0 0 60 80"><path d="M30 6a20 20 0 0 1 10 37.3L46 74H14l6-30.7A20 20 0 0 1 30 6Z"/></svg></div>
+    <p class="ch-kicker">Astaara Pass · members only</p><h1 class="shimmer">The Secret</h1><p class="muted">${sub}</p></div>`;
+}
+
+function drawSecretLocked(view) {
+  const fake = (seed) => Array.from({ length: 3 }, (_, i) => `<p class="sx-blur" aria-hidden="true">${'I am already living the life I asked for and it feels completely natural to me'.split(' ').sort(() => ((seed * 7 + i) % 3) - 1).join(' ')}</p>`).join('');
+  view.innerHTML = `
+  ${secretHero('90 powerful affirmations, Neville Goddard\'s method and a 21-day ritual that rewires what you believe is possible.')}
+  <div class="card glow sx-offer">
+    <p class="sx-big">9 desires · 90 affirmations · 21 days</p>
+    <p class="muted">Business success, beauty, love, money, luck, fame, removing the evil eye, a new job, even the gadget you have been dreaming of. Each with ten affirmations written the way Neville taught, a scene to feel, and a 3·6·9 counter that keeps you going for 21 days.</p>
+    <button class="btn primary pw-pay sx-unlock">Unlock The Secret · ₹${META.pass?.price || 599}</button>
+    <p class="small muted" style="text-align:center">Included in the Astaara Pass, with everything else it unlocks.</p>
+  </div>
+  <div class="sx-grid">${secretData.topics.map((t, i) => `<div class="card sx-topic locked"><div class="sx-head"><span class="sx-icon">${t.icon}</span><div><b>${esc(t.title)}</b><small>${esc(t.blurb)}</small></div></div>
+    <p class="sx-line">“${esc(gadgetText(t.sample))}”</p>${fake(i)}<p class="sx-more">🔒 ${t.locked} more affirmations + your scene to feel</p></div>`).join('')}</div>
+  ${nevilleGuide(true)}
+  <div class="sx-sticky"><button class="btn primary pw-pay sx-unlock">✦ Unlock all 90 affirmations</button></div>`;
+  reveal(view);
+  $$('.sx-unlock', view).forEach((b) => { b.onclick = () => { track('secret_unlock_click'); openPaywall(); }; });
+  // The floating unlock button appears only once the offer card has scrolled away.
+  const sticky = $('.sx-sticky', view); sticky.classList.add('hide');
+  if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => sticky.classList.toggle('hide', e.isIntersecting || e.boundingClientRect.top > 0)).observe($('.sx-offer .sx-unlock', view));
+}
+
+function drawSecretLibrary(view, openKey = null) {
+  const r = ritual();
+  view.innerHTML = `
+  ${secretHero('Choose the life you want. Pick up to three affirmations, then begin your 21 days.')}
+  ${r ? '<a href="#" class="back" id="sxBack">‹ Back to my ritual</a>' : ''}
+  <div class="sx-grid">${secretData.topics.map((t) => `<button class="card sx-topic pick ${openKey === t.key ? 'open' : ''}" data-topic="${t.key}"><div class="sx-head"><span class="sx-icon">${t.icon}</span><div><b>${esc(t.title)}</b><small>${esc(t.blurb)}</small></div></div></button>`).join('')}</div>
+  <div id="sxTopic"></div>
+  ${nevilleGuide(!r)}`;
+  reveal(view);
+  $('#sxBack')?.addEventListener('click', (e) => { e.preventDefault(); drawRitual(view); });
+  $$('[data-topic]', view).forEach((b) => { b.onclick = () => { $$('[data-topic]', view).forEach((x) => x.classList.toggle('open', x === b)); drawTopic(b.dataset.topic); }; });
+  if (openKey) drawTopic(openKey);
+}
+
+function drawTopic(key) {
+  const t = secretData.topics.find((x) => x.key === key);
+  const r = ritual();
+  const picks = new Set(r?.topic === key ? r.picks : []);
+  const box = $('#sxTopic');
+  box.innerHTML = `<div class="card glow sx-detail">
+    <div class="sx-head"><span class="sx-icon big">${t.icon}</span><div><p class="ch-kicker">Your affirmations for</p><h2>${esc(t.title)}</h2></div></div>
+    ${key === 'gadget' ? `<label>What do you want? <input id="sxGadget" maxlength="30" placeholder="e.g. iPhone 17 Pro, MacBook, PS6" value="${esc(r?.gadget || '')}"></label>` : ''}
+    <div class="sx-scene"><b>Feel this scene first</b><p id="sxScene">${esc(gadgetText(t.scene, r))}</p></div>
+    <p class="small muted">Tap up to three that make your heart beat faster.</p>
+    <ol class="sx-lines">${t.lines.map((l, i) => `<li><button class="sx-pick ${picks.has(i) ? 'on' : ''}" data-i="${i}" aria-pressed="${picks.has(i)}"><span class="sx-check" aria-hidden="true"></span><span class="sx-text">${esc(gadgetText(l, r))}</span></button></li>`).join('')}</ol>
+    <button class="btn primary pw-pay" id="sxStart" ${picks.size ? '' : 'disabled'}>${r?.topic === key ? 'Update my ritual' : 'Begin my 21 days ✦'}</button>
+  </div>`;
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const refreshText = () => { const g = { gadget: $('#sxGadget')?.value }; $$('.sx-text', box).forEach((el, i) => { el.textContent = gadgetText(t.lines[i], g); }); $('#sxScene').textContent = gadgetText(t.scene, g); };
+  $('#sxGadget')?.addEventListener('input', refreshText);
+  $$('.sx-pick', box).forEach((b) => {
+    b.onclick = () => {
+      const i = Number(b.dataset.i);
+      if (picks.has(i)) picks.delete(i); else { if (picks.size >= 3) { toast('Three is the most powerful number to hold at once ✨'); return; } picks.add(i); }
+      b.classList.toggle('on', picks.has(i)); b.setAttribute('aria-pressed', String(picks.has(i)));
+      $('#sxStart').disabled = !picks.size;
+    };
+  });
+  $('#sxStart').onclick = () => {
+    const prev = ritual();
+    const same = prev && prev.topic === key;
+    saveRitual({ topic: key, picks: [...picks].sort((a, b) => a - b), gadget: $('#sxGadget')?.value.trim() || prev?.gadget || '', start: same ? prev.start : isoDay(), days: same ? prev.days : {} });
+    track('secret_start', key);
+    const sb = $('#sxStart').getBoundingClientRect(); burst(sb.left + sb.width / 2, sb.top, { count: 70, power: 6 });
+    drawRitual($('#view-secret'));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+}
+
+function drawRitual(view, chosen = null) {
+  const r = ritual(); const t = secretData.topics.find((x) => x.key === r.topic);
+  const { done, today } = ritualStats(r);
+  const s = chosen || sessionNow(); const S = SESSIONS[s];
+  const count = today[s] || 0; const complete = count >= S.target;
+  const lines = r.picks.map((i) => gadgetText(t.lines[i], r));
+  const dayN = Math.min(21, done + (dayDone(today) ? 0 : 1));
+  const circ = 2 * Math.PI * 84;
+  view.innerHTML = `
+  ${secretHero(`${t.icon} ${esc(t.title)} · Day ${dayN} of 21`)}
+  ${done >= 21 ? `<div class="card glow sx-complete"><p class="sx-big">✨ 21 days complete ✨</p><p>You did it. You held your new story for 21 days. Keep living in it: it is yours now. When you are ready, choose your next desire.</p></div>` : ''}
+  <div class="card glow sx-ritual">
+    <div class="sx-sessions" role="tablist">${Object.entries(SESSIONS).map(([k, v]) => `<button role="tab" class="sx-sess ${k === s ? 'on' : ''} ${(today[k] || 0) >= v.target ? 'done' : ''}" data-s="${k}" aria-selected="${k === s}"><span>${v.icon}</span><b>${v.label}</b><small>${Math.min(today[k] || 0, v.target)} / ${v.target}</small></button>`).join('')}</div>
+    <div class="sx-scene"><b>Close your eyes and feel it first</b><p>${esc(gadgetText(t.scene, r))}</p></div>
+    <div class="sx-say">${lines.map((l) => `<p>“${esc(l)}”</p>`).join('')}</div>
+    <div class="sx-counter-wrap">
+      <button class="sx-counter ${complete ? 'complete' : ''}" id="sxCount" aria-label="I said my affirmations once">
+        <svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="84" class="sx-track"/><circle cx="100" cy="100" r="84" class="sx-arc" stroke-dasharray="${circ}" stroke-dashoffset="${circ * (1 - Math.min(count, S.target) / S.target)}"/></svg>
+        <span class="sx-num">${Math.min(count, S.target)}<small>/ ${S.target}</small></span>
+      </button>
+      <p class="sx-hint" id="sxHint">${complete ? `${S.label} is done. It is done. ✨` : `Say ${lines.length > 1 ? 'them' : 'it'} slowly, with belief, ${S.when}. Tap once each time.`}</p>
+    </div>
+  </div>
+  <div class="card sx-days"><div class="sx-days-head"><b>Your 21 days</b><small>${done} complete${done < 21 ? ` · ${21 - done} to go` : ''}</small></div>
+    <div class="sx-grid21">${Array.from({ length: 21 }, (_, i) => `<span class="${i < done ? 'full' : i === done && (today.m || today.e || today.n) ? 'part' : ''}">${i + 1}</span>`).join('')}</div>
+    <p class="small muted">A day counts when you finish all three: 3 in the morning, 6 in the evening, 9 at night. Missed one? Do not stop. Neville would say: keep assuming it is done.</p>
+  </div>
+  <div class="btn-row" style="justify-content:center"><button class="btn small" id="sxChange">Change my affirmations</button></div>
+  ${nevilleGuide(false)}`;
+  reveal(view);
+  requestAnimationFrame(() => $$('.sx-sess', view).forEach((b) => { b.onclick = () => drawRitual(view, b.dataset.s); }));
+  $('#sxChange').onclick = () => drawSecretLibrary(view, r.topic);
+  $('#sxCount').onclick = () => {
+    const cur = ritual(); const d = isoDay();
+    const day = { m: 0, e: 0, n: 0, ...(cur.days?.[d] || {}) };
+    if (day[s] >= S.target) { toast(`${S.label} is complete. ${s === 'm' ? 'See you this evening 🌆' : s === 'e' ? 'See you tonight 🌙' : 'Sleep in the feeling of it done 🌙'}`); return; }
+    day[s] += 1; cur.days = { ...(cur.days || {}), [d]: day }; saveRitual(cur);
+    if (navigator.vibrate) navigator.vibrate(day[s] === S.target ? [60, 50, 60] : 14);
+    const btn = $('#sxCount'); const rc = btn.getBoundingClientRect();
+    burst(rc.left + rc.width / 2, rc.top + rc.height / 2, { count: day[s] === S.target ? 80 : 14, power: day[s] === S.target ? 7 : 3 });
+    if (day[s] === S.target) {
+      track('secret_session', s);
+      const allDone = dayDone(day);
+      if (allDone) { const n = ritualStats(cur).done; if (n === 21) track('secret_day21'); toast(n >= 21 ? '✨ 21 days. You have become it.' : `Day ${n} of 21 complete. It is done ✨`); }
+      else toast(`${S.label} complete. Thank you. It is done ✨`);
+    }
+    drawRitual(view, s);
+  };
+}
+
 // ---------- THE PEOPLE VAULT ----------
 let vault = null; // { people, limit, relations }
 const peopleChats = {}; // person id → [{ q, a, followUps }] (this session only)
@@ -1966,6 +2130,7 @@ function openPaywall() {
     <div class="pw-price"><b>₹${META.pass.price}</b><span>for ${META.pass.days} days · about ₹${perDay} a day</span></div>
     <ul class="pw-list">
       ${META.aiEnabled ? `<li><span>🔮</span><div><b>Unlimited Ask Astaara</b><small>Answers from your real Kundli, Dasha and today's sky (fair use: 30 questions a day)</small></div></li><li><span>📜</span><div><b>Your personal daily reading</b><small>Written for your chart in English, Hinglish or हिंदी</small></div></li>` : ''}
+      <li><span>🗝️</span><div><b>The Secret: 90 affirmations</b><small>Neville Goddard's method and the 21-day 3·6·9 ritual for money, love, luck, beauty, fame, a new job and more</small></div></li>
       <li><span>🃏</span><div><b>Full tarot of the day</b><small>Love, career and advice for your card, every morning</small></div></li>
       <li><span>🪐</span><div><b>Dasha timeline, Manglik & Sade Sati</b><small>The periods shaping your life, decade by decade</small></div></li>
     </ul>
@@ -2101,6 +2266,7 @@ async function checkUpiPending() {
     toast(`✦ ${r.credits} questions ready. Keep your UPI reference ${r.paymentId} to restore them on another phone.`);
     if (currentView === 'ask') { refreshAskBalance(); $('#askQ')?.focus(); }
     else if (currentView === 'reunite' && $('#reReadBtn')) { refreshAskBalance(); $('#reReadBtn').scrollIntoView({ block: 'center' }); }
+    else if (currentView === 'secret') renderSecret();
     else if (currentView === 'timing' && $('#tmBriefBtn')) { refreshAskBalance(); $('#tmBriefBtn').scrollIntoView({ block: 'center' }); }
     else location.hash = '#ask';
   } else if (r.status === 'COMPLETED' && r.token) {

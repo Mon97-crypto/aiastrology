@@ -90,6 +90,15 @@ Astaara remembers each person and talks like a friend who knows them (`lib/besti
 - **Ask suggestions** come from their life ("When will I meet someone special?" for single people, "When will I get a good job offer?" for job seekers, "What does Rohan need from me right now?").
 - **Mood history** stays on the phone (last 30 days).
 
+## The Secret 🗝️ (Astaara Pass)
+
+A members-only tab (`lib/secret.js`, `GET /api/secret`): 90 affirmations across 9 desires (business success, beauty, love, money, luck, fame, removing the evil eye, a new job, a desired gadget), written in Neville Goddard's style, present tense and "living in the end", each topic with a scene to feel.
+
+- **The ritual:** pick up to three affirmations, then a 3·6·9 counter for 21 days: 3 in the morning, 6 in the evening, 9 at night in the drowsy state before sleep. A 21-day grid tracks the days.
+- **Gadget topic:** the person types what they want ("iPhone 17 Pro") and it's woven into every line.
+- **Free users:** one affirmation per topic, nine blurred, the full method, and unlock buttons into the Pass. The other 81 affirmations are only ever sent to pass holders.
+- **Storage:** progress stays on the phone.
+
 ## People Vault 👥
 
 Saved people for partner, crush, ex, spouse, boss, colleague, business partner, family and friends (`lib/people.js`, routes under `/api/people`). It needs Google sign-in, because people are stored with the account (hash `people:<userId>`).
