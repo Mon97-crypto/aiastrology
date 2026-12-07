@@ -626,11 +626,22 @@ function requireAdmin(req, res, next) {
   return adminTokenOk(req.get('authorization')) ? next() : bad(res, 'Studio login required.', 401);
 }
 
-app.post('/api/admin/login', (req, res) => {
+// Wrong Studio passwords are counted per network per day in shared storage, so the limit holds
+// across every server instance: 10 wrong guesses and that network is locked out until tomorrow.
+const ADMIN_FAIL_LIMIT = 10;
+const failKey = (req) => crypto.createHash('sha256').update(`admin-fail:${req.ip}`).digest('hex').slice(0, 24);
+app.post('/api/admin/login', async (req, res) => {
   if (!ADMIN_PASSWORD) return bad(res, 'Set ADMIN_PASSWORD on the server to enable the Studio.', 503);
+  const day = new Date().toISOString().slice(0, 10);
+  const fails = Number(await kvCmd('HGET', `lim:admin:${day}`, failKey(req))) || 0;
+  if (fails >= ADMIN_FAIL_LIMIT) return bad(res, 'Too many wrong passwords from this network. Try again tomorrow.', 429);
   const given = Buffer.from(String(req.body.password || ''));
   const want = Buffer.from(ADMIN_PASSWORD);
-  if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return bad(res, 'Wrong password.', 401);
+  if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) {
+    await kvCmd('HINCRBY', `lim:admin:${day}`, failKey(req), 1);
+    await kvCmd('EXPIRE', `lim:admin:${day}`, 2 * 86400);
+    return bad(res, 'Wrong password.', 401);
+  }
   const exp = Date.now() + 7 * 86400000;
   res.json({ token: `${exp}.${sign(exp)}` });
 });
