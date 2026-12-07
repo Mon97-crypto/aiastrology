@@ -1196,7 +1196,7 @@ function drawReunite() {
   const circ = 2 * Math.PI * 64;
   const win = (w) => `<li data-icon="✦"><div><b class="re-date">${fmtDay(w.from)} – ${fmtDay(w.to)}</b>Venus in your ${ordinal(w.house)} house: ${esc(w.meaning)}</div></li>`;
   const canRead = META.aiEnabled;
-  const cost = askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free — your first question' : `1 question · ₹${META.ask.packPrice} for ${META.ask.packSize}`;
+  const cost = askState.guestLeft > 0 ? `uses 1 of your ${askState.guestLeft} guest questions` : askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free — your first question' : `1 question · ₹${META.ask.packPrice} for ${META.ask.packSize}`;
   const box = $('#reResult');
   box.innerHTML = `
   <div class="card glow match-result reveal">
@@ -1230,7 +1230,7 @@ function drawReunite() {
     const gem = $('.gem-orbit', box); gem.style.transform = `rotate(${gem.dataset.rot}deg)`;
   });
   box.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  refreshAskBalance().then(() => { const c = $('#reCost'); if (c) c.textContent = askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free — your first question' : `1 question · ₹${META.ask.packPrice} for ${META.ask.packSize}`; });
+  refreshAskBalance().then(() => { const c = $('#reCost'); if (c) c.textContent = askState.guestLeft > 0 ? `uses 1 of your ${askState.guestLeft} guest questions` : askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free — your first question' : `1 question · ₹${META.ask.packPrice} for ${META.ask.packSize}`; });
   $('#reReadBtn')?.addEventListener('click', revealReunionStory);
 }
 
@@ -1551,7 +1551,7 @@ function drawTiming() {
     ? { risk: c.planned.risk, verdict: c.planned.verdict, title: `Your day: ${dLabel(c.planned.date)}`, sub: `${VERDICT_LABEL[c.planned.verdict]} for “${c.label.toLowerCase()}”` }
     : { risk: c.riskIndex, verdict: c.riskIndex <= 35 ? 'GO' : c.riskIndex <= 55 ? 'CAUTION' : 'AVOID', title: 'The next 14 days', sub: `Average risk for “${c.label.toLowerCase()}”` };
   const first = new Date(`${c.days[0].date}T12:00:00Z`).getUTCDay(); // 0 = Sunday
-  const cost = askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free — your first question' : `1 question · ₹${META.ask?.packPrice} for ${META.ask?.packSize}`;
+  const cost = askState.guestLeft > 0 ? `uses 1 of your ${askState.guestLeft} guest questions` : askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free — your first question' : `1 question · ₹${META.ask?.packPrice} for ${META.ask?.packSize}`;
   box.innerHTML = `
   <div class="card glow risk-card">
     ${riskGauge(head.risk, head.verdict)}
@@ -1589,7 +1589,7 @@ async function getTimingBrief() {
   try {
     const r = await api('/api/timing/brief', { method: 'POST', body: requestBody({ decision: timingState.decision, plannedDate: timingState.plannedDate || undefined, question: $('#tmQ').value.trim(), deviceId: deviceId() }) });
     track('timing_brief', r.paidWith);
-    askState = { premium: r.premium, credits: r.credits, free: r.free };
+    askState = { premium: r.premium, credits: r.credits, free: r.free, guestLeft: r.guestLeft, guestTotal: r.guestTotal };
     $('#tmBrief').innerHTML = `<div class="narrative" style="text-align:left">${paragraphs(r.answer)}</div>
       ${r.followUps?.length ? `<div class="chips" style="flex-wrap:wrap;overflow:visible">${r.followUps.map((f) => `<button class="chip next" data-follow="${esc(f)}">${esc(f)} →</button>`).join('')}</div>` : ''}`;
     btn.remove(); $('#tmCost')?.remove();
@@ -2231,7 +2231,7 @@ async function renderPerson(p, index) {
     try { shot = await shrinkImage(file); $('#pvShotPrev').innerHTML = `<img src="${shot}" alt="Screenshot to send" class="shot-thumb"><button class="chip" id="pvShotX">✕</button>`; $('#pvShotX').onclick = () => { shot = null; $('#pvShotPrev').innerHTML = ''; $('#pvShot').value = ''; }; }
     catch { toast('That image could not be opened.'); }
   };
-  const cost = () => { const el = $('#pvCost'); if (el) el.textContent = askState.premium ? 'Included in your Astaara Pass' : askState.credits > 0 ? `Uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'Free: your first question' : `1 question · ₹${META.ask?.packPrice} for ${META.ask?.packSize}`; };
+  const cost = () => { const el = $('#pvCost'); if (el) el.textContent = askState.guestLeft > 0 ? `Uses 1 of your ${askState.guestLeft} guest questions` : askState.premium ? 'Included in your Astaara Pass' : askState.credits > 0 ? `Uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'Free: your first question' : `1 question · ₹${META.ask?.packPrice} for ${META.ask?.packSize}`; };
   refreshAskBalance().then(cost);
   const wireChips = () => $$('[data-pq]', view).forEach((b) => { b.onclick = () => { $('#pvQ').value = b.dataset.pq; $('#pvQ').focus(); }; });
   wireChips();
@@ -2246,7 +2246,7 @@ async function renderPerson(p, index) {
       track('people_ask', shot ? 'image' : p.relation);
       $('#pvPending').textContent = r.answer; $('#pvPending').removeAttribute('id');
       peopleChats[p.id] = [...hist, { q, a: r.answer, followUps: r.followUps }].slice(-10);
-      askState = { premium: r.premium, credits: r.credits, free: r.free }; cost();
+      askState = { premium: r.premium, credits: r.credits, free: r.free, guestLeft: r.guestLeft, guestTotal: r.guestTotal }; cost();
       if (r.followUps?.length) { $('#pvChips').innerHTML = r.followUps.map((f) => `<button class="chip next" data-pq="${esc(f)}">${esc(f)} →</button>`).join(''); wireChips(); }
       $('#pvQ').value = ''; shot = null; $('#pvShotPrev').innerHTML = ''; $('#pvShot').value = '';
       if (!r.premium && r.credits === 0 && r.free === 0 && META.ask?.packs) setTimeout(() => toast(`There's more to ${p.name}'s story. ${META.ask.packSize} questions are ₹${META.ask.packPrice}.`), 1500);
@@ -2704,6 +2704,7 @@ const SUGGESTED = [
 let askState = { premium: false, credits: 0, free: 0 };
 function askPill() {
   if (store.get('tester')) return '<span class="tester-pill">🧪 Tester mode: every question is free on this device</span>';
+  if (askState.guestTotal) return askState.guestLeft > 0 ? `<span class="pill gold">✦ ${askState.guestLeft} of ${askState.guestTotal} guest questions left</span>` : `<span class="pill">All ${askState.guestTotal} guest questions used</span> <a href="#" data-questions>Get ${META.ask.packSize} more · ₹${META.ask.packPrice}</a>`;
   if (askState.premium) return '<span class="pill gold">✦ Unlimited with your Astaara Pass</span>';
   if (askState.credits > 0) return `<span class="pill gold">${askState.credits} question${askState.credits === 1 ? '' : 's'} left</span> <a href="#" data-questions>Get ${META.ask.packSize} more · ₹${META.ask.packPrice}</a>`;
   if (askState.free > 0) return '<span class="pill gold">Your first question is free ✨</span>';
@@ -2748,7 +2749,7 @@ function renderAsk() {
       const r = await api('/api/ask', { method: 'POST', body: requestBody({ question: q, deviceId: deviceId(), history: hist.slice(-3).map(({ q: qq, a }) => ({ q: qq, a })) }) });
       $('#pending').textContent = r.answer; $('#pending').removeAttribute('id');
       store.set('askHistory', [...hist, { q, a: r.answer, followUps: r.followUps }].slice(-20));
-      askState = { premium: r.premium, credits: r.credits, free: r.free };
+      askState = { premium: r.premium, credits: r.credits, free: r.free, guestLeft: r.guestLeft, guestTotal: r.guestTotal };
       $('#askPill').innerHTML = askPill();
       if (r.followUps?.length) {
         $('#askChips').innerHTML = r.followUps.map((f) => `<button class="chip next" data-q="${esc(f)}">${esc(f)} →</button>`).join('');

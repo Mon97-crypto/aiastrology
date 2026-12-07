@@ -240,11 +240,26 @@ app.get('/api/rashifal', (req, res) => {
 
 // Ask Astaara. Who pays for a question, in order: an Astaara Pass (30 a day), a question pack
 // (x-astaara-wallet token), or this phone's one free question. A failed answer is refunded.
-const askStatus = async (req, wallet) => ({
-  premium: pay.paywallEnabled() ? isPremium(req) : true,
-  credits: await credits.balance(wallet),
-  free: await credits.freeLeft(freeKeyOf(req)),
-});
+// TEMPORARY guest access: guests get GUEST_QUESTIONS questions in total (default 20), then
+// they can buy a pack or sign in with Google. Counted in hash "guest:asks" (user id → used).
+const GUEST_QUESTIONS = Number(process.env.GUEST_QUESTIONS || 20);
+const isGuest = (req) => Boolean(req.user?.guest) && accounts.guestEnabled();
+const guestUsed = async (id) => Number(await kvCmd('HGET', 'guest:asks', id)) || 0;
+async function guestTake(id) {
+  const n = Number(await kvCmd('HINCRBY', 'guest:asks', id, 1));
+  if (n <= GUEST_QUESTIONS) return true;
+  await kvCmd('HINCRBY', 'guest:asks', id, -1);
+  return false;
+}
+const askStatus = async (req, wallet) => {
+  const guestLeft = isGuest(req) ? Math.max(0, GUEST_QUESTIONS - (await guestUsed(req.user.id))) : null;
+  return {
+    premium: guestLeft !== null ? guestLeft > 0 : pay.paywallEnabled() ? isPremium(req) : true,
+    credits: await credits.balance(wallet),
+    free: guestLeft !== null ? 0 : await credits.freeLeft(freeKeyOf(req)),
+    ...(guestLeft !== null ? { guestLeft, guestTotal: GUEST_QUESTIONS } : {}),
+  };
+};
 app.get('/api/ask/balance', async (req, res) => res.json(await askStatus(req, walletOf(req))));
 
 /**
@@ -255,25 +270,31 @@ async function chargeQuestion(req, res) {
   const wallet = walletOf(req);
   const deviceId = freeKeyOf(req);
   let paidWith = null;
+  const guest = isGuest(req);
   if (isTester(req)) {
     if (!allowAI(req, 300)) { bad(res, 'Tester limit: 300 questions a day.', 429); return null; }
     paidWith = 'tester';
-  } else if (!pay.paywallEnabled() || isPremium(req)) {
+  } else if (guest && await guestTake(req.user.id)) {
+    paidWith = 'guest';
+  } else if (!guest && (!pay.paywallEnabled() || isPremium(req))) {
     if (!allowAI(req, 30)) { bad(res, 'You have asked 30 questions today — the stars reset at midnight ✨', 429); return null; }
     paidWith = 'pass';
   } else if (wallet && (await credits.spend(wallet)) !== null) {
     paidWith = 'wallet';
-  } else if (!limited(req, 'ask-free', 3) && await credits.takeFree(deviceId)) {
+  } else if (!guest && !limited(req, 'ask-free', 3) && await credits.takeFree(deviceId)) {
     paidWith = 'free';
   }
   if (!paidWith) {
     res.status(402).json({
-      error: `Get ${credits.PACK_SIZE} more questions for ₹${credits.PACK_PRICE_PAISE / 100}, or ask without limits with the Astaara Pass.`,
+      error: guest
+        ? `You have used all ${GUEST_QUESTIONS} guest questions. Get ${credits.PACK_SIZE} more for ₹${credits.PACK_PRICE_PAISE / 100}, or sign in with Google to keep going.`
+        : `Get ${credits.PACK_SIZE} more questions for ₹${credits.PACK_PRICE_PAISE / 100}, or ask without limits with the Astaara Pass.`,
       needQuestions: true,
     });
     return null;
   }
-  const refund = () => (paidWith === 'wallet' ? credits.refund(wallet) : paidWith === 'free' ? credits.giveBackFree(deviceId) : null);
+  const refund = () => (paidWith === 'wallet' ? credits.refund(wallet) : paidWith === 'free' ? credits.giveBackFree(deviceId)
+    : paidWith === 'guest' ? kvCmd('HINCRBY', 'guest:asks', req.user.id, -1) : null);
   return { paidWith, refund, wallet };
 }
 
