@@ -2835,9 +2835,11 @@ async function renderStudio() {
     ${on ? `<div class="btn-row"><a class="btn small primary" href="#ask">Ask a test question →</a><a class="btn small" href="#people">People →</a><a class="btn small" href="#timing">Timing →</a><button class="btn small" id="testerClear">Clear test chat</button></div>
       <p class="small muted">Change the astrologer persona from your profile (☸) to compare voices. Studio sign-in lasts 7 days; after that, sign in here again.</p>` : ''}
   </div>
+  <div class="card" id="paymentsBox"><p class="muted">Loading payments…</p></div>
   <div class="card" id="analyticsBox"><p class="muted">Loading growth numbers…</p></div>
   <div class="btn-row" style="justify-content:center"><button class="btn small" id="logout">Log out</button></div>`;
   renderAnalytics({ Authorization: `Bearer ${token}` });
+  renderPayments({ Authorization: `Bearer ${token}` });
   $('#logout').onclick = () => { store.set('adminToken', null); setTester(false); renderStudio(); };
   $('#testerSw').onclick = () => { setTester(!store.get('tester')); renderStudio(); };
   $('#testerClear')?.addEventListener('click', () => { store.set('askHistory', []); toast('Test chat cleared'); });
@@ -2855,6 +2857,36 @@ function syncTesterPill() {
   let pill = $('#testerPill');
   if (store.get('tester') && !pill) { $('.topbar-right').insertAdjacentHTML('afterbegin', '<a id="testerPill" class="tester-pill" href="#studio" title="Tester mode is on">🧪 Tester</a>'); }
   else if (!store.get('tester') && pill) pill.remove();
+}
+
+// ---------- STUDIO: UPI PAYMENTS ----------
+async function renderPayments(auth, refresh = false) {
+  const box = $('#paymentsBox');
+  if (!box) return;
+  let r;
+  try { r = await api(`/api/admin/upi-orders${refresh ? '?refresh=1' : ''}`, { headers: auth }); } catch (e) { box.innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  const when = (t) => (t ? new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : '·');
+  const label = { COMPLETED: '✅ Delivered', CREATED: '⏳ Not paid yet', UTR_SUBMITTED: '🔎 UTR sent, waiting', REVIEW_REQUIRED: '🔎 Needs your approval', FAILED: '❌ Failed', CANCELLED: '❌ Cancelled' };
+  box.innerHTML = `
+    <div class="dash-head"><h2>💳 UPI payments</h2><button class="btn small" id="payRefresh">Check with UroPay</button></div>
+    <p class="small muted">Approved a payment in the UroPay app but the customer is still locked? First check the money is in your bank, then tap <b>Deliver</b>. It unlocks on their phone the next time they open Astaara.</p>
+    ${r.orders.length ? `<div class="pay-list">${r.orders.map((o) => `<div class="pay-row ${o.status === 'COMPLETED' ? 'done' : ''}">
+        <div class="pay-main"><b>₹${o.amount} · ${o.product === 'questions' ? 'question pack' : 'Astaara Pass'}</b><span class="pay-st">${label[o.status] || esc(o.status || '')}</span></div>
+        <div class="pay-who">${esc(o.name || '')} · ${esc(o.email || '')}</div>
+        <div class="pay-meta">${when(o.createdAt)} · ${o.utr ? `UTR ${esc(o.utr)}` : esc(o.ref || '')}</div>
+        ${o.status === 'COMPLETED' ? '' : `<button class="btn small primary" data-deliver="${esc(o.id)}" data-what="₹${o.amount} for ${esc(o.email || o.name || 'this customer')}">Deliver</button>`}</div>`).join('')}</div>` : '<p class="muted small">No UPI payments yet.</p>'}`;
+  $('#payRefresh').onclick = () => { box.querySelector('#payRefresh').textContent = 'Checking…'; renderPayments(auth, true); };
+  $$('[data-deliver]', box).forEach((b) => {
+    b.onclick = async () => {
+      if (!confirm(`Deliver ${b.dataset.what}?\n\nOnly do this if the money is in your bank account.`)) return;
+      b.disabled = true;
+      try {
+        const d = await api(`/api/admin/upi-orders/${encodeURIComponent(b.dataset.deliver)}/deliver`, { method: 'POST', headers: auth });
+        toast(d.pass ? 'Pass delivered ✦' : `Delivered: ${d.credits} questions in their wallet ✦`);
+        renderPayments(auth);
+      } catch (e) { b.disabled = false; toast(e.message); }
+    };
+  });
 }
 
 // ---------- STUDIO ANALYTICS ----------
@@ -3030,7 +3062,7 @@ async function boot() {
     }).catch(() => {});
   }
   updatePassBadge();
-  if (META.pass.enabled && store.get('upiPending')?.utr) checkUpiPending().catch(() => {});
+  if (META.pass.enabled && store.get('upiPending')?.orderId) checkUpiPending().catch(() => {});
   $$('.seg-btn').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
   $('#onboardForm').addEventListener('submit', saveOnboarding);
   $('#onboard').addEventListener('cancel', (e) => { if (!profile) e.preventDefault(); });

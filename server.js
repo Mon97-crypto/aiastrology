@@ -23,7 +23,7 @@ import * as pay from './lib/payments.js';
 import * as uropay from './lib/uropay.js';
 import * as credits from './lib/credits.js';
 import * as accounts from './lib/accounts.js';
-import { getJSON as kvGet, setJSON as kvSet, cmd as kvCmd } from './lib/kv.js';
+import { getJSON as kvGet, setJSON as kvSet, cmd as kvCmd, allJSON as kvAll } from './lib/kv.js';
 import * as notify from './lib/notify.js';
 
 const app = express();
@@ -263,7 +263,11 @@ const askStatus = async (req, wallet) => {
     ...(guestLeft !== null ? { guestLeft, guestTotal: GUEST_QUESTIONS } : {}),
   };
 };
-app.get('/api/ask/balance', async (req, res) => res.json(await askStatus(req, walletOf(req))));
+app.get('/api/ask/balance', async (req, res) => {
+  const wallet = walletOf(req);
+  await settleOpenOrders(req);
+  res.json(await askStatus(req, wallet));
+});
 
 /**
  * Takes one question from whoever pays for it: the pass, a question pack, or the free question.
@@ -282,7 +286,7 @@ async function chargeQuestion(req, res) {
   } else if (!guest && (!pay.paywallEnabled() || isPremium(req))) {
     if (!allowAI(req, 30)) { bad(res, 'You have asked 30 questions today: the stars reset at midnight ✨', 429); return null; }
     paidWith = 'pass';
-  } else if (wallet && (await credits.spend(wallet)) !== null) {
+  } else if (wallet && ((await credits.spend(wallet)) !== null || (await settleOpenOrders(req) && (await credits.spend(wallet)) !== null))) {
     paidWith = 'wallet';
   } else if (!guest && !limited(req, 'ask-free', 3) && await credits.takeFree(deviceId)) {
     paidWith = 'free';
@@ -686,6 +690,33 @@ async function completeUpiOrder(order) {
   await attachPass(order.userId, pass);
   return { pass };
 }
+const UPI_OPEN = (o) => o.status !== 'COMPLETED' && o.status !== 'FAILED' && o.status !== 'CANCELLED';
+/** Asks UroPay about one open order (at most every 8 seconds) and delivers it if it is paid. */
+async function refreshUpiOrder(order) {
+  if (!UPI_OPEN(order) || Date.now() - (order.checkedAt || 0) < 8000) return order;
+  try {
+    const status = await uropay.orderStatus(order.uroPayOrderId);
+    if (status === 'COMPLETED') { await completeUpiOrder(order); return { ...order, status: 'COMPLETED' }; }
+    const next = { ...order, status: status || order.status, checkedAt: Date.now() };
+    await kvSet('upi:orders', order.uroPayOrderId, next);
+    return next;
+  } catch (err) { console.error('uropay status failed:', err.message); return order; }
+}
+/**
+ * A paid order can be approved in UroPay long after the phone stopped waiting. Before telling
+ * someone to pay, settle their own open question packs from the last 7 days.
+ * Returns true if something was delivered.
+ */
+async function settleOpenOrders(req) {
+  if (pay.provider() !== 'uropay') return false;
+  const wallet = walletOf(req);
+  if (!wallet) return false;
+  const mine = (await kvAll('upi:orders')).filter((o) => o.product === 'questions' && UPI_OPEN(o)
+    && (o.walletId === wallet || (req.user && o.userId === req.user.id)) && Date.now() - o.createdAt < 7 * 86400000).slice(-3);
+  let got = false;
+  for (const o of mine) if ((await refreshUpiOrder(o)).status === 'COMPLETED') got = true;
+  return got;
+}
 /** What the phone needs after a completed order. */
 const deliveredBody = (order, got) => (got.questions
   ? { status: 'COMPLETED', product: 'questions', walletToken: got.walletToken, credits: got.credits, paymentId: order.utr || order.uroPayOrderId }
@@ -864,6 +895,26 @@ app.get('/rashifal-2027/:sign', (req, res) => {
 app.get('/api/ping', (_req, res) => res.json({ ok: true }));
 // Live "guests online now" for the Studio tile.
 app.get('/api/admin/guests-online', requireAdmin, async (_req, res) => res.json(await analytics.guestsOnline()));
+
+// Studio → UPI payments: every order, newest first; "refresh" asks UroPay about open ones.
+const orderRow = (o) => ({ id: o.uroPayOrderId, ref: o.merchantOrderId, email: o.email, name: o.name, product: o.product || 'pass',
+  amount: (o.amountPaise || pay.PRICE_PAISE) / 100, status: o.status, utr: o.utr || null, createdAt: o.createdAt, completedAt: o.completedAt || null,
+  account: o.userId ? (String(o.userId).startsWith('guest_') ? 'guest' : 'google') : 'phone' });
+app.get('/api/admin/upi-orders', requireAdmin, async (req, res) => {
+  let orders = (await kvAll('upi:orders')).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 60);
+  if (req.query.refresh && pay.provider() === 'uropay') {
+    const open = orders.filter((o) => UPI_OPEN(o) && Date.now() - o.createdAt < 14 * 86400000).slice(0, 10);
+    for (const o of open) { const n = await refreshUpiOrder({ ...o, checkedAt: 0 }); orders = orders.map((x) => (x.uroPayOrderId === o.uroPayOrderId ? n : x)); }
+  }
+  res.json({ orders: orders.map(orderRow) });
+});
+// Deliver an order by hand once you have seen the money in your bank (e.g. approved in the UroPay app).
+app.post('/api/admin/upi-orders/:id/deliver', requireAdmin, async (req, res) => {
+  const order = await kvGet('upi:orders', req.params.id);
+  if (!order) return bad(res, 'Order not found.', 404);
+  const got = await completeUpiOrder(order);
+  res.json({ ok: true, order: orderRow({ ...order, status: 'COMPLETED', completedAt: order.completedAt || Date.now() }), credits: got.credits ?? null, pass: Boolean(got.pass) });
+});
 
 app.get('/api/admin/analytics', requireAdmin, async (_req, res) => {
   const [report, guests] = await Promise.all([analytics.report(), analytics.guestReport(GUEST_QUESTIONS).catch(() => null)]);

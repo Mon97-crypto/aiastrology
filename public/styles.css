@@ -1585,3 +1585,30 @@ html { scroll-behavior: smooth; }
 .lang-hint b { color: var(--gold); font-weight: 600; }
 .lang-hint span { font-size: .9rem; color: var(--muted); }
 @media (max-width: 380px) { .lang-btn { padding: 0 8px; } .lang-caret { display: none; } }
+
+/* Studio: UPI payments */
+.pay-list { display: grid; gap: 10px; margin-top: 12px; }
+.pay-row { padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(230, 184, 92, .28); background: rgba(255, 255, 255, .03); display: grid; gap: 3px; }
+.pay-row.done { border-color: var(--line); opacity: .75; }
+.pay-main { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.pay-st { font-size: .85rem; color: var(--gold); }
+.pay-row.done .pay-st { color: var(--good); }
+.pay-who { font-size: .92rem; overflow-wrap: anywhere; }
+.pay-meta { font-size: .78rem; color: var(--muted); }
+.pay-row .btn { justify-self: start; margin-top: 6px; }
+
+/* The top bar holds the language pill too: keep it on one line on phones. */
+.topbar { gap: 8px; }
+.brand { min-width: 0; flex-shrink: 1; }
+.topbar-right { flex-shrink: 0; }
+@media (max-width: 430px) {
+  .topbar { padding-left: 12px; padding-right: 12px; }
+  .topbar-right { gap: 6px; }
+  .topbar .icon-btn { width: 34px; height: 34px; }
+  .lang-btn { height: 34px; padding: 0 10px; }
+  .lang-caret { display: none; }
+  .pass-btn { padding: 5px 9px; font-size: .74rem; }
+  .brand-name { font-size: 1.3rem; }
+  .brand-logo { width: 30px; height: 30px; }
+}
+@media (max-width: 420px) { .brand-name { display: none; } .brand-logo { width: 34px; height: 34px; } }
