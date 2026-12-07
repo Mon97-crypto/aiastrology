@@ -1,7 +1,7 @@
 // Astaara cosmos: 3D starfield, nebula drift, shooting stars, warp travel,
 // stardust bursts and the portal intro. One rAF loop, paused when the tab is hidden.
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const STAR_COLOURS = ['255,255,255', '255,246,216', '242,222,170', '255,246,216'];
+const STAR_COLOURS = ['255,255,255', '255,246,216', '200,214,240', '180,230,255', '242,222,170'];
 
 let bg, bgc, fx, fxc, W = 0, H = 0, DPR = 1;
 let stars = [];
@@ -109,7 +109,7 @@ function frame(now) {
 }
 
 /** Burst of stardust at a screen point. */
-export function burst(x, y, { count = 14, colours = ['217,176,98', '255,246,216', '217,176,98', '242,222,170'], power = 3 } = {}) {
+export function burst(x, y, { count = 14, colours = ['217,180,100', '255,246,216', '217,180,100', '200,214,240'], power = 3 } = {}) {
   if (reduceMotion || !fxc) return;
   for (let i = 0; i < count; i++) {
     const a = Math.random() * Math.PI * 2; const v = (0.4 + Math.random()) * power;
@@ -166,7 +166,7 @@ export function yantra(size = 320, { petals = true } = {}) {
     return `<polygon points="${pts}"/>`;
   };
   return `<svg class="yantra" viewBox="0 0 ${size} ${size}" aria-hidden="true">
-    <defs><radialGradient id="ybindu"><stop offset="0" stop-color="#d9b062" stop-opacity="1"/><stop offset="1" stop-color="#d9b062" stop-opacity="1"/></radialGradient></defs>
+    <defs><radialGradient id="ybindu"><stop offset="0" stop-color="#f6ecd2"/><stop offset="1" stop-color="#b08a3e" stop-opacity="0"/></radialGradient></defs>
     <g class="y-outer"><circle cx="${c}" cy="${c}" r="${c * 0.97}"/><circle cx="${c}" cy="${c}" r="${c * 0.92}" stroke-dasharray="2 6"/>
       ${petals ? ring(c * 0.78, 16, c * 0.07, c * 0.15, 'petal') : ''}</g>
     <g class="y-mid">${petals ? ring(c * 0.56, 8, c * 0.08, c * 0.16, 'petal') : ''}<circle cx="${c}" cy="${c}" r="${c * 0.62}"/></g>
