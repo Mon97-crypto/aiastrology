@@ -13,6 +13,8 @@ import { premiumChart, premiumTeaser } from './lib/premium.js';
 import { yearForecast, yearTeaser } from './lib/year.js';
 import * as seo from './lib/seo.js';
 import * as translate from './lib/translate.js';
+import { securityHeaders } from './lib/security.js';
+import { encryptionOn, isSealed, seal as sealRec } from './lib/protect.js';
 import { gunaMilan, personFrom, describe } from './lib/match.js';
 import { reunionReading } from './lib/reunite.js';
 import { cosmicCalendar, DECISIONS } from './lib/timing.js';
@@ -23,11 +25,12 @@ import * as pay from './lib/payments.js';
 import * as uropay from './lib/uropay.js';
 import * as credits from './lib/credits.js';
 import * as accounts from './lib/accounts.js';
-import { getJSON as kvGet, setJSON as kvSet, cmd as kvCmd, allJSON as kvAll } from './lib/kv.js';
+import { getJSON as kvGet, setJSON as kvSet, cmd as kvCmd, allJSON as kvAll, toObject as kvObject } from './lib/kv.js';
 import * as notify from './lib/notify.js';
 
 const app = express();
 app.disable('x-powered-by');
+app.use(securityHeaders);
 app.set('trust proxy', 1); // behind Render/Railway/Cloudflare: use the real client IP for rate limits
 // Small JSON bodies everywhere, except the People Vault chat, which may carry one shrunken
 // screenshot (the phone resizes it first; Vercel's own request limit is 4.5 MB).
@@ -533,6 +536,24 @@ app.delete('/api/me', async (req, res) => {
   res.json({ ok: true });
 });
 
+// A copy of everything Astaara stores about the signed-in person (their right to access their data).
+// The Gossip chat and the daily mood live only on their phone, so they are not here.
+app.get('/api/me/export', async (req, res) => {
+  if (!req.user) return bad(res, 'Please sign in again.', 401);
+  if (limited(req, 'export', 10)) return bad(res, 'Too many downloads today. Please try again tomorrow.', 429);
+  const u = req.user;
+  const saved = await people.list(u.id);
+  res.set('Content-Disposition', 'attachment; filename="astaara-my-data.json"');
+  res.json({
+    exportedAt: new Date().toISOString(),
+    about: 'Everything Astaara stores about you on our servers. Your Gossip chat and daily mood are kept only on your phone, so they are not part of this file.',
+    account: { id: u.id, email: u.email || null, name: u.googleName || null, picture: u.picture || null, guest: Boolean(u.guest), persona: u.persona || null,
+      createdAt: u.createdAt || null, lastLoginAt: u.lastLoginAt || null, passUntil: u.passUntil || null },
+    profile: u.profile || null,
+    people: saved,
+  });
+});
+
 // ---------- The People Vault (saved people + synastry chat) ----------
 // Needs a signed-in account. Free accounts keep MAX_FREE_PEOPLE people; the Astaara Pass
 // unlocks unlimited people. Chat screenshots are sent straight to Claude and never stored.
@@ -1027,6 +1048,34 @@ app.get('/api/ping', (_req, res) => res.json({ ok: true }));
 // Live "guests online now" for the Studio tile.
 app.get('/api/admin/guests-online', requireAdmin, async (_req, res) => res.json(await analytics.guestsOnline()));
 
+// Studio → Data protection: is encryption on, and how much stored data is still plaintext.
+async function protectionCounts() {
+  const users = kvObject(await kvCmd('HGETALL', 'users'));
+  const ids = Object.keys(users);
+  const out = { users: { total: ids.length, sealed: ids.filter((id) => isSealed(JSON.parse(users[id]))).length }, people: { total: 0, sealed: 0 } };
+  for (const id of ids) {
+    const p = kvObject(await kvCmd('HGETALL', `people:${id}`));
+    for (const v of Object.values(p)) { out.people.total++; if (isSealed(JSON.parse(v))) out.people.sealed++; }
+  }
+  return out;
+}
+app.get('/api/admin/data-protection', requireAdmin, async (_req, res) => res.json({ on: encryptionOn(), ...(await protectionCounts()) }));
+app.post('/api/admin/data-protection/encrypt', requireAdmin, async (_req, res) => {
+  if (!encryptionOn()) return bad(res, 'Set DATA_KEY (24 or more random characters) in your server environment first, then redeploy.');
+  const users = kvObject(await kvCmd('HGETALL', 'users'));
+  let done = 0;
+  for (const [id, raw] of Object.entries(users)) {
+    const rec = JSON.parse(raw);
+    if (!isSealed(rec)) { await kvSet('users', id, sealRec(rec, `users:${id}`)); done++; }
+    const p = kvObject(await kvCmd('HGETALL', `people:${id}`));
+    for (const [pid, praw] of Object.entries(p)) {
+      const prec = JSON.parse(praw);
+      if (!isSealed(prec)) { await kvSet(`people:${id}`, pid, sealRec(prec, `people:${id}:${pid}`)); done++; }
+    }
+  }
+  res.json({ ok: true, encrypted: done, ...(await protectionCounts()) });
+});
+
 // Studio → UPI payments: every order, newest first; "refresh" asks UroPay about open ones.
 const orderRow = (o) => ({ id: o.uroPayOrderId, ref: o.merchantOrderId, email: o.email, name: o.name, product: o.product || 'pass',
   amount: (o.amountPaise || pay.PRICE_PAISE) / 100, status: o.status, utr: o.utr || null, createdAt: o.createdAt, completedAt: o.completedAt || null,
@@ -1086,7 +1135,8 @@ app.get('/api/cron/notes', async (req, res) => {
 });
 
 app.get('/api/health', (_req, res) => res.json({
-  ok: true, storage: kvMode,
+  ok: true, storage: kvMode, encryption: encryptionOn() ? 'on' : 'off',
+  ...(!encryptionOn() && kvMode !== 'memory' ? { warning: 'Saved accounts and people are stored unencrypted. Set DATA_KEY (24+ random characters) in your environment.' } : {}),
   ...(kvMode === 'memory' ? { warning: 'No database connected: passes, notification subscribers and analytics are not saved. Connect Neon (or Upstash): see VERCEL.md step 2.' } : {}),
 }));
 

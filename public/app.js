@@ -539,7 +539,8 @@ async function renderToday() {
       lastReading = { reading, narrative: null, day: fmtDate(new Date()) };
       syncNotes();
     } catch (e) {
-      view.innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p><button class="btn" onclick="location.reload()">Try again</button></div>`;
+      view.innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p><button class="btn" data-reload>Try again</button></div>`;
+      $('[data-reload]', view)?.addEventListener('click', () => location.reload());
       return;
     }
   }
@@ -1476,6 +1477,7 @@ function openAccount() {
     <div class="persona-grid compact">${Object.entries(PERSONA_INFO).map(([k, v]) => `<button class="persona-card ${k === ME.persona ? 'on' : ''}" data-persona="${k}"><span class="pc-icon">${v.icon}</span><span><b>${v.name}</b></span></button>`).join('')}</div>
     <p class="small muted">${esc(info.line)}</p>
     <div class="btn-row" style="margin-top:12px"><button class="btn" id="acEdit">Edit my details</button><button class="btn" id="acOut">Sign out</button></div>
+    ${ME.guest ? '' : '<div class="btn-row" style="margin-top:8px"><button class="btn small" id="acExport">⬇ Download my data</button></div>'}
     <details style="margin-top:14px"><summary>Delete my account</summary><p class="small muted">This permanently deletes your profile and your People Vault. Purchases already made cannot be refunded.</p><button class="btn small" id="acDel">Delete everything</button></details>
     <div class="btn-row" style="justify-content:center;margin-top:10px"><button class="btn small" id="acClose">Close</button></div>`;
   $('#acClose').onclick = () => dlg.close();
@@ -1486,6 +1488,16 @@ function openAccount() {
     };
   });
   $('#acEdit').onclick = async () => { dlg.close(); await runWizard(); route(); };
+  $('#acExport')?.addEventListener('click', async () => {
+    try {
+      const data = await api('/api/me/export');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      a.download = 'astaara-my-data.json'; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast('Your data has been downloaded');
+    } catch (e) { toast(e.message); }
+  });
   $('#acOut').onclick = () => { store.set('session', null); store.set('profile', null); location.reload(); };
   $('#acDel').onclick = async () => {
     if (!confirm('Delete your Astaara account and all saved people? This cannot be undone.')) return;
@@ -3039,10 +3051,12 @@ async function renderStudio() {
       <p class="small muted">Change the astrologer persona from your profile (☸) to compare voices. Studio sign-in lasts 7 days; after that, sign in here again.</p>` : ''}
   </div>
   <div class="card" id="paymentsBox"><p class="muted">Loading payments…</p></div>
+  <div class="card" id="protectBox"><p class="muted">Checking data protection…</p></div>
   <div class="card" id="analyticsBox"><p class="muted">Loading growth numbers…</p></div>
   <div class="btn-row" style="justify-content:center"><button class="btn small" id="logout">Log out</button></div>`;
   renderAnalytics({ Authorization: `Bearer ${token}` });
   renderPayments({ Authorization: `Bearer ${token}` });
+  renderProtection({ Authorization: `Bearer ${token}` });
   $('#logout').onclick = () => { store.set('adminToken', null); setTester(false); renderStudio(); };
   $('#testerSw').onclick = () => { setTester(!store.get('tester')); renderStudio(); };
   $('#testerClear')?.addEventListener('click', () => { store.set('askHistory', []); toast('Test chat cleared'); });
@@ -3060,6 +3074,26 @@ function syncTesterPill() {
   let pill = $('#testerPill');
   if (store.get('tester') && !pill) { $('.topbar-right').insertAdjacentHTML('afterbegin', '<a id="testerPill" class="tester-pill" href="#studio" title="Tester mode is on">🧪 Tester</a>'); }
   else if (!store.get('tester') && pill) pill.remove();
+}
+
+// ---------- STUDIO: DATA PROTECTION ----------
+async function renderProtection(auth) {
+  const box = $('#protectBox');
+  if (!box) return;
+  let r;
+  try { r = await api('/api/admin/data-protection', { headers: auth }); } catch (e) { box.innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  const left = (r.users.total - r.users.sealed) + (r.people.total - r.people.sealed);
+  box.innerHTML = `
+    <div class="dash-head"><h2>🔐 Data protection</h2><span class="pill ${r.on ? 'gold' : ''}">${r.on ? 'Encryption on' : 'Encryption off'}</span></div>
+    ${r.on
+      ? `<p class="small muted">Accounts and saved people are encrypted before they reach the database. Sealed: <b>${r.users.sealed}/${r.users.total}</b> accounts, <b>${r.people.sealed}/${r.people.total}</b> saved people.</p>
+         ${left ? `<button class="btn small primary" id="protectGo">Encrypt the ${left} older record${left === 1 ? '' : 's'} now</button>` : '<p class="small">✅ Everything stored is encrypted.</p>'}`
+      : '<p class="small muted">Accounts and saved people are currently stored as readable text. In Vercel, add <b>DATA_KEY</b> (24 or more random characters, kept somewhere safe: without it the data cannot be read), then redeploy.</p>'}`;
+  $('#protectGo')?.addEventListener('click', async (e) => {
+    e.target.disabled = true; e.target.textContent = 'Encrypting…';
+    try { const d = await api('/api/admin/data-protection/encrypt', { method: 'POST', headers: auth }); toast(`Encrypted ${d.encrypted} records ✦`); } catch (ex) { toast(ex.message); }
+    renderProtection(auth);
+  });
 }
 
 // ---------- STUDIO: UPI PAYMENTS ----------
@@ -3245,7 +3279,8 @@ async function boot() {
   addEventListener('pointerdown', () => { if (soundPref() && !musicOn()) { startMusic(); syncSoundBtn(); } }, { once: true });
   try { META = await api('/api/meta'); } catch (e) {
     const why = e.status === 404 ? 'The server part of Astaara is not running (the API returned 404).' : e.message;
-    document.querySelector('main').insertAdjacentHTML('afterbegin', `<div class="card" style="text-align:center"><h2>Astaara could not start</h2><p class="error">${esc(why)}</p><p class="small muted">If you run this site, open <a href="/api/health">/api/health</a> to see what is wrong.</p><button class="btn primary" onclick="location.reload()">Try again</button></div>`);
+    document.querySelector('main').insertAdjacentHTML('afterbegin', `<div class="card" style="text-align:center"><h2>Astaara could not start</h2><p class="error">${esc(why)}</p><p class="small muted">If you run this site, open <a href="/api/health">/api/health</a> to see what is wrong.</p><button class="btn primary" data-reload>Try again</button></div>`);
+    $('[data-reload]')?.addEventListener('click', () => location.reload());
     return;
   }
   fillSelects();
