@@ -143,7 +143,7 @@ function updateStreak() {
 }
 
 // ---------- router ----------
-const VIEWS = ['today', 'timing', 'people', 'match', 'reunite', 'kundli', 'panchang', 'ask', 'secret', 'year', 'studio'];
+const VIEWS = ['today', 'timing', 'people', 'match', 'reunite', 'chatread', 'kundli', 'panchang', 'ask', 'secret', 'year', 'studio'];
 let currentView = null;
 function route() {
   const raw = location.hash.slice(1).split('?')[0];
@@ -151,11 +151,11 @@ function route() {
   if (currentView && currentView !== name) surge();
   currentView = name;
   $$('.view').forEach((v) => { v.hidden = v.dataset.view !== name; });
-  const tab = ['match', 'reunite'].includes(name) ? 'people' : name === 'panchang' ? 'today' : name === 'year' ? 'kundli' : name;
+  const tab = ['match', 'reunite', 'chatread'].includes(name) ? 'people' : name === 'panchang' ? 'today' : name === 'year' ? 'kundli' : name;
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo({ top: 0 });
   if (!profile && !['studio', 'match'].includes(name)) { if (META?.auth?.google) runWizard().then(route); else openOnboarding(); return; }
-  ({ today: renderToday, timing: renderTiming, people: renderPeople, secret: renderSecret, year: renderYear, match: renderMatch, reunite: renderReunite, kundli: renderKundli, panchang: renderPanchang, ask: renderAsk, studio: renderStudio })[name]();
+  ({ today: renderToday, timing: renderTiming, people: renderPeople, secret: renderSecret, year: renderYear, match: renderMatch, reunite: renderReunite, chatread: renderChatRead, kundli: renderKundli, panchang: renderPanchang, ask: renderAsk, studio: renderStudio })[name]();
 }
 
 // ---------- scroll polish: gold progress line, calmer top bar, the sky drifting away ----------
@@ -2102,7 +2102,7 @@ async function renderPeople() {
   if (!META.auth?.google) {
     view.innerHTML = `<div class="hero"><h1 class="shimmer">Your people</h1><p class="muted">Save your partner, crush, boss and family, and see what the sky is doing to each of them.</p></div>
       <div class="card"><p>The People Vault opens soon. Until then you can check anyone instantly:</p>
-      <div class="btn-row"><a class="btn primary" href="#match">Check a match 💞</a><a class="btn" href="#reunite">Will we reunite? 🌗</a></div></div>`;
+      <div class="btn-row"><a class="btn primary" href="#match">Check a match 💞</a><a class="btn" href="#reunite">Will we reunite? 🌗</a><a class="btn" href="#chatread">Love or gossip? 💬</a></div></div>`;
     return;
   }
   if (!ME) {
@@ -2129,6 +2129,7 @@ async function renderPeople() {
   <div class="card-row">
     <a class="card match-teaser" href="#match"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg><div><b>Quick match</b><small>Guna Milan with anyone, nothing saved</small></div></a>
     <a class="card match-teaser reunite-teaser" href="#reunite"><span class="mt-icon" aria-hidden="true">🌗</span><div><b>Will we reunite?</b><small>An honest reading for an ex</small></div></a>
+    <a class="card match-teaser chat-teaser" href="#chatread"><span class="mt-icon" aria-hidden="true">💬</span><div><b>Love or gossip partner?</b><small>Upload a chat screenshot ${isPro() ? '' : '· Pass'}</small></div></a>
   </div>`;
   reveal(view);
   $('#pvPass')?.addEventListener('click', (e) => { e.preventDefault(); openPaywall(); });
@@ -2729,6 +2730,108 @@ async function refreshAskBalance() {
   const el = $('#askPill'); if (el) el.innerHTML = askPill();
 }
 
+// ---------- CHAT READER: is it love, or a gossip partner? (Astaara Pass) ----------
+const CHAT_VERDICT = {
+  into_you: ['💗', "They're into you", 'rose'],
+  warming_up: ['🌱', 'Warming up', 'green'],
+  mixed: ['🌓', 'Mixed signals', 'amber'],
+  gossip_partner: ['☕', 'Gossip partner', 'gossip'],
+  friendly_distance: ['🤝', 'Friendly, keeping distance', 'amber'],
+  cant_tell: ['🔍', "Can't tell yet", 'amber'],
+};
+const CHAT_RELATIONS = [['crush', 'A crush'], ['dating', 'Someone I am dating'], ['situationship', 'A situationship'], ['ex', 'An ex'], ['colleague', 'A colleague or friend']];
+let chatShots = [];
+
+function chatMeter(label, value, cls) {
+  return `<div class="cr-meter ${cls}"><div class="cr-meter-h"><span>${label}</span><b>${value}%</b></div><div class="cr-bar"><i style="width:${value}%"></i></div></div>`;
+}
+
+function renderChatRead() {
+  const view = $('#view-chatread');
+  track('chatread_view', isPro() ? 'pro' : 'free');
+  const hero = `<div class="hero"><p class="eyebrow">💬 Chat Reader ${isPro() ? '' : '· Astaara Pass'}</p><h1 class="shimmer">Love, or just a gossip partner?</h1>
+    <p class="muted">Upload a WhatsApp screenshot. Astaara reads how they talk to you and tells you, honestly, whether they are into you or simply enjoy a good chat.</p></div>`;
+  if (!isPro()) {
+    view.innerHTML = `${hero}
+    <div class="card cr-sample" aria-hidden="true">
+      <div class="cr-verdict gossip"><span class="cr-emoji">☕</span><div><small>Sample reading</small><h2>Gossip partner</h2></div></div>
+      <p class="cr-headline">They reply fast and laugh with you, but the chat is mostly about other people.</p>
+      ${chatMeter('Romantic interest', 24, 'rose')}${chatMeter('Gossip meter', 82, 'gossip')}
+      <div class="cr-signal gossip"><b>Talks about everyone else</b><span>Most messages are about friends and office drama</span></div>
+      <div class="cr-signal amber"><b>Never plans to meet</b><span>Your suggestion to catch up got a "haha sure sometime"</span></div>
+      <div class="cr-fade"></div>
+    </div>
+    <div class="card cr-pitch"><p><b>What you will see</b></p>
+      <ul class="cr-list"><li>A clear verdict: into you, warming up, mixed signals, <b>gossip partner</b> or just friendly</li><li>Who puts in more effort, and the exact messages that show it</li><li>One honest next step, with no games and no pressure</li></ul>
+      <button class="btn primary pw-pay" data-paywall id="crUnlock">✦ Unlock the Chat Reader with the Astaara Pass</button>
+      <p class="small muted" style="text-align:center">Screenshots are read once and never stored.</p></div>`;
+    $('#crUnlock').addEventListener('click', () => track('chatread_unlock_click'));
+    return;
+  }
+  chatShots = [];
+  view.innerHTML = `${hero}
+  <div class="card">
+    <label>Their name <small class="muted">(optional)</small><input id="crName" maxlength="40" placeholder="e.g. Rohan"></label>
+    <label>They are<select id="crRel">${CHAT_RELATIONS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
+    <div class="shot-row"><label class="btn small shot-btn">📎 Add chat screenshots <small>(up to 3)</small><input type="file" id="crShot" accept="image/*" multiple hidden></label></div>
+    <div id="crThumbs" class="cr-thumbs"></div>
+    <label>Anything you want me to look at? <small class="muted">(optional)</small><textarea id="crNote" maxlength="400" placeholder="e.g. He replies fast but never asks to meet. Is he just being nice?"></textarea></label>
+    <p class="error" id="crErr" hidden></p>
+    <button class="btn primary pw-pay" id="crGo">Read this chat ✦</button>
+    <p class="small muted" style="text-align:center" id="crCost"></p>
+    <p class="small muted">Share only chats you are part of. Screenshots are read once to answer you and are never stored. Phone numbers and surnames are not kept.</p>
+  </div>
+  <div id="crResult"></div>`;
+  reveal(view);
+  const err = (m) => { $('#crErr').textContent = m; $('#crErr').hidden = !m; };
+  const thumbs = () => {
+    $('#crThumbs').innerHTML = chatShots.map((src, i) => `<span class="cr-thumb"><img src="${src}" alt="Chat screenshot ${i + 1}"><button type="button" class="chip" data-x="${i}" aria-label="Remove screenshot ${i + 1}">✕</button></span>`).join('');
+    $$('[data-x]', $('#crThumbs')).forEach((b) => { b.onclick = () => { chatShots.splice(Number(b.dataset.x), 1); thumbs(); }; });
+  };
+  $('#crShot').onchange = async (e) => {
+    err('');
+    for (const file of [...e.target.files].slice(0, 3 - chatShots.length)) {
+      try { chatShots.push(await shrinkImage(file, 1100)); } catch { err('That image could not be opened. Try a screenshot instead.'); }
+    }
+    e.target.value = ''; thumbs();
+  };
+  $('#crGo').onclick = async () => {
+    err('');
+    if (!chatShots.length) { err('Add at least one screenshot of the chat.'); return; }
+    const btn = $('#crGo'); btn.disabled = true; btn.textContent = 'Reading the chat…';
+    $('#crResult').innerHTML = '<div class="card"><div class="skeleton"></div><div class="skeleton"></div></div>';
+    try {
+      const r = await api('/api/chatread', { method: 'POST', body: requestBody({ images: chatShots, them: $('#crName').value.trim(), relation: CHAT_RELATIONS.find(([v]) => v === $('#crRel').value)?.[1], note: $('#crNote').value.trim(), deviceId: deviceId() }) });
+      track('chatread_done', r.verdict);
+      showChatResult(r, $('#crName').value.trim());
+      chatShots = []; thumbs(); $('#crShot').value = '';
+    } catch (e) {
+      $('#crResult').innerHTML = '';
+      if (e.status === 402) { err(e.message); openPaywall(); } else err(e.message);
+    }
+    btn.disabled = false; btn.textContent = 'Read this chat ✦';
+  };
+}
+
+function showChatResult(r, them) {
+  const [emoji, title, tone] = CHAT_VERDICT[r.verdict] || CHAT_VERDICT.cant_tell;
+  const who = { you: 'You put in more effort', them: `${them || 'They'} put in more effort`, balanced: 'Effort looks balanced' }[r.talksMore];
+  $('#crResult').innerHTML = `
+  <div class="card cr-result" id="crOut">
+    <div class="cr-verdict ${tone}"><span class="cr-emoji" aria-hidden="true">${emoji}</span><div><small>${esc(them ? `${them} is a` : 'Verdict')}</small><h2>${title}</h2></div></div>
+    <p class="cr-headline" translate="no">${esc(r.headline)}</p>
+    ${chatMeter('Romantic interest', r.romantic, 'rose')}${chatMeter('Gossip meter', r.gossip, 'gossip')}
+    <p class="cr-who">⚖️ ${who}</p>
+    ${r.signals.length ? `<h3>What the chat shows</h3>${r.signals.map((s) => `<div class="cr-signal ${s.kind}" translate="no"><b>${esc(s.title)}</b><span>${esc(s.detail)}</span></div>`).join('')}` : ''}
+    ${r.next ? `<h3>Your next step</h3><p class="cr-next" translate="no">${esc(r.next)}</p>` : ''}
+    ${r.followUps?.length ? `<div class="chips" style="flex-wrap:wrap;overflow:visible">${r.followUps.map((f) => `<button class="chip next" translate="no" data-follow="${esc(f)}">${esc(f)} →</button>`).join('')}</div>` : ''}
+    <p class="small muted">This is a read of the messages you shared, not a certainty about anyone's heart. People change, and a few screenshots are only a slice of the story.</p>
+  </div>`;
+  $$('[data-follow]', $('#crResult')).forEach((c) => { c.onclick = () => { location.hash = '#ask'; setTimeout(() => { const q = $('#askQ'); if (q) { q.value = c.dataset.follow; q.focus(); } }, 400); }; });
+  store.set('askHistory', [...store.get('askHistory', []), { q: `Chat read${them ? ` (${them})` : ''}: ${title}`, a: `${r.headline}${r.next ? ` ${r.next}` : ''}`, followUps: r.followUps }].slice(-20));
+  $('#crOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 const askPlaceholder = () => ({
   hindi: 'प्यार, करियर, सही समय… कुछ भी पूछें, जैसे "meri shaadi kab hogi?"',
   kannada: 'ಪ್ರೀತಿ, ಕೆಲಸ, ಸರಿಯಾದ ಸಮಯ… ಏನಾದರೂ ಕೇಳಿ, ಉದಾ: "nanna maduve yavaga?"',
@@ -3060,7 +3163,8 @@ async function boot() {
   $('#passBtn').onclick = openPaywall;
   if (META.pass.enabled && store.get('pass')?.token) {
     api('/api/pass/status').then((st) => {
-      PREMIUM = st.premium;
+      const was = PREMIUM; PREMIUM = st.premium;
+      if (st.premium && !was && currentView === 'chatread') renderChatRead();
       if (!st.premium) store.set('pass', null);
       else if (st.expiresAt) store.set('pass', { ...store.get('pass'), expiresAt: st.expiresAt }); // e.g. a launch-offer pass now shows as lifetime
       updatePassBadge();

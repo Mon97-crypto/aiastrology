@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { RASHIS, NAKSHATRAS, INDIAN_CITIES, PLANETS, MAHADASHA_THEMES } from './lib/knowledge.js';
 import { birthChart, panchang, currentDasha, westernSunSign, signIndex, siderealLongitude, fromLocal, localParts } from './lib/vedic.js';
 import { dailyReading, summarisePanchang } from './lib/horoscope.js';
-import { LANGS as AI_LANGS, aiEnabled, narrate, answerQuestion, matchReading, reunionStory, timingBrief, synastryAnswer } from './lib/ai.js';
+import { LANGS as AI_LANGS, aiEnabled, narrate, answerQuestion, matchReading, reunionStory, timingBrief, synastryAnswer, chatRead } from './lib/ai.js';
 import * as people from './lib/people.js';
 import { aboutFrom, pulse as peoplePulse } from './lib/bestie.js';
 import { secretFor } from './lib/secret.js';
@@ -33,7 +33,7 @@ app.set('trust proxy', 1); // behind Render/Railway/Cloudflare: use the real cli
 // screenshot (the phone resizes it first; Vercel's own request limit is 4.5 MB).
 const smallJson = express.json({ limit: '100kb' });
 const imageJson = express.json({ limit: '4mb' });
-app.use((req, res, next) => (/^\/api\/people\/[^/]+\/ask$/.test(req.path) ? imageJson : smallJson)(req, res, next));
+app.use((req, res, next) => (/^\/api\/(people\/[^/]+\/ask|chatread)$/.test(req.path) ? imageJson : smallJson)(req, res, next));
 
 // Shared secrets (pass signing, notification keys) load once per server instance before any request.
 // Started on the first request, and retried on the next one if it fails (e.g. the database
@@ -629,6 +629,33 @@ app.post('/api/people/:id/ask', async (req, res) => {
       image, history, lang: LANGS.includes(req.body.lang) ? req.body.lang : 'english', name: String(req.body.name || '').slice(0, 40), persona: personaOf(req), about: await aboutOf(req),
     });
     if (!result) { await charge.refund(); return bad(res, 'Astaara could not answer right now. Your question was not used. Try again in a moment.', 502); }
+    res.json({ ...result, paidWith: charge.paidWith, ...(await askStatus(req, charge.wallet)) });
+  } catch (err) { await charge.refund(); bad(res, err.message); }
+});
+
+// Chat Reader (Astaara Pass only): is it love, or a gossip partner? Screenshots are read once and never stored.
+app.post('/api/chatread', async (req, res) => {
+  if (!aiEnabled()) return bad(res, 'The Chat Reader is not switched on yet.', 503);
+  if (!isPremium(req)) {
+    return res.status(402).json({ error: 'The Chat Reader is part of the Astaara Pass.', needPass: true });
+  }
+  const list = (Array.isArray(req.body.images) ? req.body.images : []).slice(0, 3);
+  if (!list.length) return bad(res, 'Add a screenshot of the chat first.');
+  const images = [];
+  for (const raw of list) {
+    const m = IMAGE_RE.exec(String(raw));
+    if (!m || m[2].length > 1_600_000) return bad(res, 'One screenshot could not be read. Try a smaller one.');
+    images.push({ mediaType: `image/${m[1]}`, data: m[2] });
+  }
+  const charge = await chargeQuestion(req, res);
+  if (!charge) return;
+  try {
+    const result = await chatRead(images, {
+      them: String(req.body.them || '').trim().slice(0, 40), relation: String(req.body.relation || '').slice(0, 30),
+      note: String(req.body.note || '').trim().slice(0, 400), lang: LANGS.includes(req.body.lang) ? req.body.lang : 'english',
+      name: String(req.body.name || '').slice(0, 40), persona: personaOf(req), about: await aboutOf(req),
+    });
+    if (!result) { await charge.refund(); return bad(res, 'Astaara could not read that chat right now. Nothing was used. Try again in a moment.', 502); }
     res.json({ ...result, paidWith: charge.paidWith, ...(await askStatus(req, charge.wallet)) });
   } catch (err) { await charge.refund(); bad(res, err.message); }
 });
