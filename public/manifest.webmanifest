@@ -1,5 +1,5 @@
 {
-  "name": "Astaara — Vedic Astrology, Tarot & Guna Milan",
+  "name": "Astaara: Vedic Astrology, Kundli and Daily Horoscope",
   "short_name": "Astaara",
   "id": "/",
   "start_url": "/#today",
@@ -27,7 +27,7 @@
       "purpose": "maskable"
     }
   ],
-  "description": "Your stars, every morning: Vedic daily readings, tarot of the day, Guna Milan matches and little notes from Astaara.",
+  "description": "Your stars, on your side. Vedic astrology that knows you by name: your Kundli, your daily sky, your 2027 and the best dates for big decisions.",
   "categories": [
     "lifestyle",
     "entertainment"

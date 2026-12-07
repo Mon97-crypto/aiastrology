@@ -1,8 +1,8 @@
 # Astaara · अस्तारा
 
-**Your stars, every morning.**
+**Your stars, on your side.** Vedic astrology that knows you by name.
 
-*Astaara* (अस्तारा) blends *astro* with *taara* (तारा, star): global enough for anyone, unmistakably Indian in the double "aa". Astaara is also a persona: the Jyotishi who writes your morning reading and answers your questions, so people come back to talk to *her*, not to "an app". Tagline: *Your stars, every morning.* Astaara is a mobile-first web app for Vedic astrology:
+*Astaara* (अस्तारा) blends *astro* with *taara* (तारा, star): global enough for anyone, unmistakably Indian in the double "aa". Astaara is also a persona: the Jyotishi who writes your morning reading and answers your questions, so people come back to talk to *her*, not to "an app". Tagline: *Your stars, on your side.* Headline: *Vedic astrology that knows you by name.* Astaara is a mobile-first web app for Vedic astrology:
 
 - **Vedic AI astrology:** daily Rashifal, Janma Kundli, Panchang and an AI Jyotishi. Every reading starts from real planetary positions computed live.
 

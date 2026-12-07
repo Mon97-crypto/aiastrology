@@ -1,7 +1,7 @@
 {
   "name": "astaara",
   "version": "0.1.0",
-  "description": "Astaara — Vedic AI astrology, tarot of the day and Guna Milan. Your stars, every morning.",
+  "description": "Astaara: Vedic astrology that knows you by name. Your stars, on your side.",
   "type": "module",
   "main": "server.js",
   "scripts": {

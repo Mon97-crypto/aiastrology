@@ -32,7 +32,7 @@ function newPage(n, total, seed) {
   for (const [x, y] of [[44, 44], [W - 44, 44], [44, H - 44], [W - 44, H - 44]]) { g.save(); g.translate(x, y); g.rotate(Math.PI / 4); g.fillRect(-7, -7, 14, 14); g.restore(); }
   // footer
   g.textAlign = 'center'; g.fillStyle = C.mist; g.font = `400 22px ${SANS}`;
-  g.fillText(`Astaara · Your stars, every morning   ·   ${n} / ${total}`, W / 2, H - 78);
+  g.fillText(`Astaara · Your stars, on your side   ·   ${n} / ${total}`, W / 2, H - 78);
   return { cv, g };
 }
 
@@ -222,7 +222,7 @@ function periodsPage(c, total, seed) {
       g.textAlign = 'left'; g.fillStyle = cur ? C.goldLight : C.ivory; g.font = `${cur ? 600 : 400} 26px ${SANS}`; g.fillText(d.lord, M, y + 30);
       g.fillStyle = 'rgba(184,169,217,.12)'; g.fillRect(bx, y + 10, bw, 26);
       g.fillStyle = cur ? C.gold : 'rgba(230,184,92,.45)'; g.fillRect(a, y + 10, Math.max(4, b - a), 26);
-      g.textAlign = 'right'; g.fillStyle = C.mist; g.font = `400 23px ${SANS}`; g.fillText(`${year(d.start)} – ${year(d.end)}`, M + CW, y + 31);
+      g.textAlign = 'right'; g.fillStyle = C.mist; g.font = `400 23px ${SANS}`; g.fillText(`${year(d.start)} to ${year(d.end)}`, M + CW, y + 31);
       y += 56;
     }
     y += 20;

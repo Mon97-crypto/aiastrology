@@ -79,7 +79,7 @@ const COLOUR_HEX = { Saffron: '#ff8a3d', White: '#f5f5f5', Red: '#e53935', Green
 // ---------- time helpers (use the user's chosen place offset) ----------
 const tzNow = () => profile?.place?.tz ?? 330;
 function fmtTime(t, tz = tzNow()) {
-  if (!t) return '—';
+  if (!t) return '·';
   const d = new Date(new Date(t).getTime() + tz * 60000);
   let h = d.getUTCHours(); const m = String(d.getUTCMinutes()).padStart(2, '0');
   const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
@@ -90,7 +90,7 @@ function fmtDate(t, tz = tzNow()) {
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 function fmtWhen(t) {
-  if (!t) return '—';
+  if (!t) return '·';
   const today = fmtDate(new Date());
   return fmtDate(t) === today ? fmtTime(t) : `${fmtTime(t)}, ${fmtDate(t).replace(/ \d{4}$/, '')}`;
 }
@@ -132,7 +132,7 @@ function updateStreak() {
     s.best = Math.max(s.best, s.count);
     s.last = today;
     store.set('streak', s);
-    const milestones = { 3: 'Trishul streak — 3 days aligned!', 7: 'A full Vaara cycle — 7 days!', 27: 'All 27 Nakshatras visited!', 108: '108 days — your mala is complete 📿' };
+    const milestones = { 3: 'Trishul streak: 3 days aligned!', 7: 'A full Vaara cycle: 7 days!', 27: 'All 27 Nakshatras visited!', 108: '108 days: your mala is complete 📿' };
     if (milestones[s.count]) setTimeout(() => toast(`🔥 ${milestones[s.count]}`), 900);
   }
   const el = $('#streak');
@@ -357,7 +357,7 @@ function wireFriend() {
     enableNotes('friendly').then((ok) => {
       if (ok) {
         const rr = btn.getBoundingClientRect(); burst(rr.left + rr.width / 2, rr.top + rr.height / 2, { count: 70, power: 6 });
-        card.innerHTML = '<div class="friend-orb">💫</div><h3>We\'re friends now 🥹</h3><p>Check your notifications — I just said hi. See you tomorrow morning ☀️</p>';
+        card.innerHTML = '<div class="friend-orb">💫</div><h3>We\'re friends now 🥹</h3><p>Check your notifications: I just said hi. See you tomorrow morning ☀️</p>';
       } else {
         store.set('notes', { on: false, cadence: 'off' });
         card.innerHTML = '<p class="muted">No worries 💛 If you change your mind, turn notes on in ☸ settings (and allow notifications for Astaara in your phone\'s Settings).</p>';
@@ -432,7 +432,7 @@ function openInstallSheet(reason = 'auto') {
   $('#insLater').onclick = () => dlg.close();
   $('#insNow')?.addEventListener('click', promptInstall);
   $('#insCopy')?.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(location.origin); toast('Link copied — paste it in Chrome or Safari ✨'); } catch { toast(location.origin); }
+    try { await navigator.clipboard.writeText(location.origin); toast('Link copied: paste it in Chrome or Safari ✨'); } catch { toast(location.origin); }
   });
   $('#insChrome')?.addEventListener('click', () => track('install_click', 'chrome'));
   dlg.showModal();
@@ -516,8 +516,8 @@ function ring(score) {
 
 function ruleNarrative(r) {
   const parts = [`<p>The Moon moves through your <b>${ordinal(r.moon.house)} house</b> from ${r.moonSign.name}. ${esc(r.moon.text)}</p>`];
-  if (r.tara) parts.push(`<p>Today's star is <b>${r.tara.name} tara</b> for you — ${esc(r.tara.meaning)}</p>`);
-  parts.push(`<p>Your strongest ally in the sky is <b>${r.lucky.planet}</b>; ${r.remedy.planet} needs a little support — see the remedy below.</p>`);
+  if (r.tara) parts.push(`<p>Today's star is <b>${r.tara.name} tara</b> for you: ${esc(r.tara.meaning)}</p>`);
+  parts.push(`<p>Your strongest ally in the sky is <b>${r.lucky.planet}</b>; ${r.remedy.planet} needs a little support: see the remedy below.</p>`);
   return parts.join('');
 }
 
@@ -637,7 +637,7 @@ function drawToday() {
     <div class="timewin now"><span>Right now: <b>${p.currentHora.lord} hora</b> · ${esc(p.currentHora.use)}</span><span class="countdown" data-until="${p.currentHora.end}">${countdown(p.currentHora.end)}</span></div>
     <div class="time-chips">${Object.entries(r.bestTimes).map(([g, w]) => `<div class="time-chip"><small>${goalLabel[g]}</small><b>${fmtTime(w.start)}</b></div>`).join('')}
       <div class="time-chip auspicious"><small>Abhijit${p.abhijit.avoid ? ' (not Wed)' : ''}</small><b>${fmtTime(p.abhijit.start)}</b></div></div>
-    <div class="avoid-line"><span>Rahu Kaal <b>${fmtTime(p.rahuKaal.start)} – ${fmtTime(p.rahuKaal.end)}</b></span><span>Yamaganda <b>${fmtTime(p.yamaganda.start)} – ${fmtTime(p.yamaganda.end)}</b></span></div>
+    <div class="avoid-line"><span>Rahu Kaal <b>${fmtTime(p.rahuKaal.start)} to ${fmtTime(p.rahuKaal.end)}</b></span><span>Yamaganda <b>${fmtTime(p.yamaganda.start)} to ${fmtTime(p.yamaganda.end)}</b></span></div>
     ${r.festivals.length ? `<div class="festival">${r.festivals.map((f) => `<p>✦ ${esc(f)}</p>`).join('')}</div>` : ''}
   </section>
 
@@ -709,7 +709,7 @@ function drawToday() {
     $('#japaMala').textContent = Math.floor(j.count / 108);
     $('#japaTotal').textContent = j.total;
     if (navigator.vibrate) navigator.vibrate(j.count % 108 === 0 ? [80, 60, 80] : 12);
-    if (j.count % 108 === 0) toast('📿 One mala complete — 108 chants!');
+    if (j.count % 108 === 0) toast('📿 One mala complete: 108 chants!');
   };
   $('#shareBtn').onclick = () => share(r);
   loadRashiGrid();
@@ -733,7 +733,7 @@ async function share(r) {
   const text = `My Astaara cosmic score today is ${r.scores.overall}/100 ✨\n${r.headline}\nMoon in my ${ordinal(r.moon.house)} house · Lucky colour: ${r.lucky.colour} · Lucky number: ${r.lucky.number}\nAffirmation: “${r.affirmation}”\nCheck yours 👉`;
   try {
     if (navigator.share) await navigator.share({ title: 'Astaara', text, url: location.origin });
-    else { await navigator.clipboard.writeText(`${text} ${location.origin}`); toast('Copied — paste it in your WhatsApp status ✨'); }
+    else { await navigator.clipboard.writeText(`${text} ${location.origin}`); toast('Copied: paste it in your WhatsApp status ✨'); }
   } catch { /* cancelled */ }
 }
 
@@ -802,9 +802,9 @@ function tarotSection(t) {
       <p class="small muted" style="text-align:center">${t.arcana === 'major' ? 'Major Arcana' : `Minor Arcana · ${t.suit}`} · ${esc(t.astro)}</p>
       <div class="pills" style="justify-content:center">${keys.map((k) => `<span class="pill gold">${esc(k)}</span>`).join('')}</div>
       <p>${esc(t.meaning)}${t.isReversed ? ` Reversed, it asks you to look honestly at: <b>${esc(t.reversed)}</b>.` : ''}</p>
-      ${t.locked ? lockTeaser('What this card means for your love life, career — and your advice for today')
+      ${t.locked ? lockTeaser('What this card means for your love life, career, and your advice for today')
         : `<div class="tarot-grid"><div><b>💞 Love</b><p>${esc(t.love)}</p></div><div><b>💼 Career</b><p>${esc(t.career)}</p></div><div><b>✦ Advice</b><p>${esc(t.advice)}</p></div></div>`}
-      <p class="small muted" style="text-align:center">One card per day — the same card will greet you until tomorrow.</p>
+      <p class="small muted" style="text-align:center">One card per day: the same card will greet you until tomorrow.</p>
     </div>
   </div>`;
 }
@@ -911,7 +911,7 @@ async function shareConstellation(c) {
     try { await navigator.share({ files: [file], title: 'My birth constellation', text: 'My stars at birth ✨ via Astaara' }); return; } catch { /* cancelled */ }
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
-  toast('Saved — post it to your story ✨');
+  toast('Saved: post it to your story ✨');
 }
 
 // ---------- MATCH (Ashtakoota Guna Milan, out of 36) ----------
@@ -1053,7 +1053,7 @@ function drawMatch() {
       <div class="track"><div class="fill" style="width:0" data-w="${(k.score / k.max) * 100}"></div></div>
       <small>${esc(k.what)} · <span class="muted">${esc(k.detail)}</span></small></div>`).join('')}
   </div>
-  ${r.doshas.length ? `<div class="card"><h3>Things astrologers check</h3><ul class="list">${r.doshas.map((d) => `<li data-icon="${d.cancelled ? '✓' : '⚠'}"><b>${d.name}${d.cancelled ? ' (cancelled)' : ''}</b> — ${esc(d.note)}</li>`).join('')}</ul>
+  ${r.doshas.length ? `<div class="card"><h3>Things astrologers check</h3><ul class="list">${r.doshas.map((d) => `<li data-icon="${d.cancelled ? '✓' : '⚠'}"><b>${d.name}${d.cancelled ? ' (cancelled)' : ''}</b>: ${esc(d.note)}</li>`).join('')}</ul>
     <p class="small muted">Guna Milan is one lens. Full charts, timing and real-life effort matter more. Never let a number decide your heart.</p></div>` : ''}
   <div class="card"><div class="eyebrow" id="matchStoryTag">${isPro() && META.aiEnabled ? 'Astaara is reading you two…' : 'Astaara on you two'}</div>
     <div id="matchStory" class="narrative">${isPro() ? (META.aiEnabled ? '<div class="skeleton"></div>' : `<p>${esc(r.verdict.text)}</p>`) : ''}</div>
@@ -1091,7 +1091,7 @@ async function sendInvite() {
   track('match_share', 'invite');
   try {
     if (navigator.share) await navigator.share({ title: 'Check our match on Astaara', text, url });
-    else { await navigator.clipboard.writeText(`${text} ${url}`); toast('Link copied — send it on WhatsApp 💌'); }
+    else { await navigator.clipboard.writeText(`${text} ${url}`); toast('Link copied: send it on WhatsApp 💌'); }
   } catch { /* cancelled */ }
 }
 
@@ -1127,7 +1127,7 @@ async function shareMatch() {
     try { await navigator.share({ files: [file], text }); return; } catch { /* cancelled */ }
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
-  toast('Saved — post it to your story 💞');
+  toast('Saved: post it to your story 💞');
 }
 
 // ---------- WILL WE REUNITE? (the "will my ex come back" reading) ----------
@@ -1158,7 +1158,7 @@ async function renderReunite() {
     ${me ? '' : personFields('a', 'You', profile?.name || '')}
     ${personFields('b', 'Them', saved.name || '')}
     <div class="row">
-      <label class="grow">Apart for<select name="apartFor"><option value="">Choose</option>${['under a month', '1–6 months', '6–12 months', 'over a year'].map((v) => `<option ${saved.apartFor === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label class="grow">Apart for<select name="apartFor"><option value="">Choose</option>${['under a month', '1 to 6 months', '6 to 12 months', 'over a year'].map((v) => `<option ${saved.apartFor === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       <label class="grow">Who ended it<select name="endedBy"><option value="">Choose</option>${['me', 'them', 'both of us', 'not sure'].map((v) => `<option ${saved.endedBy === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
     </div>
     <label>Anything Astaara should know? <small class="muted">(optional)</small><textarea name="note" maxlength="300" placeholder="e.g. We still talk sometimes. I don't know if I should message first."></textarea></label>
@@ -1194,9 +1194,9 @@ function drawReunite() {
   const { r } = reunionLast;
   const ex = esc(r.them.name || 'them');
   const circ = 2 * Math.PI * 64;
-  const win = (w) => `<li data-icon="✦"><div><b class="re-date">${fmtDay(w.from)} – ${fmtDay(w.to)}</b>Venus in your ${ordinal(w.house)} house: ${esc(w.meaning)}</div></li>`;
+  const win = (w) => `<li data-icon="✦"><div><b class="re-date">${fmtDay(w.from)} to ${fmtDay(w.to)}</b>Venus in your ${ordinal(w.house)} house: ${esc(w.meaning)}</div></li>`;
   const canRead = META.aiEnabled;
-  const cost = askState.guestLeft > 0 ? `uses 1 of your ${askState.guestLeft} guest questions` : askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free — your first question' : `1 question · ₹${META.ask.packPrice} for ${META.ask.packSize}`;
+  const cost = askState.guestLeft > 0 ? `uses 1 of your ${askState.guestLeft} guest questions` : askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free: your first question' : `1 question · ₹${META.ask.packPrice} for ${META.ask.packSize}`;
   const box = $('#reResult');
   box.innerHTML = `
   <div class="card glow match-result reveal">
@@ -1213,14 +1213,14 @@ function drawReunite() {
   </div>
   <div class="card">
     <h3>Your coming windows</h3>
-    <ul class="list">${r.windows.venus.map(win).join('') || '<li data-icon="✦">No strong Venus windows in the next six months — a season for healing and clarity.</li>'}
-      ${r.windows.mercuryRetrograde.map((m) => `<li data-icon="☿"><div><b class="re-date">${fmtDay(m.from)} – ${fmtDay(m.to)}</b>Mercury retrograde: old connections often resurface. Good for honest talks, not big decisions.</div></li>`).join('')}</ul>
+    <ul class="list">${r.windows.venus.map(win).join('') || '<li data-icon="✦">No strong Venus windows in the next six months: a season for healing and clarity.</li>'}
+      ${r.windows.mercuryRetrograde.map((m) => `<li data-icon="☿"><div><b class="re-date">${fmtDay(m.from)} to ${fmtDay(m.to)}</b>Mercury retrograde: old connections often resurface. Good for honest talks, not big decisions.</div></li>`).join('')}</ul>
     <p class="small muted">Windows show when the sky favours reconnection. They are not promises about another person's choices.</p>
   </div>
   <div class="card re-locked">
     <div class="eyebrow">Astaara's full reading</div>
     <h3>Should you wait, reach out, or move on?</h3>
-    <p class="muted">What your two charts say about why it ended, the best moment for an honest message, and the path that brings you peace — written for you and ${ex}.</p>
+    <p class="muted">What your two charts say about why it ended, the best moment for an honest message, and the path that brings you peace: written for you and ${ex}.</p>
     <div id="reStory"></div>
     ${canRead ? `<button class="btn primary pw-pay" id="reReadBtn">Reveal my full reading</button><p class="small muted" style="text-align:center" id="reCost">${cost}</p>` : '<p class="small muted">Full readings are coming soon.</p>'}
   </div>`;
@@ -1230,7 +1230,7 @@ function drawReunite() {
     const gem = $('.gem-orbit', box); gem.style.transform = `rotate(${gem.dataset.rot}deg)`;
   });
   box.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  refreshAskBalance().then(() => { const c = $('#reCost'); if (c) c.textContent = askState.guestLeft > 0 ? `uses 1 of your ${askState.guestLeft} guest questions` : askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free — your first question' : `1 question · ₹${META.ask.packPrice} for ${META.ask.packSize}`; });
+  refreshAskBalance().then(() => { const c = $('#reCost'); if (c) c.textContent = askState.guestLeft > 0 ? `uses 1 of your ${askState.guestLeft} guest questions` : askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free: your first question' : `1 question · ₹${META.ask.packPrice} for ${META.ask.packSize}`; });
   $('#reReadBtn')?.addEventListener('click', revealReunionStory);
 }
 
@@ -1292,7 +1292,7 @@ function showLogin() {
       </div>`;
     if (!dlg.open) dlg.showModal();
     dlg.addEventListener('cancel', (e) => e.preventDefault());
-    $('#loginCopy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(location.origin); toast('Link copied — paste it in Chrome or Safari'); } catch { toast(location.origin); } });
+    $('#loginCopy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(location.origin); toast('Link copied: paste it in Chrome or Safari'); } catch { toast(location.origin); } });
     const err = (m) => { $('#loginErr').textContent = m; $('#loginErr').hidden = false; };
     // TEMPORARY: guest access
     $('#guestBtn')?.addEventListener('click', async () => {
@@ -1551,18 +1551,18 @@ function drawTiming() {
     ? { risk: c.planned.risk, verdict: c.planned.verdict, title: `Your day: ${dLabel(c.planned.date)}`, sub: `${VERDICT_LABEL[c.planned.verdict]} for “${c.label.toLowerCase()}”` }
     : { risk: c.riskIndex, verdict: c.riskIndex <= 35 ? 'GO' : c.riskIndex <= 55 ? 'CAUTION' : 'AVOID', title: 'The next 14 days', sub: `Average risk for “${c.label.toLowerCase()}”` };
   const first = new Date(`${c.days[0].date}T12:00:00Z`).getUTCDay(); // 0 = Sunday
-  const cost = askState.guestLeft > 0 ? `uses 1 of your ${askState.guestLeft} guest questions` : askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free — your first question' : `1 question · ₹${META.ask?.packPrice} for ${META.ask?.packSize}`;
+  const cost = askState.guestLeft > 0 ? `uses 1 of your ${askState.guestLeft} guest questions` : askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free: your first question' : `1 question · ₹${META.ask?.packPrice} for ${META.ask?.packSize}`;
   box.innerHTML = `
   <div class="card glow risk-card">
     ${riskGauge(head.risk, head.verdict)}
     <div><div class="eyebrow">${esc(head.title)}</div><h2 class="verdict-h v-${head.verdict}">${VERDICT_LABEL[head.verdict]}</h2><p class="muted small">${esc(head.sub)}</p>
-      ${c.dasha ? `<p class="small">${c.dasha.supportive ? '✓' : '•'} ${esc(c.dasha.maha)}–${esc(c.dasha.antar)} dasha ${c.dasha.supportive ? 'supports this' : 'is neutral for this'} · ruling planet ${esc(c.ruler)}</p>` : `<p class="small">Ruling planet ${esc(c.ruler)}</p>`}</div>
+      ${c.dasha ? `<p class="small">${c.dasha.supportive ? '✓' : '•'} ${esc(c.dasha.maha)}-${esc(c.dasha.antar)} dasha ${c.dasha.supportive ? 'supports this' : 'is neutral for this'} · ruling planet ${esc(c.ruler)}</p>` : `<p class="small">Ruling planet ${esc(c.ruler)}</p>`}</div>
   </div>
   ${c.planned ? dayDetail(c.planned) : ''}
   <div class="card">
     <h3>Best windows</h3>
     ${c.best.length ? c.best.map((d) => `<div class="window go"><div><b>${dLabel(d.date)}</b><small>${d.best ? esc(d.best.local) : 'Any time outside Rahu Kaal'}</small></div><span class="verdict v-GO">risk ${d.risk}</span></div>`).join('') : '<p class="muted">No clear GO days in the next 45 days for this. Pick the lowest-risk CAUTION day in the calendar below, or wait for the next cycle.</p>'}
-    ${c.avoid.length ? `<h3 style="margin-top:16px">Do not act on</h3>${c.avoid.map((a) => `<div class="window avoid"><div><b>${a.from === a.to ? dLabel(a.from) : `${dLabel(a.from)} – ${dLabel(a.to)}`}</b><small>${esc(a.reasons.join(' · '))}</small></div></div>`).join('')}` : ''}
+    ${c.avoid.length ? `<h3 style="margin-top:16px">Do not act on</h3>${c.avoid.map((a) => `<div class="window avoid"><div><b>${a.from === a.to ? dLabel(a.from) : `${dLabel(a.from)} to ${dLabel(a.to)}`}</b><small>${esc(a.reasons.join(' · '))}</small></div></div>`).join('')}` : ''}
   </div>
   <div class="card">
     <h3>45-day calendar</h3>
@@ -2337,7 +2337,7 @@ function activatePass({ token, expiresAt }) {
   updatePassBadge();
   $('#paywall').close();
   for (let i = 0; i < 6; i++) setTimeout(() => burst(innerWidth * Math.random(), innerHeight * (0.2 + Math.random() * 0.5), { count: 60, power: 7 }), i * 180);
-  toast(`✦ Welcome to the inner circle — your pass is active until ${fmtDate(expiresAt)}`);
+  toast(`✦ Welcome to the inner circle: your pass is active until ${fmtDate(expiresAt)}`);
   route();
 }
 
@@ -2349,7 +2349,7 @@ function openPaywall() {
   if (PREMIUM && pass) {
     dlg.innerHTML = `<div class="pw-head"><div class="pw-orb"></div><h2 class="shimmer">Astaara Pass active</h2>
       <p>Your cosmos is fully unlocked until <b>${fmtDate(pass.expiresAt)}</b>.</p></div>
-      <p class="small muted" style="text-align:center">Renewing early adds 30 days on top — you never lose a day.</p>
+      <p class="small muted" style="text-align:center">Renewing early adds 30 days on top: you never lose a day.</p>
       <div class="btn-row" style="justify-content:center"><button class="btn primary" id="pwRenew">Extend 30 days · ₹${META.pass.price}</button><button class="btn" id="pwClose">Close</button></div>`;
     $('#pwClose').onclick = () => dlg.close();
     $('#pwRenew').onclick = () => { PREMIUM = false; openPaywall(); PREMIUM = true; };
@@ -2371,12 +2371,12 @@ function openPaywall() {
       <li><span>🃏</span><div><b>Full tarot of the day</b><small>Love, career and advice for your card, every morning</small></div></li>
       <li><span>🪐</span><div><b>Dasha timeline, Manglik & Sade Sati</b><small>The periods shaping your life, decade by decade</small></div></li>
     </ul>
-    <p class="pw-compare">A single sitting with an astrologer typically costs more than a month of Astaara Pass — and here, your astrologer is with you every single day.</p>
+    <p class="pw-compare">A single sitting with an astrologer typically costs more than a month of Astaara Pass, and here, your astrologer is with you every single day.</p>
     ${upi ? `<label>Your name<input id="pwName" autocomplete="name" value="${esc(profile?.name || '')}" placeholder="Ananya"></label>` : ''}
     <label>Email <small class="muted">(for your receipt and to restore access on a new phone)</small><input type="email" id="pwEmail" autocomplete="email" placeholder="you@example.com"></label>
     <p class="error" id="pwErr" hidden></p>
     <button class="btn primary pw-pay" id="pwPay">${upi ? `Pay ₹${META.pass.price} with UPI` : `Unlock for ₹${META.pass.price} · UPI / Card`}</button>
-    <p class="small muted" style="text-align:center">One-time payment · no auto-debit · ${upi ? 'GPay, PhonePe, Paytm or any UPI app' : 'secured by Razorpay'}<br><a href="/legal.html#terms" target="_blank">Terms</a> · <a href="/legal.html#refund" target="_blank">Refunds</a><br>For reflection and guidance — not a substitute for medical, legal or financial advice.</p>
+    <p class="small muted" style="text-align:center">One-time payment · no auto-debit · ${upi ? 'GPay, PhonePe, Paytm or any UPI app' : 'secured by Razorpay'}<br><a href="/legal.html#terms" target="_blank">Terms</a> · <a href="/legal.html#refund" target="_blank">Refunds</a><br>For reflection and guidance: not a substitute for medical, legal or financial advice.</p>
     <details class="pw-restore"><summary>Already paid? Restore your pass</summary>
       <label>Email used at payment<input type="email" id="rsEmail" autocomplete="email"></label>
       <label>${upi ? 'UPI reference number <small class="muted">(the 12-digit UTR from your UPI app)</small>' : 'Razorpay payment ID <small class="muted">(starts with pay_, in your receipt email)</small>'}<input id="rsPay" placeholder="${upi ? '12-digit UTR' : 'pay_…'}" ${upi ? 'inputmode="numeric"' : ''}></label>
@@ -2406,7 +2406,7 @@ function openPaywall() {
         },
         modal: { ondismiss: () => { btn.disabled = false; btn.textContent = `Unlock for ₹${META.pass.price} · UPI / Card`; } },
       });
-      rzp.on('payment.failed', (r) => err(r.error?.description || 'Payment failed. No money was taken — please try again.'));
+      rzp.on('payment.failed', (r) => err(r.error?.description || 'Payment failed. No money was taken: please try again.'));
       rzp.open();
     } catch (e) {
       err(e.message); btn.disabled = false; btn.textContent = `Unlock for ₹${META.pass.price} · UPI / Card`;
@@ -2456,7 +2456,7 @@ function showUpiPay(dlg, order) {
   $('#upiClose').onclick = () => dlg.close();
   $('#upiConfirm').onclick = async () => {
     const utr = $('#upiUtr').value.replace(/\s+/g, '');
-    if (!/^\d{12}$/.test(utr)) { err('The UPI reference number has 12 digits — copy it from the payment details in your UPI app.'); return; }
+    if (!/^\d{12}$/.test(utr)) { err('The UPI reference number has 12 digits: copy it from the payment details in your UPI app.'); return; }
     const b = $('#upiConfirm'); b.disabled = true; b.textContent = 'Checking…';
     try {
       await api('/api/pass/upi/utr', { method: 'POST', body: { orderId: order.orderId, claim: order.claim, utr } });
@@ -2471,7 +2471,7 @@ function showUpiWaiting(dlg, order) {
     <div class="pw-head"><div class="pw-orb upi-wait"></div><h2 class="shimmer">Confirming your payment</h2>
       <p>Your bank is telling us the money arrived. This usually takes under 2 minutes.</p></div>
     <p class="small muted" style="text-align:center" id="upiState">Please keep this screen open.</p>
-    <div class="btn-row" style="justify-content:center;margin-top:8px"><button class="btn small" id="upiClose">Close — check later</button></div>`;
+    <div class="btn-row" style="justify-content:center;margin-top:8px"><button class="btn small" id="upiClose">Close: check later</button></div>`;
   $('#upiClose').onclick = () => dlg.close();
   const started = Date.now();
   const tick = async () => {
@@ -2510,7 +2510,7 @@ async function checkUpiPending() {
   } else if (r.status === 'COMPLETED' && r.token) {
     store.set('upiPending', null);
     activatePass(r);
-    toast(`Keep your UPI reference ${r.paymentId} — with your email it restores your pass on any phone.`);
+    toast(`Keep your UPI reference ${r.paymentId}: with your email it restores your pass on any phone.`);
   }
   return r.status;
 }
@@ -2590,10 +2590,10 @@ async function renderKundli() {
         <div class="lum-note">Your mind, feelings and mother · ${c.nakshatra.name}</div></div>
     </div>
     <div class="grid2 lum-row">
-      <div class="lucky"><div class="k">Lagna (Ascendant)</div><div class="v">${c.lagna ? `${c.lagna.rashi}` : '—'}</div><div class="small muted">${c.lagna ? c.lagna.degree : 'needs birth time'}</div></div>
+      <div class="lucky"><div class="k">Lagna (Ascendant)</div><div class="v">${c.lagna ? `${c.lagna.rashi}` : '·'}</div><div class="small muted">${c.lagna ? c.lagna.degree : 'needs birth time'}</div></div>
       <div class="lucky"><div class="k">Janma Nakshatra</div><div class="v">${c.nakshatra.name}</div><div class="small muted">pada ${c.nakshatra.pada} · lord ${c.nakshatra.lord}</div></div>
     </div>
-    ${c.moonUncertain ? '<p class="small error">The Moon changed sign on your birth date — add your birth time for an accurate Rashi.</p>' : ''}
+    ${c.moonUncertain ? '<p class="small error">The Moon changed sign on your birth date: add your birth time for an accurate Rashi.</p>' : ''}
     <button class="btn primary report-btn" id="reportBtn">📜 Download my birth chart report</button>
     <p class="small muted report-note">A 4-page PDF: your chart, planets and what your signs say${c.locked ? '. Dasha, Manglik and Sade Sati pages come with the Astaara Pass' : ', plus your Dasha timeline, Manglik and Sade Sati'}.</p>
   </div>
@@ -2603,7 +2603,7 @@ async function renderKundli() {
   ${constellationCard(c)}
 
   ${westernDiff ? `<div class="card"><div class="eyebrow">Plot twist</div><h3>You're not really a ${c.westernSunSign} ☀️</h3>
-    <p>Western astrology uses the tropical zodiac. Vedic astrology uses the actual star positions (sidereal), which have drifted ~24° due to precession. Your Vedic Sun is in <b>${c.sunSign.name} (${c.sunSign.english})</b> — and in Jyotish your Moon sign, <b>${c.moonSign.name}</b>, matters even more.</p></div>` : ''}
+    <p>Western astrology uses the tropical zodiac. Vedic astrology uses the actual star positions (sidereal), which have drifted ~24° due to precession. Your Vedic Sun is in <b>${c.sunSign.name} (${c.sunSign.english})</b>, and in Jyotish your Moon sign, <b>${c.moonSign.name}</b>, matters even more.</p></div>` : ''}
 
   <div class="card">
     <h3>${label}</h3>
@@ -2620,13 +2620,13 @@ async function renderKundli() {
   ${c.dasha ? `<div class="card"><div class="eyebrow">Vimshottari Dasha</div>
     <h3>${c.dasha.maha} Mahadasha · ${c.dasha.antar} Antardasha</h3>
     <p>A chapter of ${esc(c.dasha.theme)}. Current sub-period ends ${fmtDate(c.dasha.antarEnd)}${c.dasha.nextAntar ? `, then ${c.dasha.nextAntar} Antardasha begins` : ''}.</p>
-    <div class="timeline">${c.timeline.map((d) => `<div class="${now >= new Date(d.start) && now < new Date(d.end) ? 'current' : ''}"><span>${d.lord}</span><span class="muted">${new Date(d.start).getUTCFullYear()} – ${new Date(d.end).getUTCFullYear()}</span></div>`).join('')}</div>
+    <div class="timeline">${c.timeline.map((d) => `<div class="${now >= new Date(d.start) && now < new Date(d.end) ? 'current' : ''}"><span>${d.lord}</span><span class="muted">${new Date(d.start).getUTCFullYear()} to ${new Date(d.end).getUTCFullYear()}</span></div>`).join('')}</div>
   </div>` : ''}
 
   ${c.locked ? '' : `<div class="grid2">
     <div class="card"><h3>Manglik check</h3>
       <p>${c.manglik.fromLagna === null ? 'From Lagna: needs birth time.' : `From Lagna: <b>${c.manglik.fromLagna ? 'Mars dosha present' : 'No Mars dosha'}</b>.`}<br>From Moon: <b>${c.manglik.fromMoon ? 'Mars dosha present' : 'No Mars dosha'}</b>.</p>
-      <p class="small muted">Classical rule: Mars in the 1st, 2nd, 4th, 7th, 8th or 12th. Many cancellations exist (e.g. both partners Manglik, Mars in own/exalted sign) — consult an astrologer before any marriage decision.</p></div>
+      <p class="small muted">Classical rule: Mars in the 1st, 2nd, 4th, 7th, 8th or 12th. Many cancellations exist (e.g. both partners Manglik, Mars in own/exalted sign): consult an astrologer before any marriage decision.</p></div>
     <div class="card"><h3>Sade Sati</h3><p>${c.sadeSati ? '<span class="pill bad">Active now</span> Saturn is transiting the 12th, 1st or 2nd from your Moon. Discipline, patience and Saturday seva help.' : '<span class="pill good">Not active</span> Saturn is not within one sign of your natal Moon.'}</p></div>
   </div>`}`;
   reveal(view);
@@ -2681,14 +2681,14 @@ async function renderPanchang(date) {
     <div class="timewin"><span>☀️ Sun in ${p.sunSign.name} (${p.sunSign.english})</span><span>Ayanamsa ${p.ayanamsa.toFixed(3)}°</span></div>
   </div>
   <div class="card"><h3>Muhurta windows</h3>
-    <div class="timewin"><span>🕉️ Brahma Muhurta</span><span>${fmtTime(p.brahmaMuhurta.start)} – ${fmtTime(p.brahmaMuhurta.end)}</span></div>
-    <div class="timewin"><span>✨ Abhijit${p.abhijit.avoid ? ' (avoid — Wednesday)' : ''}</span><span>${fmtTime(p.abhijit.start)} – ${fmtTime(p.abhijit.end)}</span></div>
-    <div class="timewin avoid"><span>⛔ Rahu Kaal</span><span>${fmtTime(p.rahuKaal.start)} – ${fmtTime(p.rahuKaal.end)}</span></div>
-    <div class="timewin avoid"><span>⚠️ Yamaganda</span><span>${fmtTime(p.yamaganda.start)} – ${fmtTime(p.yamaganda.end)}</span></div>
-    <div class="timewin avoid"><span>⚠️ Gulika Kaal</span><span>${fmtTime(p.gulika.start)} – ${fmtTime(p.gulika.end)}</span></div>
+    <div class="timewin"><span>🕉️ Brahma Muhurta</span><span>${fmtTime(p.brahmaMuhurta.start)} to ${fmtTime(p.brahmaMuhurta.end)}</span></div>
+    <div class="timewin"><span>✨ Abhijit${p.abhijit.avoid ? ' (avoid: Wednesday)' : ''}</span><span>${fmtTime(p.abhijit.start)} to ${fmtTime(p.abhijit.end)}</span></div>
+    <div class="timewin avoid"><span>⛔ Rahu Kaal</span><span>${fmtTime(p.rahuKaal.start)} to ${fmtTime(p.rahuKaal.end)}</span></div>
+    <div class="timewin avoid"><span>⚠️ Yamaganda</span><span>${fmtTime(p.yamaganda.start)} to ${fmtTime(p.yamaganda.end)}</span></div>
+    <div class="timewin avoid"><span>⚠️ Gulika Kaal</span><span>${fmtTime(p.gulika.start)} to ${fmtTime(p.gulika.end)}</span></div>
     <div class="timewin"><span>🧭 Disha Shool</span><span>avoid travelling ${p.dishaShool}</span></div>
   </div>
-  <div class="card"><h3>Hora — planetary hours</h3><p class="small muted">Plan each task in the hora of its planet.</p>
+  <div class="card"><h3>Hora: planetary hours</h3><p class="small muted">Plan each task in the hora of its planet.</p>
     ${p.horas.map((h) => `<div class="timewin ${now >= new Date(h.start) && now < new Date(h.end) ? 'now' : ''}"><span>${h.day ? '☀' : '☾'} <b>${h.lord}</b> <span class="small muted">${esc(h.use)}</span></span><span>${fmtTime(h.start)}</span></div>`).join('')}
   </div>`;
   reveal(view);
@@ -2841,8 +2841,8 @@ function syncTesterPill() {
 }
 
 // ---------- STUDIO ANALYTICS ----------
-const fmtN = (n) => (n == null ? '–' : n >= 1e5 ? `${(n / 1e5).toFixed(1)}L` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
-const fmtP = (p) => (p == null ? '–' : `${p}%`);
+const fmtN = (n) => (n == null ? '·' : n >= 1e5 ? `${(n / 1e5).toFixed(1)}L` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
+const fmtP = (p) => (p == null ? '·' : `${p}%`);
 
 function dayBars(series) {
   const W = 600, H = 170, pad = { l: 34, r: 6, t: 10, b: 22 };

@@ -1,18 +1,20 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-IN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Astaara — Your Stars, Every Morning · Vedic Astrology, Tarot & Guna Milan</title>
-  <meta name="description" content="Astaara: your stars, every morning. Vedic astrology, tarot of the day and Guna Milan. Daily rashifal, kundli, panchang and Astaara, your AI Jyotishi.">
+  <title>Astaara: Free Kundli, Daily Horoscope and Vedic Astrology App</title>
+  <meta name="description" content="Vedic astrology that knows you by name. Free Kundli, daily rashifal, Guna Milan, your 2027 horoscope and the best dates for big decisions, from your exact birth chart.">
+  <meta name="keywords" content="kundli, free kundli online, janam kundli, rashifal 2027, daily horoscope, vedic astrology, guna milan, kundli matching, panchang, nakshatra, dasha, astrology app india">
+  <meta name="application-name" content="Astaara">
   <meta name="theme-color" content="#0b1026">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="icon" href="/icons/favicon-48.png" sizes="48x48" type="image/png">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Astaara">
-  <meta property="og:title" content="Astaara · Your stars, every morning">
-  <meta property="og:description" content="Vedic astrology that feels like a best friend: your daily sky, go / no-go dates for big decisions, and what the stars say about the people in your life.">
+  <meta property="og:title" content="Astaara: Your stars, on your side">
+  <meta property="og:description" content="Vedic astrology that knows you by name. Your Kundli, your daily sky, the best dates for big decisions and what the stars say about the people in your life.">
   <meta property="og:image" content="/brand/og.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -27,6 +29,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[
+    {"@type":"Organization","name":"Astaara","slogan":"Your stars, on your side.","logo":"/icons/icon-512.png"},
+    {"@type":"WebApplication","name":"Astaara","alternateName":"अस्तारा","applicationCategory":"LifestyleApplication","operatingSystem":"Android, iOS, Web","inLanguage":["en-IN","hi-IN"],
+     "description":"Vedic astrology that knows you by name: free Kundli, daily rashifal, Guna Milan, Rashifal 2027 and go or no-go dates for big decisions, computed from your exact birth chart.",
+     "offers":{"@type":"Offer","price":"0","priceCurrency":"INR"}}]}</script>
 </head>
 <body>
   <div class="nebula" aria-hidden="true"><i class="n1"></i><i class="n2"></i><i class="n3"></i><i class="n4"></i></div>
@@ -35,14 +42,18 @@
   <canvas id="flakes-front" aria-hidden="true"></canvas>
   <canvas id="stardust" aria-hidden="true"></canvas>
 
+  <noscript><main style="max-width:680px;margin:40px auto;padding:0 20px;color:#f7f4eb;font:17px/1.7 sans-serif">
+    <h1>Astaara: Vedic astrology that knows you by name</h1>
+    <p>Your stars, on your side. Free Kundli, daily rashifal, Guna Milan, your 2027 horoscope and the best dates for big decisions, computed from your exact birth chart.</p>
+    <p><a href="/rashifal-2027" style="color:#e6b85c">Rashifal 2027 for every Moon sign</a>. Please turn on JavaScript to open Astaara.</p></main></noscript>
   <div id="portal" class="portal" hidden>
     <div class="portal-yantra"></div>
     <div class="portal-arch"><svg viewBox="0 -34 400 674" aria-hidden="true" focusable="false"><defs><linearGradient id="jhFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6b85c"/><stop offset=".62" stop-color="#e6b85c" stop-opacity=".65"/><stop offset="1" stop-color="#e6b85c" stop-opacity="0"/></linearGradient></defs><path class="jh-glass" d="M18.0,640 V244.0 A43.6,43.6 0 0 1 25.3,174.0 A37.5,37.5 0 0 1 47.1,117.6 A34.8,34.8 0 0 1 83.5,74.8 A36.4,36.4 0 0 1 134.5,45.6 A41.8,41.8 0 0 1 200.0,30.0 A41.8,41.8 0 0 1 265.5,45.6 A36.4,36.4 0 0 1 316.5,74.8 A34.8,34.8 0 0 1 352.9,117.6 A37.5,37.5 0 0 1 374.7,174.0 A43.6,43.6 0 0 1 382.0,244.0 V640"/><path class="jh-line" stroke="url(#jhFade)" d="M6.0,640 V236.0 Q6.0,34.0 200.0,6.0 Q394.0,34.0 394.0,236.0 V640"/><path class="jh-line" stroke="url(#jhFade)" d="M18.0,640 V244.0 A43.6,43.6 0 0 1 25.3,174.0 A37.5,37.5 0 0 1 47.1,117.6 A34.8,34.8 0 0 1 83.5,74.8 A36.4,36.4 0 0 1 134.5,45.6 A41.8,41.8 0 0 1 200.0,30.0 A41.8,41.8 0 0 1 265.5,45.6 A36.4,36.4 0 0 1 316.5,74.8 A34.8,34.8 0 0 1 352.9,117.6 A37.5,37.5 0 0 1 374.7,174.0 A43.6,43.6 0 0 1 382.0,244.0 V640"/><path class="jh-inner" stroke="url(#jhFade)" d="M11.0,640 V240.0 Q11.0,42.0 200.0,16.0 Q389.0,42.0 389.0,240.0 V640"/><path class="jh-finial" d="M200,-30 c-7,10 -9,18 0,26 c9,-8 7,-16 0,-26Z M196,-2 h8 v6 h-8Z"/><path class="mirror" style="--d:2.93s" d="M7.3,199.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:0.83s" d="M392.7,199.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.76s" d="M11.4,169.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.66s" d="M388.6,169.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.59s" d="M18.1,141.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.49s" d="M381.9,141.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.42s" d="M27.6,116.7 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.32s" d="M372.4,116.7 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:0.25s" d="M39.7,93.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.15s" d="M360.3,93.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.08s" d="M54.5,73.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.98s" d="M345.5,73.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.91s" d="M72.0,55.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.81s" d="M328.0,55.5 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.74s" d="M92.2,40.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:0.64s" d="M307.8,40.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.57s" d="M115.1,26.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.47s" d="M284.9,26.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.40s" d="M140.7,16.2 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.30s" d="M259.3,16.2 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.23s" d="M169.0,7.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.13s" d="M231.0,7.9 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.36s" d="M6.0,266.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.63s" d="M394.0,266.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.61s" d="M6.0,312.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:0.87s" d="M394.0,312.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.85s" d="M6.0,358.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.11s" d="M394.0,358.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.09s" d="M6.0,404.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:3.36s" d="M394.0,404.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:0.34s" d="M6.0,450.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.60s" d="M394.0,450.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.58s" d="M6.0,496.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:5.84s" d="M394.0,496.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.82s" d="M6.0,542.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:1.09s" d="M394.0,542.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:4.07s" d="M6.0,588.0 l3,4 -3,4 -3,-4Z"/><path class="mirror" style="--d:2.33s" d="M394.0,588.0 l3,4 -3,4 -3,-4Z"/></svg></div>
     <div class="portal-copy">
       <img class="portal-emblem" src="/brand/emblem-256.png" alt="" width="128" height="128">
-      <h1 class="portal-title"><span>A</span><span>s</span><span>t</span><span>a</span><span>a</span><span>r</span><span>a</span></h1>
+      <h1 class="portal-title" aria-label="Astaara"><span>A</span><span>s</span><span>t</span><span>a</span><span>a</span><span>r</span><span>a</span></h1>
       <p class="portal-deva">अस्तारा</p>
-      <p class="portal-sub">Your stars, every morning.<br>Astaara has read your sky — step through.</p>
+      <p class="portal-sub">Your stars, on your side.<br>Vedic astrology that knows you by name.</p>
       <button class="portal-btn">Enter the cosmos ✦</button>
     </div>
   </div>
@@ -87,7 +98,7 @@
   <dialog id="onboard" class="sheet">
     <form id="onboardForm" method="dialog">
       <h2>Align with your stars</h2>
-      <p class="muted">Vedic astrology reads your <b>Moon sign (Rashi)</b> and <b>birth star (Nakshatra)</b> — not just the Western sun sign. Your details stay on this device.</p>
+      <p class="muted">Vedic astrology reads your <b>Moon sign (Rashi)</b> and <b>birth star (Nakshatra)</b>: not just the Western sun sign. Your details stay on this device.</p>
 
       <div class="seg" role="tablist">
         <button type="button" class="seg-btn active" data-mode="birth">I know my birth details</button>
@@ -129,14 +140,14 @@
 
       <div data-mode-panel="rashi" hidden>
         <label>Moon sign (Rashi) <select name="moonSign"></select></label>
-        <label>Birth star (Nakshatra) — optional <select name="nakshatra"><option value="">I don't know</option></select></label>
+        <label>Birth star (Nakshatra): optional <select name="nakshatra"><option value="">I don't know</option></select></label>
       </div>
 
       <label>Where are you today? <select name="city"></select></label>
       <label id="notesField" hidden>💌 Little notes from Astaara
         <select name="notes">
-          <option value="friendly">Friendly — morning, a love note, a check-in, goodnight</option>
-          <option value="gentle">Gentle — just good morning and goodnight</option>
+          <option value="friendly">Friendly: morning, a love note, a check-in, goodnight</option>
+          <option value="gentle">Gentle: just good morning and goodnight</option>
           <option value="off">Off</option>
         </select>
       </label>
@@ -163,7 +174,7 @@
     <button class="x" aria-label="Hide for now">✕</button>
   </div>
 
-  <footer class="foot">Astaara blends classical Jyotish with modern affirmation practice. For reflection and inspiration — not medical, legal or financial advice. · <a href="/legal.html#terms">Terms</a> · <a href="/legal.html#privacy">Privacy</a> · <a href="/legal.html#refund">Refunds</a> · <a href="/legal.html#contact">Contact</a></footer>
+  <footer class="foot">Astaara blends classical Jyotish with modern affirmation practice. For reflection and inspiration. Not medical, legal or financial advice. · <a href="/legal.html#terms">Terms</a> · <a href="/legal.html#privacy">Privacy</a> · <a href="/legal.html#refund">Refunds</a> · <a href="/legal.html#contact">Contact</a></footer>
 
   <script type="module" src="/app.js"></script>
 </body>

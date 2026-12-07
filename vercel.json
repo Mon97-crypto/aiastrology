@@ -10,6 +10,22 @@
     {
       "source": "/.well-known/assetlinks.json",
       "destination": "/api/index"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/rashifal-2027",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/rashifal-2027/:sign",
+      "destination": "/api/index"
     }
   ],
   "functions": {

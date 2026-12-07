@@ -11,6 +11,7 @@ import { aboutFrom, pulse as peoplePulse } from './lib/bestie.js';
 import { secretFor } from './lib/secret.js';
 import { premiumChart, premiumTeaser } from './lib/premium.js';
 import { yearForecast, yearTeaser } from './lib/year.js';
+import * as seo from './lib/seo.js';
 import { gunaMilan, personFrom, describe } from './lib/match.js';
 import { reunionReading } from './lib/reunite.js';
 import { cosmicCalendar, DECISIONS } from './lib/timing.js';
@@ -278,7 +279,7 @@ async function chargeQuestion(req, res) {
   } else if (guest && await guestTake(req.user.id)) {
     paidWith = 'guest';
   } else if (!guest && (!pay.paywallEnabled() || isPremium(req))) {
-    if (!allowAI(req, 30)) { bad(res, 'You have asked 30 questions today — the stars reset at midnight ✨', 429); return null; }
+    if (!allowAI(req, 30)) { bad(res, 'You have asked 30 questions today: the stars reset at midnight ✨', 429); return null; }
     paidWith = 'pass';
   } else if (wallet && (await credits.spend(wallet)) !== null) {
     paidWith = 'wallet';
@@ -318,7 +319,7 @@ app.post('/api/ask', async (req, res) => {
     const reading = dailyReading(p.profile, place, now);
     reading.tarot = dailyCard(personSeed(req.body), localDateStr(now, place.tz));
     const result = await answerQuestion(question, { reading, chart: p.chart, lang, name: String(req.body.name || '').slice(0, 40), history, persona: personaOf(req), about: await aboutOf(req) });
-    if (!result) { await refund(); return bad(res, 'Astaara could not answer right now — your question was not used. Try again in a moment.', 502); }
+    if (!result) { await refund(); return bad(res, 'Astaara could not answer right now. Your question was not used. Try again in a moment.', 502); }
     res.json({ ...result, paidWith, ...(await askStatus(req, wallet)) });
   } catch (err) {
     await refund();
@@ -336,7 +337,7 @@ function calendarFor(req) {
   const place = parsePlace(req.body.place);
   const plannedDate = DATE_RE.test(req.body.plannedDate || '') ? req.body.plannedDate : null;
   const cal = cosmicCalendar(decision, { ...p.profile, chart: p.chart }, { place, plannedDate, days: 45 });
-  const local = (d) => d && ({ ...d, best: d.best && { ...d.best, local: `${hhmm(d.best.from, place.tz)} – ${hhmm(d.best.to, place.tz)}` } });
+  const local = (d) => d && ({ ...d, best: d.best && { ...d.best, local: `${hhmm(d.best.from, place.tz)} to ${hhmm(d.best.to, place.tz)}` } });
   return { cal: { ...cal, planned: local(cal.planned), best: cal.best.map(local), days: cal.days.map(local) } };
 }
 app.get('/api/timing/decisions', (_req, res) => res.json(Object.entries(DECISIONS).map(([key, d]) => ({ key, label: d.label, karakas: d.karakas }))));
@@ -368,7 +369,7 @@ app.post('/api/timing/brief', async (req, res) => {
   };
   try {
     const brief = await timingBrief(slim, { question: String(req.body.question || '').slice(0, 400), name: String(req.body.name || '').slice(0, 40), lang: LANGS.includes(req.body.lang) ? req.body.lang : 'english', persona: personaOf(req), about: await aboutOf(req) });
-    if (!brief) { await charge.refund(); return bad(res, 'Astaara could not write your brief right now — your question was not used. Try again in a moment.', 502); }
+    if (!brief) { await charge.refund(); return bad(res, 'Astaara could not write your brief right now. Your question was not used. Try again in a moment.', 502); }
     res.json({ ...brief, paidWith: charge.paidWith, ...(await askStatus(req, charge.wallet)) });
   } catch (err) { await charge.refund(); bad(res, err.message); }
 });
@@ -409,7 +410,7 @@ function reunionInputs(body) {
   const chart = body.me?.date ? birthChart({ date: body.me.date, time: body.me.time || '12:00', tz: Number(body.me.tz) || 330, timeKnown: Boolean(body.me.timeKnown) }) : null;
   const pick = (v, ok) => (ok.includes(v) ? v : undefined);
   const context = {
-    apartFor: pick(body.context?.apartFor, ['under a month', '1–6 months', '6–12 months', 'over a year']),
+    apartFor: pick(body.context?.apartFor, ['under a month', '1 to 6 months', '6 to 12 months', 'over a year']),
     endedBy: pick(body.context?.endedBy, ['me', 'them', 'both of us', 'not sure']),
     note: String(body.context?.note || '').trim().slice(0, 300) || undefined,
   };
@@ -436,7 +437,7 @@ app.post('/api/reunite/reading', async (req, res) => {
     const lang = LANGS.includes(req.body.lang) ? req.body.lang : 'english';
     const story = await reunionStory({ ...data, match: { total: data.match.total, verdict: data.match.verdict.label, kootas: data.match.kootas.map((k) => [k.name, k.score, k.max]), doshas: data.match.doshas } },
       { name: inp.name, exName: inp.exName, lang, context: inp.context, persona: personaOf(req), about: await aboutOf(req) });
-    if (!story) { await charge.refund(); return bad(res, 'Astaara could not write your reading right now — your question was not used. Try again in a moment.', 502); }
+    if (!story) { await charge.refund(); return bad(res, 'Astaara could not write your reading right now. Your question was not used. Try again in a moment.', 502); }
     res.json({ ...story, paidWith: charge.paidWith, ...(await askStatus(req, charge.wallet)) });
   } catch (err) {
     await charge.refund();
@@ -607,7 +608,7 @@ app.post('/api/people/:id/ask', async (req, res) => {
       myChart: people.chartSummary(req.body.birth), theirChart: people.chartSummary(person), notes: person.notes,
       image, history, lang: LANGS.includes(req.body.lang) ? req.body.lang : 'english', name: String(req.body.name || '').slice(0, 40), persona: personaOf(req), about: await aboutOf(req),
     });
-    if (!result) { await charge.refund(); return bad(res, 'Astaara could not answer right now — your question was not used. Try again in a moment.', 502); }
+    if (!result) { await charge.refund(); return bad(res, 'Astaara could not answer right now. Your question was not used. Try again in a moment.', 502); }
     res.json({ ...result, paidWith: charge.paidWith, ...(await askStatus(req, charge.wallet)) });
   } catch (err) { await charge.refund(); bad(res, err.message); }
 });
@@ -668,7 +669,7 @@ app.post('/api/pass/upi/order', async (req, res) => {
   if (limited(req, 'upi-order', 20)) return bad(res, 'Too many attempts today. Please try again tomorrow.', 429);
   const email = String(req.body.email || req.user?.email || '').trim().toLowerCase();
   const name = String(req.body.name || req.user?.profile?.name || '').trim().slice(0, 60) || 'Astaara friend';
-  if (!EMAIL_RE.test(email)) return bad(res, 'Enter a valid email — your receipt and restore option use it.');
+  if (!EMAIL_RE.test(email)) return bad(res, 'Enter a valid email: your receipt and restore option use it.');
   const product = req.body.product === 'questions' ? 'questions' : 'pass';
   const amountPaise = product === 'questions' ? credits.PACK_PRICE_PAISE : pay.PRICE_PAISE;
   // Question packs top up the phone's existing wallet if it has one.
@@ -748,7 +749,7 @@ app.get('/api/pass/status', (req, res) => {
 app.post('/api/pass/order', async (req, res) => {
   if (!pay.paywallEnabled()) return bad(res, 'Payments are not configured on this server.', 503);
   const email = String(req.body.email || '').trim().toLowerCase();
-  if (!EMAIL_RE.test(email)) return bad(res, 'Enter a valid email — your receipt and restore link use it.');
+  if (!EMAIL_RE.test(email)) return bad(res, 'Enter a valid email: your receipt and restore link use it.');
   try {
     const order = await pay.createOrder({ email });
     res.json({ orderId: order.id, amount: order.amount, currency: order.currency, keyId: pay.publicKeyId() });
@@ -821,6 +822,17 @@ app.post('/api/e', async (req, res) => {
   }
   res.status(204).end();
 });
+// ---------- Search: robots.txt, sitemap.xml and the public Rashifal 2027 pages ----------
+const seoCache = (res) => res.set('Cache-Control', 'public, max-age=3600, s-maxage=86400');
+app.get('/robots.txt', (req, res) => { seoCache(res); res.type('text/plain').send(seo.robots(seo.originOf(req))); });
+app.get('/sitemap.xml', (req, res) => { seoCache(res); res.type('application/xml').send(seo.sitemap(seo.originOf(req))); });
+app.get('/rashifal-2027', (req, res) => { seoCache(res); res.type('html').send(seo.yearIndexPage(seo.originOf(req))); });
+app.get('/rashifal-2027/:sign', (req, res) => {
+  const sign = seo.signFromSlug(req.params.sign);
+  if (sign < 0) return res.redirect(301, '/rashifal-2027');
+  seoCache(res); res.type('html').send(seo.yearSignPage(sign, seo.originOf(req)));
+});
+
 // A guest's app checks in every couple of minutes while open (the middleware records it).
 app.get('/api/ping', (_req, res) => res.json({ ok: true }));
 // Live "guests online now" for the Studio tile.
@@ -859,7 +871,7 @@ app.get('/api/cron/notes', async (req, res) => {
 
 app.get('/api/health', (_req, res) => res.json({
   ok: true, storage: kvMode,
-  ...(kvMode === 'memory' ? { warning: 'No database connected: passes, notification subscribers and analytics are not saved. Connect Neon (or Upstash) — see VERCEL.md step 2.' } : {}),
+  ...(kvMode === 'memory' ? { warning: 'No database connected: passes, notification subscribers and analytics are not saved. Connect Neon (or Upstash): see VERCEL.md step 2.' } : {}),
 }));
 
 app.use('/api', (_req, res) => bad(res, 'Not found', 404));
@@ -880,7 +892,7 @@ if (!process.env.VERCEL) {
     console.log(`   Studio: ${ADMIN_PASSWORD ? 'enabled at /#studio' : 'disabled (set ADMIN_PASSWORD to enable)'}`);
     notify.startScheduler();
     console.log(`   Friend notifications: ${notify.pushEnabled() ? `on (${(await notify.stats()).subscribers} subscribed)` : 'off (PUSH=off)'}`);
-    console.log(`   Astaara Pass paywall: ${pay.paywallEnabled() ? `on (₹${pay.PRICE_PAISE / 100} / ${pay.PASS_DAYS} days)` : 'off — everything unlocked (set RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET)'}`);
+    console.log(`   Astaara Pass paywall: ${pay.paywallEnabled() ? `on (₹${pay.PRICE_PAISE / 100} / ${pay.PASS_DAYS} days)` : 'off: everything unlocked (set RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET)'}`);
   });
   process.once('SIGTERM', () => { flushLocal(); process.exit(0); });
   process.once('SIGINT', () => { flushLocal(); process.exit(0); });
