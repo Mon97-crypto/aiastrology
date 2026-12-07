@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { RASHIS, NAKSHATRAS, INDIAN_CITIES, PLANETS, MAHADASHA_THEMES } from './lib/knowledge.js';
 import { birthChart, panchang, currentDasha, westernSunSign, signIndex, siderealLongitude, fromLocal, localParts } from './lib/vedic.js';
 import { dailyReading, summarisePanchang } from './lib/horoscope.js';
-import { LANGS as AI_LANGS, aiEnabled, narrate, answerQuestion, matchReading, reunionStory, timingBrief, synastryAnswer, chatRead } from './lib/ai.js';
+import { LANGS as AI_LANGS, aiEnabled, narrate, answerQuestion, matchReading, reunionStory, timingBrief, synastryAnswer, chatRead, gossipChat } from './lib/ai.js';
 import * as people from './lib/people.js';
 import { aboutFrom, pulse as peoplePulse } from './lib/bestie.js';
 import { secretFor } from './lib/secret.js';
@@ -33,7 +33,7 @@ app.set('trust proxy', 1); // behind Render/Railway/Cloudflare: use the real cli
 // screenshot (the phone resizes it first; Vercel's own request limit is 4.5 MB).
 const smallJson = express.json({ limit: '100kb' });
 const imageJson = express.json({ limit: '4mb' });
-app.use((req, res, next) => (/^\/api\/(people\/[^/]+\/ask|chatread)$/.test(req.path) ? imageJson : smallJson)(req, res, next));
+app.use((req, res, next) => (/^\/api\/(people\/[^/]+\/ask|chatread|gossip)$/.test(req.path) ? imageJson : smallJson)(req, res, next));
 
 // Shared secrets (pass signing, notification keys) load once per server instance before any request.
 // Started on the first request, and retried on the next one if it fails (e.g. the database
@@ -631,6 +631,58 @@ app.post('/api/people/:id/ask', async (req, res) => {
     if (!result) { await charge.refund(); return bad(res, 'Astaara could not answer right now. Your question was not used. Try again in a moment.', 502); }
     res.json({ ...result, paidWith: charge.paidWith, ...(await askStatus(req, charge.wallet)) });
   } catch (err) { await charge.refund(); bad(res, err.message); }
+});
+
+// Gossip partner (Astaara Pass only): a friend to text with, on the cheapest model. Each person gets
+// GOSSIP_TEXTS texts a month (default 100), counted per account (or Pass) in hash "gossip:<month>".
+const GOSSIP_TEXTS = Number(process.env.GOSSIP_TEXTS || 100);
+const gossipMonth = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 7);
+const gossipWho = (req) => {
+  if (isTester(req)) return 'tester';
+  if (req.user) return `u_${req.user.id}`;
+  const t = pay.verifyToken(req.get('x-astaara-pass'));
+  return t ? `p_${t.id}` : null;
+};
+const gossipUsed = async (who) => Number(await kvCmd('HGET', `gossip:${gossipMonth()}`, who)) || 0;
+const gossipGiveBack = (who) => (who === 'tester' ? null : kvCmd('HINCRBY', `gossip:${gossipMonth()}`, who, -1));
+async function gossipTake(who) {
+  if (who === 'tester') return true;
+  const key = `gossip:${gossipMonth()}`;
+  const n = Number(await kvCmd('HINCRBY', key, who, 1));
+  if (n === 1) await kvCmd('EXPIRE', key, 70 * 86400);
+  if (n <= GOSSIP_TEXTS) return true;
+  await kvCmd('HINCRBY', key, who, -1);
+  return false;
+}
+const gossipLeft = async (who) => (who === 'tester' ? GOSSIP_TEXTS : Math.max(0, GOSSIP_TEXTS - (who ? await gossipUsed(who) : 0)));
+const gossipNextReset = () => { const d = new Date(Date.now() + 330 * 60000); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toISOString().slice(0, 10); };
+app.get('/api/gossip/status', async (req, res) => {
+  res.json({ premium: isPremium(req), left: isPremium(req) ? await gossipLeft(gossipWho(req)) : 0, total: GOSSIP_TEXTS, resets: gossipNextReset() });
+});
+app.post('/api/gossip', async (req, res) => {
+  if (!aiEnabled()) return bad(res, 'Your gossip partner is not switched on yet.', 503);
+  if (!isPremium(req)) return res.status(402).json({ error: 'Gossiping with Astaara is part of the Astaara Pass.', needPass: true });
+  if (limited(req, 'gossip', 600)) return bad(res, 'That is a lot of texting for one day. Come back tomorrow, bestie.', 429);
+  const text = String(req.body.text || '').trim().slice(0, 700);
+  let image = null;
+  if (req.body.image) {
+    const m = IMAGE_RE.exec(String(req.body.image));
+    if (!m || m[2].length > 1_600_000) return bad(res, 'That screenshot could not be read. Try a smaller one.');
+    image = { mediaType: `image/${m[1]}`, data: m[2] };
+  }
+  if (!text && !image) return bad(res, 'Type something first.');
+  // Guests are counted by their guest id; a Pass without an account by its pass id.
+  const who = gossipWho(req) || (req.user ? `u_${req.user.id}` : null) || `d_${String(req.body.deviceId || req.ip).slice(0, 40)}`;
+  if (!(await gossipTake(who))) {
+    return res.status(429).json({ error: `You have used your ${GOSSIP_TEXTS} texts for this month. They refresh on ${gossipNextReset()}.`, left: 0, total: GOSSIP_TEXTS, resets: gossipNextReset() });
+  }
+  const history = (Array.isArray(req.body.history) ? req.body.history : []).slice(-14)
+    .map((h) => ({ r: h?.r === 'me' ? 'me' : 'her', t: String(h?.t || '').slice(0, 600) })).filter((h) => h.t);
+  try {
+    const reply = await gossipChat(text, { history, image, lang: LANGS.includes(req.body.lang) ? req.body.lang : 'english', name: String(req.body.name || '').slice(0, 40), about: await aboutOf(req) });
+    if (!reply) { await gossipGiveBack(who); return bad(res, 'Astaara could not reply just now. That text was not counted. Try again in a moment.', 502); }
+    res.json({ reply, left: await gossipLeft(who), total: GOSSIP_TEXTS, resets: gossipNextReset() });
+  } catch (err) { await gossipGiveBack(who); bad(res, err.message); }
 });
 
 // Chat Reader (Astaara Pass only): is it love, or a gossip partner? Screenshots are read once and never stored.

@@ -143,7 +143,7 @@ function updateStreak() {
 }
 
 // ---------- router ----------
-const VIEWS = ['today', 'timing', 'people', 'match', 'reunite', 'chatread', 'kundli', 'panchang', 'ask', 'secret', 'year', 'studio'];
+const VIEWS = ['today', 'timing', 'people', 'match', 'reunite', 'chatread', 'gossip', 'kundli', 'panchang', 'ask', 'secret', 'year', 'studio'];
 let currentView = null;
 function route() {
   const raw = location.hash.slice(1).split('?')[0];
@@ -151,11 +151,12 @@ function route() {
   if (currentView && currentView !== name) surge();
   currentView = name;
   $$('.view').forEach((v) => { v.hidden = v.dataset.view !== name; });
+  $('#gossipBtn')?.classList.toggle('active', name === 'gossip');
   const tab = ['match', 'reunite', 'chatread'].includes(name) ? 'people' : name === 'panchang' ? 'today' : name === 'year' ? 'kundli' : name;
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo({ top: 0 });
   if (!profile && !['studio', 'match'].includes(name)) { if (META?.auth?.google) runWizard().then(route); else openOnboarding(); return; }
-  ({ today: renderToday, timing: renderTiming, people: renderPeople, secret: renderSecret, year: renderYear, match: renderMatch, reunite: renderReunite, chatread: renderChatRead, kundli: renderKundli, panchang: renderPanchang, ask: renderAsk, studio: renderStudio })[name]();
+  ({ today: renderToday, timing: renderTiming, people: renderPeople, secret: renderSecret, year: renderYear, match: renderMatch, reunite: renderReunite, chatread: renderChatRead, gossip: renderGossip, kundli: renderKundli, panchang: renderPanchang, ask: renderAsk, studio: renderStudio })[name]();
 }
 
 // ---------- scroll polish: gold progress line, calmer top bar, the sky drifting away ----------
@@ -2730,6 +2731,101 @@ async function refreshAskBalance() {
   const el = $('#askPill'); if (el) el.innerHTML = askPill();
 }
 
+// ---------- GOSSIP: Astaara as your best friend (Astaara Pass, a monthly allowance of texts) ----------
+const GOSSIP_HELLO = {
+  english: (n) => `Heyyy${n ? ` ${n}` : ''} ☕ okay, I have been waiting for you. What is the tea today? Tell me anything, or send me a screenshot of a chat and I will read it with you.`,
+  hindi: (n) => `अरे${n ? ` ${n}` : ''} ☕ मैं तुम्हारा ही इंतज़ार कर रही थी। बताओ, आज क्या चल रहा है? कुछ भी बोलो, या किसी चैट का स्क्रीनशॉट भेजो, हम साथ में पढ़ेंगे।`,
+  kannada: (n) => `ಹೇ${n ? ` ${n}` : ''} ☕ ನಾನು ನಿನ್ನನ್ನೇ ಕಾಯ್ತಾ ಇದ್ದೆ. ಹೇಳು, ಇವತ್ತು ಏನು ವಿಶೇಷ? ಏನಾದ್ರೂ ಹೇಳು, ಇಲ್ಲಾ ಯಾವುದಾದ್ರೂ ಚಾಟ್ ಸ್ಕ್ರೀನ್‌ಶಾಟ್ ಕಳಿಸು, ಒಟ್ಟಿಗೆ ಓದೋಣ.`,
+  tamil: (n) => `ஹேய்${n ? ` ${n}` : ''} ☕ உனக்காகத்தான் காத்திருந்தேன். சொல்லு, இன்னைக்கு என்ன விசேஷம்? எதுவானாலும் சொல்லு, இல்லனா ஒரு சாட் ஸ்கிரீன்ஷாட் அனுப்பு, சேர்ந்து படிப்போம்.`,
+};
+const GOSSIP_STARTERS = ['Let me tell you what happened today', 'My crush texted me and I am overthinking', 'I need to vent about someone', 'Read this chat with me'];
+let gossipShot = null;
+let gossipState = { left: null, total: 100, resets: null };
+const gossipThread = () => store.get('gossip', []);
+
+function renderGossip() {
+  const view = $('#view-gossip');
+  track('gossip_view', isPro() ? 'pro' : 'free');
+  if (!isPro()) {
+    view.innerHTML = `<div class="hero"><p class="eyebrow">☕ Gossip · Astaara Pass</p><h1 class="shimmer">Your gossip partner</h1>
+      <p class="muted">A best friend who is up at midnight, never judges and remembers every story. Vent, overthink, celebrate, or send a chat screenshot and read it together.</p></div>
+    <div class="card gs-sample" aria-hidden="true">
+      <div class="qa"><div class="bubble q">he left me on read for 3 hours then sent a meme 😭</div>
+      <div class="bubble a">wait. a MEME? after three hours? okay, that is not nothing, but it is not nothing good either. did he at least react to what you said before?</div>
+      <div class="bubble q">he said "haha" 💀</div>
+      <div class="bubble a">girl. no. we are not doing this. tell me everything from the start</div></div><div class="cr-fade"></div></div>
+    <div class="card cr-pitch"><ul class="cr-list"><li>Text with Astaara like a close friend, in English, हिंदी, ಕನ್ನಡ or தமிழ், in your own script or English letters</li><li>Share your personal stories and she remembers them in the chat</li><li>Upload a chat screenshot and get a friend's honest read</li><li>Up to ${gossipState.total} texts a month</li></ul>
+      <button class="btn primary pw-pay" data-paywall id="gsUnlock">✦ Unlock your gossip partner with the Astaara Pass</button>
+      <p class="small muted" style="text-align:center">Astaara is an AI friend, and your chats stay on your phone.</p></div>`;
+    $('#gsUnlock').addEventListener('click', () => track('gossip_unlock_click'));
+    return;
+  }
+  const first = (profile?.name || '').split(' ')[0];
+  const hello = (GOSSIP_HELLO[uiLang()] || GOSSIP_HELLO.english)(first);
+  view.innerHTML = `
+  <div class="gs-head"><div><p class="eyebrow">☕ Gossip</p><h1>Your gossip partner</h1></div><div class="gs-count" id="gsCount" title="Texts left this month"></div></div>
+  <div class="qa gs-thread" id="gsThread" aria-live="polite"></div>
+  <div class="chips" id="gsChips">${GOSSIP_STARTERS.map((q) => `<button class="chip" data-gs="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+  <form class="gs-compose" id="gsForm">
+    <div id="gsPrev"></div>
+    <div class="gs-row">
+      <label class="btn small shot-btn gs-attach" aria-label="Add a chat screenshot">📎<input type="file" id="gsShot" accept="image/*" hidden></label>
+      <textarea id="gsText" rows="1" maxlength="700" placeholder="Tell me everything…"></textarea>
+      <button class="btn primary gs-send" id="gsSend" type="submit" aria-label="Send">➤</button>
+    </div>
+    <p class="error" id="gsErr" hidden></p>
+    <p class="small muted gs-foot">Astaara is an AI friend. Screenshots are read once and never stored. Your chat stays on this phone. <a href="#" id="gsClear">Clear chat</a></p>
+  </form>`;
+  const thread = $('#gsThread');
+  const bubble = (m) => `<div class="bubble ${m.r === 'me' ? 'q' : 'a'}">${m.shot ? '<span class="gs-shot">📎 chat screenshot</span>' : ''}${esc(m.t)}</div>`;
+  const draw = () => {
+    const msgs = gossipThread();
+    thread.innerHTML = `<div class="bubble a">${esc(hello)}</div>${msgs.map(bubble).join('')}`;
+    $('#gsChips').hidden = msgs.length > 0;
+  };
+  const counter = () => { $('#gsCount').innerHTML = gossipState.left == null ? '' : `<b>${gossipState.left}</b><small>texts left</small>`; };
+  const bottom = () => requestAnimationFrame(() => $('#gsForm').scrollIntoView({ block: 'end', behavior: 'smooth' }));
+  draw(); counter();
+  api('/api/gossip/status').then((st) => { gossipState = st; counter(); }).catch(() => {});
+  const err = (m) => { $('#gsErr').textContent = m || ''; $('#gsErr').hidden = !m; };
+  const fit = () => { const t = $('#gsText'); t.style.height = 'auto'; t.style.height = `${Math.min(140, t.scrollHeight)}px`; };
+  $('#gsText').addEventListener('input', fit);
+  $('#gsText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && innerWidth >= 700) { e.preventDefault(); $('#gsForm').requestSubmit(); } });
+  $$('[data-gs]', view).forEach((b) => { b.onclick = () => { $('#gsText').value = b.dataset.gs; $('#gsText').focus(); fit(); }; });
+  $('#gsClear').onclick = (e) => { e.preventDefault(); if (confirm('Clear this chat from your phone?')) { store.set('gossip', []); draw(); } };
+  $('#gsShot').onchange = async (e) => {
+    err('');
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    try { gossipShot = await shrinkImage(file, 1100); $('#gsPrev').innerHTML = `<span class="cr-thumb"><img src="${gossipShot}" alt="Screenshot to send"><button type="button" class="chip" id="gsShotX" aria-label="Remove screenshot">✕</button></span>`; $('#gsShotX').onclick = () => { gossipShot = null; $('#gsPrev').innerHTML = ''; }; }
+    catch { err('That image could not be opened. Try a screenshot instead.'); }
+  };
+  $('#gsForm').onsubmit = async (e) => {
+    e.preventDefault(); err('');
+    const text = $('#gsText').value.trim();
+    if (!text && !gossipShot) return;
+    const shot = gossipShot;
+    const history = gossipThread().slice(-14).map((m) => ({ r: m.r, t: m.t }));
+    const mine = { r: 'me', t: text || 'Here is a chat, what do you think?', shot: Boolean(shot) };
+    store.set('gossip', [...gossipThread(), mine].slice(-80));
+    draw(); thread.insertAdjacentHTML('beforeend', '<div class="bubble a gs-typing" id="gsTyping"><i></i><i></i><i></i></div>');
+    $('#gsText').value = ''; fit(); gossipShot = null; $('#gsPrev').innerHTML = ''; $('#gsSend').disabled = true; bottom();
+    track('gossip_msg', shot ? 'shot' : 'text');
+    try {
+      const r = await api('/api/gossip', { method: 'POST', body: { text, image: shot, history, lang: profile.lang, name: profile.name, deviceId: deviceId(), mood: todayMood() || undefined, relationship: profile.relationship, work: profile.work, focus: profile.focus, gender: profile.gender } });
+      gossipState = { ...gossipState, left: r.left, total: r.total, resets: r.resets };
+      store.set('gossip', [...gossipThread(), { r: 'her', t: r.reply }].slice(-80));
+    } catch (ex) {
+      const msgs = gossipThread(); store.set('gossip', msgs.slice(0, -1)); // the text did not go through
+      $('#gsText').value = text; fit();
+      if (ex.status === 402) { err(ex.message); openPaywall(); }
+      else if (ex.status === 429 && ex.data?.left === 0) { gossipState = { ...gossipState, left: 0 }; err(ex.message); }
+      else err(ex.message);
+    }
+    $('#gsTyping')?.remove(); draw(); counter(); $('#gsSend').disabled = false; bottom();
+  };
+}
+
 // ---------- CHAT READER: is it love, or a gossip partner? (Astaara Pass) ----------
 const CHAT_VERDICT = {
   into_you: ['💗', "They're into you", 'rose'],
@@ -3164,7 +3260,7 @@ async function boot() {
   if (META.pass.enabled && store.get('pass')?.token) {
     api('/api/pass/status').then((st) => {
       const was = PREMIUM; PREMIUM = st.premium;
-      if (st.premium && !was && currentView === 'chatread') renderChatRead();
+      if (st.premium && !was) { if (currentView === 'chatread') renderChatRead(); else if (currentView === 'gossip') renderGossip(); }
       if (!st.premium) store.set('pass', null);
       else if (st.expiresAt) store.set('pass', { ...store.get('pass'), expiresAt: st.expiresAt }); // e.g. a launch-offer pass now shows as lifetime
       updatePassBadge();
