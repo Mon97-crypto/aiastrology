@@ -387,7 +387,7 @@ dialog[open] { animation: sheet-in .6s cubic-bezier(.2, .8, .2, 1); }
 
 @media (prefers-reduced-motion: reduce) {
   .reveal { opacity: 1; transform: none; filter: none; }
-  .portal-title span, .portal-kicker, .portal-deva, .portal-sub, .portal-btn, .kundli.draw text { opacity: 1; filter: none; transform: none; }
+  .portal-title span, .portal-kicker, .portal-deva, .portal-sub, .portal-rooted, .portal-btn, .kundli.draw text { opacity: 1; filter: none; transform: none; }
   .kundli.draw line, .kundli.draw rect { stroke-dashoffset: 0; }
 }
 
@@ -1612,3 +1612,17 @@ html { scroll-behavior: smooth; }
   .brand-logo { width: 30px; height: 30px; }
 }
 @media (max-width: 420px) { .brand-name { display: none; } .brand-logo { width: 34px; height: 34px; } }
+
+/* "Rooted in classical Vedic astrology" */
+.rooted {
+  display: inline-flex; align-items: center; gap: 10px; margin: 6px auto 0; padding: 0;
+  font: 600 .74rem/1.3 var(--sans); letter-spacing: .2em; text-transform: uppercase; color: var(--gold);
+}
+.rooted::before, .rooted::after { content: ''; width: 22px; height: 1px; background: linear-gradient(90deg, transparent, var(--gold)); }
+.rooted::after { transform: scaleX(-1); }
+:root:not([data-ui-lang="english"]) .rooted { letter-spacing: .04em; text-transform: none; font-size: .9rem; }
+.portal-rooted { margin: 14px auto 22px; opacity: 0; animation: fade-up 1.4s ease forwards 2.8s; }
+.pw-head .rooted { margin: 2px auto 8px; }
+.rooted { white-space: nowrap; gap: 8px; letter-spacing: .13em; font-size: .68rem; }
+.rooted::before, .rooted::after { width: 14px; }
+@media (max-width: 340px) { .rooted::before, .rooted::after { display: none; } }

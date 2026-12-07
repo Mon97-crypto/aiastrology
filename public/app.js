@@ -2370,7 +2370,7 @@ function openPaywall() {
   if (STORE_BUILD) { openRestoreOnly(dlg); return; }
   const upi = META.pass.provider === 'uropay';
   dlg.innerHTML = `
-    <div class="pw-head"><div class="pw-orb"></div><p class="eyebrow">Astaara</p><h2 class="shimmer">Astaara Pass</h2>
+    <div class="pw-head"><div class="pw-orb"></div><p class="eyebrow">Astaara</p><h2 class="shimmer">Astaara Pass</h2><p class="rooted">Rooted in classical Vedic astrology</p>
       ${offerOpen() ? `<p class="pw-offer">Launch offer · ends ${offerEndDay()} · ${offerDaysLeft()} day${offerDaysLeft() === 1 ? '' : 's'} left</p><p>Pay once. The entire cosmos is yours for life.</p>` : `<p>Unlock the entire cosmos for ${META.pass.days} days</p>`}</div>
     <div class="pw-price"><b>₹${META.pass.price}</b><span>${offerOpen() ? `once · lifetime access if you buy by ${offerEndDay()}` : `for ${META.pass.days} days · about ₹${Math.round(META.pass.price / META.pass.days)} a day`}</span></div>
     <ul class="pw-list">
@@ -2532,7 +2532,7 @@ async function checkUpiPending() {
 /** Inside the Play Store / App Store apps: members restore their pass; there is no checkout. */
 function openRestoreOnly(dlg) {
   dlg.innerHTML = `
-    <div class="pw-head"><div class="pw-orb"></div><p class="eyebrow">Astaara</p><h2 class="shimmer">Astaara Pass</h2>
+    <div class="pw-head"><div class="pw-orb"></div><p class="eyebrow">Astaara</p><h2 class="shimmer">Astaara Pass</h2><p class="rooted">Rooted in classical Vedic astrology</p>
       <p>Already a member? Sign in to unlock everything on this phone.</p></div>
     <label>Email used for your pass<input type="email" id="rsEmail" autocomplete="email"></label>
     <label>Payment ID <small class="muted">(starts with pay_, in your receipt email)</small><input id="rsPay" placeholder="pay_…"></label>
