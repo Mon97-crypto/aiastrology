@@ -2,6 +2,7 @@
 import { initCosmos, burst, surge, yantra, portal, reveal, countUp } from './cosmos.js';
 import { startMusic, stopMusic, musicOn, currentRaga } from './sound.js';
 import { initLux, ornaments } from './lux.js';
+import { initI18n, LANG_LIST, uiLang, setUiLang, langInfo } from './i18n.js';
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -195,9 +196,10 @@ function setMode(mode) {
 function openOnboarding() {
   const f = $('#onboardForm');
   setMode(profile?.mode || 'birth');
+  f.elements.lang.value = uiLang();
   if (profile) {
     f.elements.name.value = profile.name || '';
-    f.elements.lang.value = profile.lang || 'english';
+    f.elements.lang.value = profile.lang || uiLang();
     f.elements.city.value = profile.place?.cityIndex ?? 0;
     if (profile.birth) {
       f.elements.date.value = profile.birth.date; f.elements.time.value = profile.birth.time; f.elements.timeUnknown.checked = !profile.birth.timeKnown;
@@ -594,7 +596,7 @@ function drawToday() {
   <section class="flat prose-block">
     <div class="eyebrow" id="narrativeTag">${lastReading.narrative ? 'Astaara says' : META.aiEnabled ? 'Reading the sky…' : 'Your reading'}</div>
     <div class="narrative prose" id="narrative">${lastReading.narrative ? paragraphs(lastReading.narrative) : ruleNarrative(r)}</div>
-    ${META.aiEnabled && !isPro() ? lockTeaser(`Astaara's personal reading in ${profile.lang === 'hindi' ? 'हिंदी' : profile.lang === 'hinglish' ? 'Hinglish' : 'English'}, written for your chart`) : ''}
+    ${META.aiEnabled && !isPro() ? lockTeaser(`Astaara's personal reading in ${{ hindi: 'हिंदी', hinglish: 'Hinglish', kannada: 'ಕನ್ನಡ', tamil: 'தமிழ்' }[profile.lang] || 'English'}, written for your chart`) : ''}
   </section>
 
   <section class="flat why">
@@ -1240,8 +1242,8 @@ async function revealReunionStory() {
     const s = await api('/api/reunite/reading', { method: 'POST', body: { ...reunionLast.body, deviceId: deviceId() } });
     track('reunite_reading', s.paidWith);
     askState = { premium: s.premium, credits: s.credits, free: s.free };
-    $('#reStory').innerHTML = `<div class="narrative">${paragraphs(s.answer)}</div>
-      ${s.followUps?.length ? `<p class="small muted" style="margin-top:12px">Ask Astaara next:</p><div class="chips">${s.followUps.map((f) => `<button class="chip next" data-follow="${esc(f)}">${esc(f)} →</button>`).join('')}</div>` : ''}`;
+    $('#reStory').innerHTML = `<div class="narrative" translate="no">${paragraphs(s.answer)}</div>
+      ${s.followUps?.length ? `<p class="small muted" style="margin-top:12px">Ask Astaara next:</p><div class="chips">${s.followUps.map((f) => `<button class="chip next" translate="no" data-follow="${esc(f)}">${esc(f)} →</button>`).join('')}</div>` : ''}`;
     btn.remove(); $('#reCost')?.remove();
     // Carry the reading into Ask, so follow-ups continue the same conversation.
     const exName = reunionLast.r.them.name || 'my ex';
@@ -1390,7 +1392,7 @@ const cityTz = (city) => ({ Dubai: 240, London: 0, 'New York': -300, Singapore: 
 function runWizard(start = {}) {
   return new Promise((resolve) => {
     const dlg = $('#wizard');
-    const p = { name: ME?.guest ? '' : ME?.googleName?.split(' ')[0] || '', gender: '', lang: 'english', focus: [], persona: ME?.persona || 'astaara', ...(ME?.profile || {}), ...start };
+    const p = { name: ME?.guest ? '' : ME?.googleName?.split(' ')[0] || '', gender: '', lang: uiLang(), focus: [], persona: ME?.persona || 'astaara', ...(ME?.profile || {}), ...start };
     const cities = META.cities.map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('');
     let step = 0;
     const guest = Boolean(ME?.guest); // guests must give name, date and time of birth
@@ -1398,7 +1400,7 @@ function runWizard(start = {}) {
       () => `<h2>Let's set up your chart</h2><p class="muted">A few details so every reading is yours.</p>
         <label>Your first name<input name="name" maxlength="40" value="${esc(p.name)}" autocomplete="given-name"></label>
         <label>You are <small class="muted">(so Astaara speaks to you correctly)</small><select name="gender">${['', 'woman', 'man', 'non-binary', 'prefer not to say'].map((g) => `<option value="${g}" ${p.gender === g ? 'selected' : ''}>${g || 'Choose'}</option>`).join('')}</select></label>
-        <label>Reading language<select name="lang">${[['english', 'English'], ['hinglish', 'Hinglish'], ['hindi', 'हिंदी']].map(([v, l]) => `<option value="${v}" ${p.lang === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`,
+        <label>Reading language<select name="lang">${[['english', 'English'], ['hinglish', 'Hinglish'], ['hindi', 'हिंदी'], ['kannada', 'ಕನ್ನಡ'], ['tamil', 'தமிழ்']].map(([v, l]) => `<option value="${v}" ${p.lang === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`,
       () => `<h2>When and where were you born?</h2><p class="muted">Your exact birth time makes timing and People readings much sharper.</p>
         <label>Date of birth<input type="date" name="date" min="1900-01-01" max="2030-12-31" value="${esc(p.birth?.date || '')}"></label>
         ${guest ? `<label>Time of birth <small class="muted">(your rising sign depends on it; your best guess is fine)</small><input type="time" name="time" required value="${esc(p.birth?.timeKnown === false ? '' : p.birth?.time || '')}"></label>`
@@ -1590,8 +1592,8 @@ async function getTimingBrief() {
     const r = await api('/api/timing/brief', { method: 'POST', body: requestBody({ decision: timingState.decision, plannedDate: timingState.plannedDate || undefined, question: $('#tmQ').value.trim(), deviceId: deviceId() }) });
     track('timing_brief', r.paidWith);
     askState = { premium: r.premium, credits: r.credits, free: r.free, guestLeft: r.guestLeft, guestTotal: r.guestTotal };
-    $('#tmBrief').innerHTML = `<div class="narrative" style="text-align:left">${paragraphs(r.answer)}</div>
-      ${r.followUps?.length ? `<div class="chips" style="flex-wrap:wrap;overflow:visible">${r.followUps.map((f) => `<button class="chip next" data-follow="${esc(f)}">${esc(f)} →</button>`).join('')}</div>` : ''}`;
+    $('#tmBrief').innerHTML = `<div class="narrative" translate="no" style="text-align:left">${paragraphs(r.answer)}</div>
+      ${r.followUps?.length ? `<div class="chips" style="flex-wrap:wrap;overflow:visible">${r.followUps.map((f) => `<button class="chip next" translate="no" data-follow="${esc(f)}">${esc(f)} →</button>`).join('')}</div>` : ''}`;
     btn.remove(); $('#tmCost')?.remove();
     store.set('askHistory', [...store.get('askHistory', []), { q: `${timingState.cal.label}: when should I act?`, a: r.answer, followUps: r.followUps }].slice(-20));
     $$('[data-follow]').forEach((c) => { c.onclick = () => { location.hash = '#ask'; setTimeout(() => { const q = $('#askQ'); if (q) { q.value = c.dataset.follow; q.focus(); } }, 400); }; });
@@ -2233,7 +2235,7 @@ async function renderPerson(p, index) {
   };
   const cost = () => { const el = $('#pvCost'); if (el) el.textContent = askState.guestLeft > 0 ? `Uses 1 of your ${askState.guestLeft} guest questions` : askState.premium ? 'Included in your Astaara Pass' : askState.credits > 0 ? `Uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'Free: your first question' : `1 question · ₹${META.ask?.packPrice} for ${META.ask?.packSize}`; };
   refreshAskBalance().then(cost);
-  const wireChips = () => $$('[data-pq]', view).forEach((b) => { b.onclick = () => { $('#pvQ').value = b.dataset.pq; $('#pvQ').focus(); }; });
+  const wireChips = () => $$('[data-pq]', view).forEach((b) => { b.onclick = () => { $('#pvQ').value = b.textContent.replace(/\s*→$/, '').trim() || b.dataset.pq; $('#pvQ').focus(); }; });
   wireChips();
   $('#pvAsk')?.addEventListener('click', async () => {
     const q = $('#pvQ').value.trim(); if (q.length < 3) { $('#pvQ').focus(); return; }
@@ -2247,7 +2249,7 @@ async function renderPerson(p, index) {
       $('#pvPending').textContent = r.answer; $('#pvPending').removeAttribute('id');
       peopleChats[p.id] = [...hist, { q, a: r.answer, followUps: r.followUps }].slice(-10);
       askState = { premium: r.premium, credits: r.credits, free: r.free, guestLeft: r.guestLeft, guestTotal: r.guestTotal }; cost();
-      if (r.followUps?.length) { $('#pvChips').innerHTML = r.followUps.map((f) => `<button class="chip next" data-pq="${esc(f)}">${esc(f)} →</button>`).join(''); wireChips(); }
+      if (r.followUps?.length) { $('#pvChips').innerHTML = r.followUps.map((f) => `<button class="chip next" translate="no" data-pq="${esc(f)}">${esc(f)} →</button>`).join(''); wireChips(); }
       $('#pvQ').value = ''; shot = null; $('#pvShotPrev').innerHTML = ''; $('#pvShot').value = '';
       if (!r.premium && r.credits === 0 && r.free === 0 && META.ask?.packs) setTimeout(() => toast(`There's more to ${p.name}'s story. ${META.ask.packSize} questions are ₹${META.ask.packPrice}.`), 1500);
     } catch (e) {
@@ -2723,24 +2725,31 @@ async function refreshAskBalance() {
   const el = $('#askPill'); if (el) el.innerHTML = askPill();
 }
 
+const askPlaceholder = () => ({
+  hindi: 'प्यार, करियर, सही समय… कुछ भी पूछें, जैसे "meri shaadi kab hogi?"',
+  kannada: 'ಪ್ರೀತಿ, ಕೆಲಸ, ಸರಿಯಾದ ಸಮಯ… ಏನಾದರೂ ಕೇಳಿ, ಉದಾ: "nanna maduve yavaga?"',
+  tamil: 'காதல், வேலை, நல்ல நேரம்… எதுவும் கேளுங்கள், உதா: "en kalyanam eppo?"',
+}[uiLang()] || 'Ask about love, career, timing, remedies… in any language');
+
 function renderAsk() {
   const view = $('#view-ask');
   const history = store.get('askHistory', []);
   const last = history[history.length - 1];
   view.innerHTML = `
   <div class="hero"><h1>Ask Astaara</h1><p class="muted">Answers from your real Kundli, Dasha and today's sky.</p></div>
+  <div class="lang-hint"><b>Chat in any language</b><span>Type in हिंदी, ಕನ್ನಡ, தமிழ் or English, in its own script or in English letters. Astaara replies the same way.</span></div>
   ${profile.mode !== 'birth' ? '<div class="card small muted">Tip: add your birth details for answers based on your full Kundli and Dasha.</div>' : ''}
   <div class="card small" id="askPill">${askPill()}</div>
   <div class="qa" id="qa">${history.map((h) => `<div class="bubble q">${esc(h.q)}</div><div class="bubble a">${esc(h.a)}</div>`).join('')}</div>
-  <div class="chips" id="askChips">${(last?.followUps?.length ? last.followUps : [...personalSuggestions(), ...SUGGESTED].slice(0, 6)).map((q) => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+  <div class="chips" id="askChips">${(last?.followUps?.length ? last.followUps : [...personalSuggestions(), ...SUGGESTED].slice(0, 6)).map((q) => `<button class="chip" ${last?.followUps?.length ? 'translate="no" ' : ''}data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
   <div class="card">
-    <label>Your question<textarea id="askQ" maxlength="800" placeholder="Ask about love, career, timing, remedies…"></textarea></label>
+    <label>Your question<textarea id="askQ" maxlength="800" placeholder="${esc(askPlaceholder())}"></textarea></label>
     <button class="btn primary" id="askBtn">Ask ✦</button>
     ${history.length ? '<button class="btn small" id="askNew" style="margin-left:8px">New conversation</button>' : ''}
   </div>`;
   reveal(view);
   refreshAskBalance();
-  const wireChips = () => $$('[data-q]', view).forEach((b) => { b.onclick = () => { $('#askQ').value = b.dataset.q; $('#askQ').focus(); }; });
+  const wireChips = () => $$('[data-q]', view).forEach((b) => { b.onclick = () => { $('#askQ').value = b.textContent.replace(/\s*→$/, '').trim() || b.dataset.q; $('#askQ').focus(); }; });
   view.querySelector('.chips')?.insertAdjacentHTML('afterbegin', '<a class="chip next" href="#reunite">Will my ex come back? →</a>');
   wireChips();
   $('#askNew')?.addEventListener('click', () => { store.set('askHistory', []); renderAsk(); });
@@ -2760,7 +2769,7 @@ function renderAsk() {
       askState = { premium: r.premium, credits: r.credits, free: r.free, guestLeft: r.guestLeft, guestTotal: r.guestTotal };
       $('#askPill').innerHTML = askPill();
       if (r.followUps?.length) {
-        $('#askChips').innerHTML = r.followUps.map((f) => `<button class="chip next" data-q="${esc(f)}">${esc(f)} →</button>`).join('');
+        $('#askChips').innerHTML = r.followUps.map((f) => `<button class="chip next" translate="no" data-q="${esc(f)}">${esc(f)} →</button>`).join('');
         wireChips();
       }
       $('#askQ').value = '';
@@ -2956,7 +2965,38 @@ function syncSoundBtn() {
 }
 const soundPref = () => store.get('sound', true);
 
+// ---------- language: English, हिंदी, ಕನ್ನಡ, தமிழ் ----------
+function mountLangPicker() {
+  const cur = uiLang();
+  const chips = (cls) => LANG_LIST.map((l) => `<button type="button" class="${cls}${l.id === cur ? ' on' : ''}" data-lang="${l.id}" lang="${l.code}" aria-pressed="${l.id === cur}">${l.label}</button>`).join('');
+  // Always on top: a pill in the top bar that opens the four choices...
+  $('.topbar-right').insertAdjacentHTML('afterbegin', `<div class="lang-pick" translate="no">
+    <button type="button" id="langBtn" class="lang-btn" aria-haspopup="true" aria-expanded="false" aria-label="Language: ${langInfo().label}"><span class="lang-glyph">${langInfo().short}</span><span class="lang-caret">▾</span></button>
+    <div id="langMenu" class="lang-menu" role="menu" hidden><p class="lang-menu-h">${{ hindi: 'भाषा', kannada: 'ಭಾಷೆ', tamil: 'மொழி' }[cur] || 'Language'}</p>${chips('lang-opt')}</div></div>`);
+  // ...and a row of choices across the top of the welcome screen.
+  $('#portal')?.insertAdjacentHTML('afterbegin', `<div class="portal-langs" translate="no">${chips('lang-chip')}</div>`);
+  const menu = $('#langMenu'); const btn = $('#langBtn');
+  const close = () => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  btn.onclick = (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', String(!menu.hidden)); };
+  addEventListener('click', (e) => { if (!menu.hidden && !e.target.closest('.lang-pick')) close(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  $$('[data-lang]').forEach((b) => { b.addEventListener('click', (e) => { e.stopPropagation(); chooseLang(b.dataset.lang); }); });
+}
+async function chooseLang(id) {
+  if (id === uiLang()) { $('#langMenu').hidden = true; return; }
+  setUiLang(id);
+  track('lang', id);
+  // Readings follow the app's language too.
+  if (profile && profile.lang !== id) {
+    profile = { ...profile, lang: id }; store.set('profile', profile);
+    if (ME) { try { await api('/api/me/profile', { method: 'PUT', body: { profile } }); } catch { /* saved on this phone */ } }
+  }
+  location.reload();
+}
+
 async function boot() {
+  initI18n();
+  mountLangPicker();
   initCosmos();
   initLux();
   $('.portal')?.insertAdjacentHTML('beforeend', ornaments());

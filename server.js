@@ -5,13 +5,14 @@ import crypto from 'node:crypto';
 import { RASHIS, NAKSHATRAS, INDIAN_CITIES, PLANETS, MAHADASHA_THEMES } from './lib/knowledge.js';
 import { birthChart, panchang, currentDasha, westernSunSign, signIndex, siderealLongitude, fromLocal, localParts } from './lib/vedic.js';
 import { dailyReading, summarisePanchang } from './lib/horoscope.js';
-import { aiEnabled, narrate, answerQuestion, matchReading, reunionStory, timingBrief, synastryAnswer } from './lib/ai.js';
+import { LANGS as AI_LANGS, aiEnabled, narrate, answerQuestion, matchReading, reunionStory, timingBrief, synastryAnswer } from './lib/ai.js';
 import * as people from './lib/people.js';
 import { aboutFrom, pulse as peoplePulse } from './lib/bestie.js';
 import { secretFor } from './lib/secret.js';
 import { premiumChart, premiumTeaser } from './lib/premium.js';
 import { yearForecast, yearTeaser } from './lib/year.js';
 import * as seo from './lib/seo.js';
+import * as translate from './lib/translate.js';
 import { gunaMilan, personFrom, describe } from './lib/match.js';
 import { reunionReading } from './lib/reunite.js';
 import { cosmicCalendar, DECISIONS } from './lib/timing.js';
@@ -72,7 +73,7 @@ const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
 const num = (v, min, max) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : null; };
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{2}:\d{2}$/;
-const LANGS = ['english', 'hinglish', 'hindi'];
+const LANGS = AI_LANGS;
 
 function parsePlace(p = {}) {
   const lat = num(p.lat, -66, 66); const lon = num(p.lon, -180, 180); const tz = num(p.tz, -720, 840);
@@ -299,6 +300,21 @@ async function chargeQuestion(req, res) {
     : paidWith === 'guest' ? kvCmd('HINCRBY', 'guest:asks', req.user.id, -1) : null);
   return { paidWith, refund, wallet };
 }
+
+// Language switcher: interface strings in Hindi, Kannada or Tamil, translated once and shared.
+const trQuota = new Map();
+app.post('/api/translate', async (req, res) => {
+  const lang = String(req.body.lang || '');
+  const texts = translate.cleanBatch(req.body.texts);
+  if (!translate.UI_LANGS.includes(lang)) return bad(res, 'Unknown language.');
+  if (!texts.length) return res.json({ translations: [] });
+  // A generous per-IP budget of fresh strings a day keeps this from becoming a free translator.
+  const day = `${new Date().toISOString().slice(0, 10)}:${req.ip}`;
+  if (trQuota.size > 50000) trQuota.clear();
+  if ((trQuota.get(day) || 0) > 4000) return res.json({ translations: texts.map(() => null) });
+  trQuota.set(day, (trQuota.get(day) || 0) + texts.length);
+  res.json({ translations: await translate.translateUi(texts, lang) });
+});
 
 app.post('/api/ask', async (req, res) => {
   const question = String(req.body.question || '').trim().slice(0, 800);
