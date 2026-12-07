@@ -1779,13 +1779,13 @@ function yearWheel(f) {
   const seg = (Math.PI * 2) / 12, gap = 0.035;
   const marks = (f.keyDates || []).filter((d) => /enters|eclipse/.test(d.title)).map((d) => {
     const dt = new Date(`${d.date}T12:00:00Z`); const doy = (dt - Date.UTC(2027, 0, 1)) / (365 * 86400000);
-    const a = doy * Math.PI * 2; const r = 152;
+    const a = doy * Math.PI * 2; const r = 160;
     return `<g class="mark ${/eclipse/.test(d.title) ? 'ecl' : 'ingress'}"><title>${esc(d.title)} · ${esc(d.date)}</title><path d="M0,-5 L4,0 L0,5 L-4,0Z" transform="translate(${cx + r * Math.sin(a)},${cy - r * Math.cos(a)}) rotate(${(a * 180) / Math.PI})"/></g>`;
   }).join('');
   return `<svg class="wheel" viewBox="0 0 320 320" role="img" aria-label="Your 2027, month by month">
-    <circle cx="${cx}" cy="${cy}" r="146" class="w-ring"/><circle cx="${cx}" cy="${cy}" r="${r0 - 6}" class="w-core"/>
-    ${f.months.map((m, i) => { const out = r0 + 16 + (m.overall / 100) * 58; return `<path class="w-arc ${yearState.month === i ? 'sel' : ''}" data-m="${i}" d="${arc(i * seg + gap, (i + 1) * seg - gap, r0, out)}" style="--o:${(0.25 + (m.overall / 100) * 0.75).toFixed(2)}"><title>${m.month}: ${m.overall}</title></path>
-      <text class="w-lbl" x="${cx + 136 * Math.sin((i + 0.5) * seg)}" y="${cy - 136 * Math.cos((i + 0.5) * seg) + 4}" text-anchor="middle">${SHORT[i]}</text>`; }).join('')}
+    <circle cx="${cx}" cy="${cy}" r="136" class="w-ring"/><circle cx="${cx}" cy="${cy}" r="${r0 - 6}" class="w-core"/>
+    ${f.months.map((m, i) => { const lo = Math.min(...f.months.map((x) => x.overall)), hi = Math.max(...f.months.map((x) => x.overall)); const k = hi > lo ? (m.overall - lo) / (hi - lo) : 0.5; const out = r0 + 14 + k * 50; return `<path class="w-arc ${yearState.month === i ? 'sel' : ''}" data-m="${i}" tabindex="0" role="button" aria-label="${m.month}" d="${arc(i * seg + gap, (i + 1) * seg - gap, r0, out)}" style="--o:${(0.22 + k * 0.78).toFixed(2)}"><title>${m.month}: ${m.overall}</title></path>
+      <text class="w-lbl" x="${cx + 146 * Math.sin((i + 0.5) * seg)}" y="${cy - 146 * Math.cos((i + 0.5) * seg) + 4}" text-anchor="middle">${SHORT[i]}</text>`; }).join('')}
     ${marks}
     <text x="${cx}" y="${cy - 8}" text-anchor="middle" class="w-sym">${f.symbol}︎</text>
     <text x="${cx}" y="${cy + 22}" text-anchor="middle" class="w-word">${esc(f.word)}</text>
@@ -1820,8 +1820,10 @@ function drawYear() {
     <p class="year-for">${esc(f.rashi)} Moon · ${esc(f.english)}</p>
     ${yearWheel(f)}
     <p class="year-theme">${esc(f.theme)}</p>
+    <p class="year-belief">Written in the sky of 2027. Believe it, act on it, and let the year meet you halfway.</p>
   </div>
   <div id="yearBody"></div>`;
+  view.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList?.contains('w-arc')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } };
   $$('[data-sign]', view).forEach((b) => { b.onclick = async () => { yearState.sign = Number(b.dataset.sign); yearState.month = null; track('year_sign', META.rashis[yearState.sign].name.toLowerCase()); history.replaceState(null, '', `#year?sign=${yearState.sign}`); await renderYear(); }; });
   $('.sgn.on', view)?.scrollIntoView({ inline: 'center', block: 'nearest' });
   const body = $('#yearBody');

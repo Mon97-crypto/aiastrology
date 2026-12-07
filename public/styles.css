@@ -1491,3 +1491,7 @@ html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { .medal svg > circle:first-child { animation: none; } .str-bar i { transition: none; } }
 .year-invite { border-color: rgba(230, 184, 92, .6); }
 .yi-num { font: 400 2.2rem/1 var(--serif); background: var(--gold-24k); -webkit-background-clip: text; background-clip: text; color: transparent; margin-bottom: 4px; }
+.w-arc:focus { outline: none; }
+.w-arc:focus-visible { stroke: var(--ivory); stroke-width: 2; }
+.wheel { padding: 6px; }
+.year-belief { margin: -12px auto 24px; max-width: 26em; color: var(--mist); font-size: .95rem; }

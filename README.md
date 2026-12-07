@@ -90,6 +90,22 @@ Astaara remembers each person and talks like a friend who knows them (`lib/besti
 - **Ask suggestions** come from their life ("When will I meet someone special?" for single people, "When will I get a good job offer?" for job seekers, "What does Rohan need from me right now?").
 - **Mood history** stays on the phone (last 30 days).
 
+## Premium birth chart and Your 2027 (Astaara Pass)
+
+**Premium chart** (`lib/premium.js`, `POST /api/chart/premium`), shown inside Kundli:
+- **Soul planet:** the Atmakaraka (the planet furthest through its sign), with the career (Amatyakaraka) and partner (Darakaraka) planets, in a gold medallion.
+- **Navamsa (D9):** beside the birth chart, with vargottama planets named.
+- **Yogas found by classical rules:** Pancha Mahapurusha (Ruchaka, Bhadra, Hamsa, Malavya, Shasha), Yogakaraka, Raja, Dhana, Lakshmi, Saraswati, Gajakesari, Budhaditya, Chandra-Mangala, Amala, Parivartana, Vipreet Raja and Neecha Bhanga. Kemadruma is shown as a challenge, with its remedy. Rare yogas are marked with a ruby. Checked against 140 sample charts, about half have at least one rare yoga.
+- **Planet strength:** from dignity, directional strength, combustion, retrogression and vargottama.
+- **All twelve houses:** sign, lord, where the lord sits and who occupies the house, in plain words.
+- **Free users** get the real counts only ("Your chart holds 4 yogas, and 2 of them are rare"), never the names.
+
+**Your 2027** (`lib/year.js`, `GET /api/year/:sign`, `/#year`):
+- **The real sky of 2027, stepped day by day:** Jupiter, Saturn and Rahu changing signs; Mercury, Jupiter and Saturn stations; the eclipses, including the 2 August total solar eclipse.
+- **Every month scored** for love, career and money for each Moon sign, using Gochara rules.
+- **The Year Wheel:** a 12-month dial whose arcs swell with each month's strength, with sign changes and eclipses marked on the rim. Around it: the year's word, the theme, best months, seasons and every key date.
+- **Free users** see the wheel's shape and the theme.
+
 ## The Secret 🗝️ (Astaara Pass)
 
 A members-only tab (`lib/secret.js`, `GET /api/secret`): 90 affirmations across 9 desires (business success, beauty, love, money, luck, fame, removing the evil eye, a new job, a desired gadget), written in Neville Goddard's style, present tense and "living in the end", each topic with a scene to feel.
