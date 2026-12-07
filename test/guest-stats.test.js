@@ -25,6 +25,13 @@ test('Studio counts unique guests: sign-ins, daily actives (once each) and quest
       { total: a.guests.total, newToday: a.guests.newToday, activeToday: a.guests.activeToday, asked: a.guests.asked, questions: a.guests.questions, hitCap: a.guests.hitCap, cap: a.guests.cap },
       { total: 3, newToday: 3, activeToday: 3, asked: 2, questions: 22, hitCap: 1, cap: 20 },
     );
+    assert.equal(a.guests.online, 3); assert.equal(a.guests.minutes, 10);
+    // a guest last seen 11 minutes ago is no longer online
+    await cmd('HSET', 'an:gseen', guests[2].user.id, String(Date.now() - 11 * 60000));
+    const live = await fetch(`${base}/api/admin/guests-online`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
+    assert.equal(live.online, 2);
+    assert.equal((await fetch(`${base}/api/admin/guests-online`)).status, 401, 'only the Studio can see it');
+    assert.equal((await fetch(`${base}/api/ping`)).status, 200);
     assert.equal(a.guests.series.length, 14);
     assert.equal(a.guests.series[13].active, 3);
     assert.ok(a.kpis, 'the rest of the dashboard is still there');

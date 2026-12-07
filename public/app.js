@@ -2887,6 +2887,7 @@ async function renderAnalytics(auth) {
     </div>
     ${a.guests ? (() => { const g = a.guests; const peak = Math.max(1, ...g.series.map((d) => d.active)); return `
     <h3>Guests</h3>
+    <div class="tile live-tile"><small><i class="live-dot" aria-hidden="true"></i>Guests online now</small><b id="guestsOnline">${fmtN(g.online)}</b><span>used Astaara in the last ${g.minutes} minutes · updates every 30 seconds</span></div>
     <div class="tiles">
       <div class="tile"><small>Unique guests, all time</small><b>${fmtN(g.total)}</b><span>${fmtN(g.new7)} new in 7 days</span></div>
       <div class="tile"><small>Guests active today</small><b>${fmtN(g.activeToday)}</b><span>${fmtN(g.newToday)} new today</span></div>
@@ -2914,6 +2915,16 @@ async function renderAnalytics(auth) {
     <div class="table-wrap"><table class="dtable"><thead><tr><th>First day</th><th>Devices</th><th>D1</th><th>D7</th><th>D30</th></tr></thead>
       <tbody>${a.cohorts.map((c) => `<tr><td>${c.date}</td><td>${c.users}</td><td>${fmtP(c.d1)}</td><td>${fmtP(c.d7)}</td><td>${fmtP(c.d30)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Cohorts appear after the first full day.</td></tr>'}</tbody></table></div>
     <details><summary class="small">All events, last 7 days</summary><div class="table-wrap"><table class="dtable"><tbody>${a.events.map(([e, n]) => `<tr><td>${esc(e)}</td><td>${n}</td></tr>`).join('')}</tbody></table></div></details>`;
+  // Keep "Guests online now" live while the Studio is open.
+  clearInterval(renderAnalytics.live);
+  if (a.guests) {
+    renderAnalytics.live = setInterval(async () => {
+      const el = $('#guestsOnline');
+      if (!el || currentView !== 'studio') { clearInterval(renderAnalytics.live); return; }
+      if (document.hidden) return;
+      try { const o = await api('/api/admin/guests-online', { headers: auth }); el.textContent = fmtN(o.online); } catch { /* try again next time */ }
+    }, 30000);
+  }
   const tip = $('.dtip', box);
   $$('.db', box).forEach((g) => {
     const show = (ev) => {
@@ -2982,6 +2993,8 @@ async function boot() {
   if (META.auth?.google) {
     try { await ensureSignedIn(); } catch (e) { toast(e.message); }
     if (ME) { updatePassBadge(); if (ME.passUntil > Date.now() || (ME.guest && META.auth?.guest)) { PREMIUM = true; updatePassBadge(); } }
+    // TEMPORARY guest access: check in every 2 minutes while the app is open, for "Guests online now"
+    if (ME?.guest) setInterval(() => { if (!document.hidden) api('/api/ping').catch(() => {}); }, 120000);
   }
   if (store.get('tester')) {
     // Unlock straight away, then check the Studio sign-in is still valid (it lasts 7 days).

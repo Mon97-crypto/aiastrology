@@ -1521,3 +1521,9 @@ html { scroll-behavior: smooth; }
 .guest-bars div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
 .guest-bars i { display: block; width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; background: linear-gradient(180deg, #f3d999, #a9802f); }
 .guest-bars small { font-size: .62rem; color: var(--mist); margin-top: 3px; }
+/* Studio: live guests */
+.live-tile { margin: 0 0 10px; border-color: rgba(58, 166, 148, .55); background: linear-gradient(120deg, rgba(58, 166, 148, .14), rgba(35, 25, 66, .5)); }
+.live-tile b { font-size: 2.6rem; }
+.live-dot { display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: #5ee0c4; box-shadow: 0 0 0 0 rgba(94, 224, 196, .7); animation: liveDot 2s ease-out infinite; vertical-align: 1px; }
+@keyframes liveDot { 70% { box-shadow: 0 0 0 8px rgba(94, 224, 196, 0); } 100% { box-shadow: 0 0 0 0 rgba(94, 224, 196, 0); } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }

@@ -821,6 +821,11 @@ app.post('/api/e', async (req, res) => {
   }
   res.status(204).end();
 });
+// A guest's app checks in every couple of minutes while open (the middleware records it).
+app.get('/api/ping', (_req, res) => res.json({ ok: true }));
+// Live "guests online now" for the Studio tile.
+app.get('/api/admin/guests-online', requireAdmin, async (_req, res) => res.json(await analytics.guestsOnline()));
+
 app.get('/api/admin/analytics', requireAdmin, async (_req, res) => {
   const [report, guests] = await Promise.all([analytics.report(), analytics.guestReport(GUEST_QUESTIONS).catch(() => null)]);
   res.json({ ...report, guests });
