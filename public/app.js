@@ -2452,7 +2452,7 @@ function showUpiWaiting(dlg, order) {
       $('#upiState').innerHTML = 'We could not confirm it automatically yet, so it is being checked by hand. <b>Your pass will unlock by itself</b> the next time you open Astaara once it is confirmed (usually within a few hours).';
       return;
     }
-    if (st === 'FAILED' || st === 'CANCELLED') { $('#upiState').innerHTML = '<span class="error">This payment was not confirmed. If money left your account, write to us with your UPI reference number.</span>'; store.set('upiPending', null); return; }
+    if (st === 'FAILED' || st === 'CANCELLED') { $('#upiState').innerHTML = '<span class="error">This payment was not confirmed. If money left your account, message us on Instagram with your UPI reference number.</span>'; store.set('upiPending', null); return; }
     setTimeout(tick, 5000);
   };
   setTimeout(tick, 4000);

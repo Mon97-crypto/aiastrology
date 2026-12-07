@@ -26,6 +26,30 @@
     {
       "source": "/rashifal-2027/:sign",
       "destination": "/api/index"
+    },
+    {
+      "source": "/horoscope-today",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/horoscope-today/:sign",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/panchang-today",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/panchang-today/:city",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/free-kundli",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/kundli-matching",
+      "destination": "/api/index"
     }
   ],
   "functions": {

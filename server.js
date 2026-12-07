@@ -12,6 +12,7 @@ import { secretFor } from './lib/secret.js';
 import { premiumChart, premiumTeaser } from './lib/premium.js';
 import { yearForecast, yearTeaser } from './lib/year.js';
 import * as seo from './lib/seo.js';
+import * as seoPages from './lib/seo-pages.js';
 import * as translate from './lib/translate.js';
 import { securityHeaders } from './lib/security.js';
 import { encryptionOn, isSealed, seal as sealRec } from './lib/protect.js';
@@ -911,7 +912,7 @@ app.post('/api/pass/order', async (req, res) => {
 app.post('/api/pass/verify', async (req, res) => {
   const { orderId, paymentId, signature, email, contact } = req.body;
   if (!pay.verifyCheckoutSignature(String(orderId || ''), String(paymentId || ''), String(signature || ''))) {
-    return bad(res, 'Payment could not be verified. If money was debited, write to us with your payment ID.', 400);
+    return bad(res, 'Payment could not be verified. If money was debited, message us on Instagram with your payment ID.', 400);
   }
   const pass = await pay.recordPass({ orderId, paymentId, email: email || req.user?.email, contact });
   await attachPass(req.user?.id, pass);
@@ -958,7 +959,7 @@ app.post('/api/pass/restore', async (req, res) => {
     const p = pay.isLifetimePass(got.pass.expiresAt) ? { ...got.pass, expiresAt: pay.LIFETIME_UNTIL } : got.pass;
     return res.json({ token: pay.issueToken(p), expiresAt: p.expiresAt });
   }
-  if (order.status === 'FAILED' || order.status === 'CANCELLED') return bad(res, 'UroPay marked this payment as not received. If money left your account, write to us with this UPI reference number.', 404);
+  if (order.status === 'FAILED' || order.status === 'CANCELLED') return bad(res, 'UroPay marked this payment as not received. If money left your account, message us on Instagram with this UPI reference number.', 404);
   // Found, but the bank confirmation is still on its way: this phone now waits for it.
   res.json({ pending: true, status: order.status, product: order.product || 'pass', orderId: order.uroPayOrderId, claim: claimFor(order.uroPayOrderId), email });
 });
@@ -1004,6 +1005,24 @@ app.post('/api/e', async (req, res) => {
 const seoCache = (res) => res.set('Cache-Control', 'public, max-age=3600, s-maxage=86400');
 app.get('/robots.txt', (req, res) => { seoCache(res); res.type('text/plain').send(seo.robots(seo.originOf(req))); });
 app.get('/sitemap.xml', (req, res) => { seoCache(res); res.type('application/xml').send(seo.sitemap(seo.originOf(req))); });
+// Daily pages change with the sky, so they are cached for an hour at most.
+const dailyCache = (res) => res.set('Cache-Control', 'public, max-age=900, s-maxage=3600');
+app.get('/horoscope-today', (req, res) => { dailyCache(res); res.type('html').send(seoPages.horoscopeIndexPage(seo.originOf(req))); });
+app.get('/horoscope-today/:sign', (req, res) => {
+  const i = seoPages.signIndexOf(req.params.sign);
+  if (i < 0) return res.redirect(301, '/horoscope-today');
+  const canonical = seoPages.signSlug(i);
+  if (req.params.sign.toLowerCase() !== canonical) return res.redirect(301, `/horoscope-today/${canonical}`);
+  dailyCache(res); res.type('html').send(seoPages.horoscopeSignPage(i, seo.originOf(req)));
+});
+app.get('/panchang-today', (req, res) => { dailyCache(res); res.type('html').send(seoPages.panchangPage(0, seo.originOf(req), true)); });
+app.get('/panchang-today/:city', (req, res) => {
+  const i = seoPages.cityIndexOf(req.params.city);
+  if (i < 0) return res.redirect(301, '/panchang-today');
+  dailyCache(res); res.type('html').send(seoPages.panchangPage(i, seo.originOf(req)));
+});
+app.get('/free-kundli', (req, res) => { seoCache(res); res.type('html').send(seoPages.freeKundliPage(seo.originOf(req))); });
+app.get('/kundli-matching', (req, res) => { seoCache(res); res.type('html').send(seoPages.kundliMatchingPage(seo.originOf(req))); });
 app.get('/rashifal-2027', (req, res) => { seoCache(res); res.type('html').send(seo.yearIndexPage(seo.originOf(req))); });
 app.get('/rashifal-2027/:sign', (req, res) => {
   const sign = seo.signFromSlug(req.params.sign);
