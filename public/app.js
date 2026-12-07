@@ -2745,12 +2745,12 @@ async function refreshAskBalance() {
 
 // ---------- GOSSIP: Astaara as your best friend (Astaara Pass, a daily allowance of texts) ----------
 const GOSSIP_HELLO = {
-  english: (n) => `Heyyy${n ? ` ${n}` : ''} ☕ okay, I have been waiting for you. What is the tea today? Tell me anything, or send me a screenshot of a chat and I will read it with you.`,
-  hindi: (n) => `अरे${n ? ` ${n}` : ''} ☕ मैं तुम्हारा ही इंतज़ार कर रही थी। बताओ, आज क्या चल रहा है? कुछ भी बोलो, या किसी चैट का स्क्रीनशॉट भेजो, हम साथ में पढ़ेंगे।`,
-  kannada: (n) => `ಹೇ${n ? ` ${n}` : ''} ☕ ನಾನು ನಿನ್ನನ್ನೇ ಕಾಯ್ತಾ ಇದ್ದೆ. ಹೇಳು, ಇವತ್ತು ಏನು ವಿಶೇಷ? ಏನಾದ್ರೂ ಹೇಳು, ಇಲ್ಲಾ ಯಾವುದಾದ್ರೂ ಚಾಟ್ ಸ್ಕ್ರೀನ್‌ಶಾಟ್ ಕಳಿಸು, ಒಟ್ಟಿಗೆ ಓದೋಣ.`,
-  tamil: (n) => `ஹேய்${n ? ` ${n}` : ''} ☕ உனக்காகத்தான் காத்திருந்தேன். சொல்லு, இன்னைக்கு என்ன விசேஷம்? எதுவானாலும் சொல்லு, இல்லனா ஒரு சாட் ஸ்கிரீன்ஷாட் அனுப்பு, சேர்ந்து படிப்போம்.`,
+  english: (n) => `Heyyy${n ? ` ${n}` : ''} ☕ I'm Amaayra, your gossip partner. Tell me what is going on today, the fun stuff or the heavy stuff, or send me a screenshot of a chat and we will read it together.`,
+  hindi: (n) => `अरे${n ? ` ${n}` : ''} ☕ मैं अमायरा हूँ, तुम्हारी गॉसिप पार्टनर। बताओ आज क्या चल रहा है, मज़ेदार बात हो या दिल भारी हो। या किसी चैट का स्क्रीनशॉट भेजो, हम साथ में पढ़ेंगे।`,
+  kannada: (n) => `ಹೇ${n ? ` ${n}` : ''} ☕ ನಾನು ಅಮಾಯ್ರಾ, ನಿನ್ನ ಗಾಸಿಪ್ ಪಾರ್ಟ್ನರ್. ಇವತ್ತು ಏನಾಯ್ತು ಹೇಳು, ಖುಷಿ ವಿಷಯ ಆಗಲಿ ಅಥವಾ ಮನಸ್ಸು ಭಾರ ಆಗಿರಲಿ. ಇಲ್ಲಾ ಚಾಟ್ ಸ್ಕ್ರೀನ್‌ಶಾಟ್ ಕಳಿಸು, ಒಟ್ಟಿಗೆ ಓದೋಣ.`,
+  tamil: (n) => `ஹேய்${n ? ` ${n}` : ''} ☕ நான் அமாயிரா, உன் கிசுகிசு தோழி. இன்னைக்கு என்ன நடந்துச்சு சொல்லு, சந்தோஷமா இருந்தாலும் மனசு கனமா இருந்தாலும். இல்லனா ஒரு சாட் ஸ்கிரீன்ஷாட் அனுப்பு, சேர்ந்து படிப்போம்.`,
 };
-const GOSSIP_STARTERS = ['Let me tell you what happened today', 'My crush texted me and I am overthinking', 'I need to vent about someone', 'Read this chat with me'];
+const GOSSIP_STARTERS = ['Let me tell you what happened today', 'My crush texted me and I am overthinking', 'I need to talk about something heavy', 'Read this chat with me'];
 let gossipShot = null;
 let gossipState = { left: null, total: 100, resets: null };
 const gossipThread = () => store.get('gossip', []);
@@ -2759,34 +2759,34 @@ function renderGossip() {
   const view = $('#view-gossip');
   track('gossip_view', isPro() ? 'pro' : 'free');
   if (!isPro()) {
-    view.innerHTML = `<div class="hero"><p class="eyebrow">☕ Gossip · Astaara Pass</p><h1 class="shimmer">Your gossip partner</h1>
-      <p class="muted">A best friend who is up at midnight, never judges and remembers every story. Vent, overthink, celebrate, or send a chat screenshot and read it together.</p></div>
+    view.innerHTML = `<div class="hero"><p class="eyebrow">☕ Gossip · Astaara Pass</p><h1 class="shimmer">Meet Amaayra</h1>
+      <p class="muted">Your AI gossip partner. A best friend who is up at midnight, never judges and remembers your story. Vent, overthink, celebrate, talk through the heavy things, or send a chat screenshot and read it together.</p></div>
     <div class="card gs-sample" aria-hidden="true">
       <div class="qa"><div class="bubble q">he left me on read for 3 hours then sent a meme 😭</div>
       <div class="bubble a">wait. a MEME? after three hours? okay, that is not nothing, but it is not nothing good either. did he at least react to what you said before?</div>
       <div class="bubble q">he said "haha" 💀</div>
       <div class="bubble a">girl. no. we are not doing this. tell me everything from the start</div></div><div class="cr-fade"></div></div>
-    <div class="card cr-pitch"><ul class="cr-list"><li>Text with Astaara like a close friend, in English, हिंदी, ಕನ್ನಡ or தமிழ், in your own script or English letters</li><li>Share your personal stories and she remembers them in the chat</li><li>Upload a chat screenshot and get a friend's honest read</li><li>Up to ${gossipState.total} texts a day</li></ul>
+    <div class="card cr-pitch"><ul class="cr-list"><li>Text with Amaayra like a close friend, in English, हिंदी, ಕನ್ನಡ or தமிழ், in your own script or English letters</li><li>Share your personal stories, even the heavy ones, and she listens first and then helps you think it through</li><li>Upload a chat screenshot and get a friend's honest read</li><li>Up to ${gossipState.total} texts a day</li></ul>
       <button class="btn primary pw-pay" data-paywall id="gsUnlock">✦ Unlock your gossip partner with the Astaara Pass</button>
-      <p class="small muted" style="text-align:center">Astaara is an AI friend, and your chats stay on your phone.</p></div>`;
+      <p class="small muted" style="text-align:center">Amaayra is an AI friend, not a therapist or a person, and your chats stay on your phone.</p></div>`;
     $('#gsUnlock').addEventListener('click', () => track('gossip_unlock_click'));
     return;
   }
   const first = (profile?.name || '').split(' ')[0];
   const hello = (GOSSIP_HELLO[uiLang()] || GOSSIP_HELLO.english)(first);
   view.innerHTML = `
-  <div class="gs-head"><div><p class="eyebrow">☕ Gossip</p><h1>Your gossip partner</h1></div><div class="gs-count" id="gsCount" title="Texts left today"></div></div>
+  <div class="gs-head"><div><p class="eyebrow">☕ Gossip · your AI gossip partner</p><h1>Amaayra</h1></div><div class="gs-count" id="gsCount" title="Texts left today"></div></div>
   <div class="qa gs-thread" id="gsThread" aria-live="polite"></div>
   <div class="chips" id="gsChips">${GOSSIP_STARTERS.map((q) => `<button class="chip" data-gs="${esc(q)}">${esc(q)}</button>`).join('')}</div>
   <form class="gs-compose" id="gsForm">
     <div id="gsPrev"></div>
     <div class="gs-row">
       <label class="btn small shot-btn gs-attach" aria-label="Add a chat screenshot">📎<input type="file" id="gsShot" accept="image/*" hidden></label>
-      <textarea id="gsText" rows="1" maxlength="700" placeholder="Tell me everything…"></textarea>
+      <textarea id="gsText" rows="1" maxlength="700" placeholder="Tell Amaayra everything…"></textarea>
       <button class="btn primary gs-send" id="gsSend" type="submit" aria-label="Send">➤</button>
     </div>
     <p class="error" id="gsErr" hidden></p>
-    <p class="small muted gs-foot">Astaara is an AI friend. Screenshots are read once and never stored. Your chat stays on this phone. <a href="#" id="gsClear">Clear chat</a></p>
+    <p class="small muted gs-foot">Amaayra is an AI friend, not a therapist. If you are in crisis, call Tele-MANAS 14416 or 112. Screenshots are read once and never stored. Your chat stays on this phone. <a href="#" id="gsClear">Clear chat</a></p>
   </form>`;
   const thread = $('#gsThread');
   const bubble = (m) => `<div class="bubble ${m.r === 'me' ? 'q' : 'a'}">${m.shot ? '<span class="gs-shot">📎 chat screenshot</span>' : ''}${esc(m.t)}</div>`;

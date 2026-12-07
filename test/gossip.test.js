@@ -44,7 +44,8 @@ test('the gossip partner is Pass-only, cheap, friendly, and capped per day', asy
     assert.ok(sent.messages.length <= 9, 'only the last 8 turns are sent');
     assert.equal(sent.messages[0].role, 'user', 'a leading friend message is dropped');
     assert.equal(sent.messages.at(-1).content, 'my crush finally texted me');
-    assert.match(sent.system, /gossip partner/); assert.match(sent.system, /Hindi, in Devanagari/);
+    assert.match(sent.system, /Amaayra/); assert.match(sent.system, /gossip partner/);
+    assert.match(sent.system, /Tele-MANAS 14416/); assert.match(sent.system, /181/); assert.match(sent.system, /never graphic/); assert.match(sent.system, /Hindi, in Devanagari/);
 
     const r2 = await post({ text: 'see this chat', image: PNG }, h);
     assert.equal(r2.status, 200);
