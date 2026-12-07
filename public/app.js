@@ -2731,7 +2731,7 @@ async function refreshAskBalance() {
   const el = $('#askPill'); if (el) el.innerHTML = askPill();
 }
 
-// ---------- GOSSIP: Astaara as your best friend (Astaara Pass, a monthly allowance of texts) ----------
+// ---------- GOSSIP: Astaara as your best friend (Astaara Pass, a daily allowance of texts) ----------
 const GOSSIP_HELLO = {
   english: (n) => `Heyyy${n ? ` ${n}` : ''} ☕ okay, I have been waiting for you. What is the tea today? Tell me anything, or send me a screenshot of a chat and I will read it with you.`,
   hindi: (n) => `अरे${n ? ` ${n}` : ''} ☕ मैं तुम्हारा ही इंतज़ार कर रही थी। बताओ, आज क्या चल रहा है? कुछ भी बोलो, या किसी चैट का स्क्रीनशॉट भेजो, हम साथ में पढ़ेंगे।`,
@@ -2754,7 +2754,7 @@ function renderGossip() {
       <div class="bubble a">wait. a MEME? after three hours? okay, that is not nothing, but it is not nothing good either. did he at least react to what you said before?</div>
       <div class="bubble q">he said "haha" 💀</div>
       <div class="bubble a">girl. no. we are not doing this. tell me everything from the start</div></div><div class="cr-fade"></div></div>
-    <div class="card cr-pitch"><ul class="cr-list"><li>Text with Astaara like a close friend, in English, हिंदी, ಕನ್ನಡ or தமிழ், in your own script or English letters</li><li>Share your personal stories and she remembers them in the chat</li><li>Upload a chat screenshot and get a friend's honest read</li><li>Up to ${gossipState.total} texts a month</li></ul>
+    <div class="card cr-pitch"><ul class="cr-list"><li>Text with Astaara like a close friend, in English, हिंदी, ಕನ್ನಡ or தமிழ், in your own script or English letters</li><li>Share your personal stories and she remembers them in the chat</li><li>Upload a chat screenshot and get a friend's honest read</li><li>Up to ${gossipState.total} texts a day</li></ul>
       <button class="btn primary pw-pay" data-paywall id="gsUnlock">✦ Unlock your gossip partner with the Astaara Pass</button>
       <p class="small muted" style="text-align:center">Astaara is an AI friend, and your chats stay on your phone.</p></div>`;
     $('#gsUnlock').addEventListener('click', () => track('gossip_unlock_click'));
@@ -2763,7 +2763,7 @@ function renderGossip() {
   const first = (profile?.name || '').split(' ')[0];
   const hello = (GOSSIP_HELLO[uiLang()] || GOSSIP_HELLO.english)(first);
   view.innerHTML = `
-  <div class="gs-head"><div><p class="eyebrow">☕ Gossip</p><h1>Your gossip partner</h1></div><div class="gs-count" id="gsCount" title="Texts left this month"></div></div>
+  <div class="gs-head"><div><p class="eyebrow">☕ Gossip</p><h1>Your gossip partner</h1></div><div class="gs-count" id="gsCount" title="Texts left today"></div></div>
   <div class="qa gs-thread" id="gsThread" aria-live="polite"></div>
   <div class="chips" id="gsChips">${GOSSIP_STARTERS.map((q) => `<button class="chip" data-gs="${esc(q)}">${esc(q)}</button>`).join('')}</div>
   <form class="gs-compose" id="gsForm">
@@ -2783,7 +2783,7 @@ function renderGossip() {
     thread.innerHTML = `<div class="bubble a">${esc(hello)}</div>${msgs.map(bubble).join('')}`;
     $('#gsChips').hidden = msgs.length > 0;
   };
-  const counter = () => { $('#gsCount').innerHTML = gossipState.left == null ? '' : `<b>${gossipState.left}</b><small>texts left</small>`; };
+  const counter = () => { $('#gsCount').innerHTML = gossipState.left == null ? '' : `<b>${gossipState.left}</b><small>texts left today</small>`; };
   const bottom = () => requestAnimationFrame(() => $('#gsForm').scrollIntoView({ block: 'end', behavior: 'smooth' }));
   draw(); counter();
   api('/api/gossip/status').then((st) => { gossipState = st; counter(); }).catch(() => {});
@@ -2805,7 +2805,7 @@ function renderGossip() {
     const text = $('#gsText').value.trim();
     if (!text && !gossipShot) return;
     const shot = gossipShot;
-    const history = gossipThread().slice(-14).map((m) => ({ r: m.r, t: m.t }));
+    const history = gossipThread().slice(-8).map((m) => ({ r: m.r, t: m.t }));
     const mine = { r: 'me', t: text || 'Here is a chat, what do you think?', shot: Boolean(shot) };
     store.set('gossip', [...gossipThread(), mine].slice(-80));
     draw(); thread.insertAdjacentHTML('beforeend', '<div class="bubble a gs-typing" id="gsTyping"><i></i><i></i><i></i></div>');

@@ -23,7 +23,7 @@ const pay = await import('../lib/payments.js');
 test.after(() => { claude.close(); claude.closeAllConnections?.(); });
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
-test('the gossip partner is Pass-only, cheap, friendly, and capped per month', async () => {
+test('the gossip partner is Pass-only, cheap, friendly, and capped per day', async () => {
   const server = app.listen(0); const base = `http://localhost:${server.address().port}`;
   const post = (body, headers = {}) => fetch(`${base}/api/gossip`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, data: await r.json() }));
   try {
@@ -39,6 +39,8 @@ test('the gossip partner is Pass-only, cheap, friendly, and capped per month', a
     const sent = calls.at(-1);
     assert.equal(sent.model, 'claude-haiku-5-5', 'cheapest model');
     assert.ok(sent.max_tokens <= 400);
+    assert.deepEqual(sent.thinking, { type: 'disabled' }, 'no thinking tokens for short friend texts');
+    assert.ok(sent.messages.length <= 9, 'only the last 8 turns are sent');
     assert.equal(sent.messages[0].role, 'user', 'a leading friend message is dropped');
     assert.equal(sent.messages.at(-1).content, 'my crush finally texted me');
     assert.match(sent.system, /gossip partner/); assert.match(sent.system, /Hindi, in Devanagari/);
@@ -52,6 +54,6 @@ test('the gossip partner is Pass-only, cheap, friendly, and capped per month', a
     assert.equal(st.left, 1);
     assert.equal((await post({ text: 'last one' }, h)).data.left, 0);
     const over = await post({ text: 'one more' }, h);
-    assert.equal(over.status, 429); assert.match(over.data.error, /refresh on/);
+    assert.equal(over.status, 429); assert.match(over.data.error, /for today/);
   } finally { server.close(); server.closeAllConnections?.(); }
 });

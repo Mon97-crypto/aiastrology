@@ -634,28 +634,28 @@ app.post('/api/people/:id/ask', async (req, res) => {
 });
 
 // Gossip partner (Astaara Pass only): a friend to text with, on the cheapest model. Each person gets
-// GOSSIP_TEXTS texts a month (default 100), counted per account (or Pass) in hash "gossip:<month>".
-const GOSSIP_TEXTS = Number(process.env.GOSSIP_TEXTS || 100);
-const gossipMonth = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 7);
+// GOSSIP_TEXTS texts a day (default 200, India time), counted per account (or Pass) in hash "gossip:<day>".
+const GOSSIP_TEXTS = Number(process.env.GOSSIP_TEXTS || 200);
+const gossipDay = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
 const gossipWho = (req) => {
   if (isTester(req)) return 'tester';
   if (req.user) return `u_${req.user.id}`;
   const t = pay.verifyToken(req.get('x-astaara-pass'));
   return t ? `p_${t.id}` : null;
 };
-const gossipUsed = async (who) => Number(await kvCmd('HGET', `gossip:${gossipMonth()}`, who)) || 0;
-const gossipGiveBack = (who) => (who === 'tester' ? null : kvCmd('HINCRBY', `gossip:${gossipMonth()}`, who, -1));
+const gossipUsed = async (who) => Number(await kvCmd('HGET', `gossip:${gossipDay()}`, who)) || 0;
+const gossipGiveBack = (who) => (who === 'tester' ? null : kvCmd('HINCRBY', `gossip:${gossipDay()}`, who, -1));
 async function gossipTake(who) {
   if (who === 'tester') return true;
-  const key = `gossip:${gossipMonth()}`;
+  const key = `gossip:${gossipDay()}`;
   const n = Number(await kvCmd('HINCRBY', key, who, 1));
-  if (n === 1) await kvCmd('EXPIRE', key, 70 * 86400);
+  if (n === 1) await kvCmd('EXPIRE', key, 3 * 86400);
   if (n <= GOSSIP_TEXTS) return true;
   await kvCmd('HINCRBY', key, who, -1);
   return false;
 }
 const gossipLeft = async (who) => (who === 'tester' ? GOSSIP_TEXTS : Math.max(0, GOSSIP_TEXTS - (who ? await gossipUsed(who) : 0)));
-const gossipNextReset = () => { const d = new Date(Date.now() + 330 * 60000); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toISOString().slice(0, 10); };
+const gossipNextReset = () => new Date(Date.now() + 330 * 60000 + 86400000).toISOString().slice(0, 10);
 app.get('/api/gossip/status', async (req, res) => {
   res.json({ premium: isPremium(req), left: isPremium(req) ? await gossipLeft(gossipWho(req)) : 0, total: GOSSIP_TEXTS, resets: gossipNextReset() });
 });
@@ -674,9 +674,9 @@ app.post('/api/gossip', async (req, res) => {
   // Guests are counted by their guest id; a Pass without an account by its pass id.
   const who = gossipWho(req) || (req.user ? `u_${req.user.id}` : null) || `d_${String(req.body.deviceId || req.ip).slice(0, 40)}`;
   if (!(await gossipTake(who))) {
-    return res.status(429).json({ error: `You have used your ${GOSSIP_TEXTS} texts for this month. They refresh on ${gossipNextReset()}.`, left: 0, total: GOSSIP_TEXTS, resets: gossipNextReset() });
+    return res.status(429).json({ error: `You have used your ${GOSSIP_TEXTS} texts for today. They refresh at midnight, India time.`, left: 0, total: GOSSIP_TEXTS, resets: gossipNextReset() });
   }
-  const history = (Array.isArray(req.body.history) ? req.body.history : []).slice(-14)
+  const history = (Array.isArray(req.body.history) ? req.body.history : []).slice(-8)
     .map((h) => ({ r: h?.r === 'me' ? 'me' : 'her', t: String(h?.t || '').slice(0, 600) })).filter((h) => h.t);
   try {
     const reply = await gossipChat(text, { history, image, lang: LANGS.includes(req.body.lang) ? req.body.lang : 'english', name: String(req.body.name || '').slice(0, 40), about: await aboutOf(req) });
