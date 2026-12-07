@@ -465,6 +465,8 @@ app.put('/api/me/profile', async (req, res) => {
   if (!req.user) return bad(res, 'Please sign in again.', 401);
   const { profile, error } = accounts.cleanProfile(req.body?.profile);
   if (error) return bad(res, error);
+  // TEMPORARY guest access: guests must give their time of birth too
+  if (req.user.guest && !profile.birth.timeKnown) return bad(res, 'Add your time of birth. If you are not sure, your best guess is fine.');
   const user = { ...req.user, profile, persona: profile.persona };
   await accounts.saveUser(user);
   res.json({ user: accounts.publicUser(user) });

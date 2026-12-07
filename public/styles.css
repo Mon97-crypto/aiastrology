@@ -1500,3 +1500,19 @@ html { scroll-behavior: smooth; }
 .guest-or::before, .guest-or::after { content: ''; flex: 1; height: 1px; background: rgba(230, 184, 92, .3); }
 .guest-btn { width: min(320px, 100%); }
 .guest-note { margin: 8px 0 0; }
+/* TEMPORARY guest access: the welcome reveal */
+.gw { text-align: center; padding: 8px 4px 4px; }
+.gw .medal { margin: 0 auto 4px; width: 150px; height: 150px; }
+.gw-orb { width: 90px; height: 90px; margin: 30px auto 14px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f6e7bb, #e6b85c 35%, #8a6526 70%, #231942 92%); animation: gwPulse 1.4s ease-in-out infinite; }
+@keyframes gwPulse { 50% { transform: scale(1.08); box-shadow: 0 0 40px rgba(230, 184, 92, .5); } }
+.gw-k { margin: 0; color: var(--gold); font: 600 1rem var(--sans); }
+.gw-h { margin: 6px 0 4px; font-size: 2rem; line-height: 1.1; color: var(--ivory); }
+.gw-born { margin: 0 0 16px; color: var(--mist); }
+.gw-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 14px; }
+.gw-facts div { padding: 12px 8px; border-top: 1px solid rgba(230, 184, 92, .4); }
+.gw-facts dt { color: var(--mist); font-size: .82rem; }
+.gw-facts dd { margin: 4px 0 0; font: 400 1.2rem var(--serif); color: var(--gold-light); }
+.gw-yogas { margin: 4px 0 18px; line-height: 1.55; color: var(--ivory); }
+.gw-go { display: grid; gap: 10px; }
+.gw-go .btn { width: 100%; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .gw-orb { animation: none; } }

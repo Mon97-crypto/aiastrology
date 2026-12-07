@@ -1336,7 +1336,52 @@ async function ensureSignedIn() {
   }
   if (!ME) await showLogin();
   if (ME.profile) { profile = ME.profile; store.set('profile', profile); }
-  else await runWizard();
+  else { await runWizard(); if (ME.guest) await guestWelcome(); }
+}
+
+/**
+ * TEMPORARY guest access: the first moment after set-up, built from the guest's own chart.
+ * Shows their rising sign, Moon, birth star, soul planet, yogas and 2027 word, then leads in.
+ */
+async function guestWelcome() {
+  const dlg = $('#paywall');
+  const name = esc(String(profile?.name || 'friend').split(' ')[0]);
+  dlg.innerHTML = `<div class="gw"><div class="gw-orb"></div><p class="gw-k">Reading your sky, ${name}…</p></div>`;
+  if (!dlg.open) dlg.showModal();
+  let c = null; let pk = null; let yr = null;
+  try {
+    c = await api('/api/chart', { method: 'POST', body: profile.birth });
+    [pk, yr] = await Promise.all([
+      api('/api/chart/premium', { method: 'POST', body: profile.birth }).catch(() => null),
+      api(`/api/year/${c.moonSign.index}`).catch(() => null),
+    ]);
+  } catch { dlg.close(); return; }
+  const yogas = (pk?.yogas || []).filter((y) => y.kind !== 'challenge');
+  const rare = yogas.filter((y) => y.rare);
+  const born = new Date(`${profile.birth.date}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  dlg.innerHTML = `<div class="gw">
+    ${pk?.soul ? medallion(PLANET_GLYPH[pk.soul.planet], pk.soul.planet) : ''}
+    <p class="gw-k">Welcome, ${name}</p>
+    <h2 class="gw-h">${c.lagna ? `${esc(c.lagna.rashi)} rising, ` : ''}${esc(c.moonSign.name)} Moon</h2>
+    <p class="gw-born">Born ${born} at ${esc(profile.birth.time)}${profile.birth.cityName ? `, ${esc(profile.birth.cityName)}` : ''}</p>
+    <dl class="gw-facts">
+      <div><dt>Birth star</dt><dd>${esc(c.nakshatra.name)}</dd></div>
+      <div><dt>Vedic Sun</dt><dd>${esc(c.sunSign.name)}</dd></div>
+      ${pk?.soul ? `<div><dt>Soul planet</dt><dd>${esc(pk.soul.planet)}</dd></div>` : ''}
+      ${yr?.word ? `<div><dt>Your 2027</dt><dd>${esc(yr.word)}</dd></div>` : ''}
+    </dl>
+    ${yogas.length ? `<p class="gw-yogas">You were born with ${yogas.length} yoga${yogas.length === 1 ? '' : 's'}${rare.length ? `, including the rare ${esc(rare[0].name)}` : `, including ${esc(yogas[0].name)}`}.</p>` : ''}
+    <div class="gw-go">
+      <a class="btn primary" href="#kundli" data-gw>See my full chart</a>
+      <a class="btn" href="#year?sign=${c.moonSign.index}" data-gw>My 2027</a>
+      <button class="btn small" data-gw>Start my day</button>
+    </div>
+  </div>`;
+  track('onboard_done', 'guest_welcome');
+  await new Promise((resolve) => {
+    $$('[data-gw]', dlg).forEach((b) => { b.addEventListener('click', () => { dlg.close(); resolve(); }); });
+    dlg.addEventListener('close', resolve, { once: true });
+  });
 }
 
 // ---- the set-up wizard ----
@@ -1345,9 +1390,10 @@ const cityTz = (city) => ({ Dubai: 240, London: 0, 'New York': -300, Singapore: 
 function runWizard(start = {}) {
   return new Promise((resolve) => {
     const dlg = $('#wizard');
-    const p = { name: ME?.googleName?.split(' ')[0] || '', gender: '', lang: 'english', focus: [], persona: ME?.persona || 'astaara', ...(ME?.profile || {}), ...start };
+    const p = { name: ME?.guest ? '' : ME?.googleName?.split(' ')[0] || '', gender: '', lang: 'english', focus: [], persona: ME?.persona || 'astaara', ...(ME?.profile || {}), ...start };
     const cities = META.cities.map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('');
     let step = 0;
+    const guest = Boolean(ME?.guest); // guests must give name, date and time of birth
     const steps = [
       () => `<h2>Let's set up your chart</h2><p class="muted">A few details so every reading is yours.</p>
         <label>Your first name<input name="name" maxlength="40" value="${esc(p.name)}" autocomplete="given-name"></label>
@@ -1355,8 +1401,9 @@ function runWizard(start = {}) {
         <label>Reading language<select name="lang">${[['english', 'English'], ['hinglish', 'Hinglish'], ['hindi', 'हिंदी']].map(([v, l]) => `<option value="${v}" ${p.lang === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`,
       () => `<h2>When and where were you born?</h2><p class="muted">Your exact birth time makes timing and People readings much sharper.</p>
         <label>Date of birth<input type="date" name="date" min="1900-01-01" max="2030-12-31" value="${esc(p.birth?.date || '')}"></label>
-        <div class="row"><label class="grow">Time of birth<input type="time" name="time" value="${esc(p.birth?.timeKnown === false ? '' : p.birth?.time || '')}"></label>
-          <label class="check"><input type="checkbox" name="timeUnknown" ${p.birth?.timeKnown === false ? 'checked' : ''}> Don't know</label></div>
+        ${guest ? `<label>Time of birth <small class="muted">(your rising sign depends on it; your best guess is fine)</small><input type="time" name="time" required value="${esc(p.birth?.timeKnown === false ? '' : p.birth?.time || '')}"></label>`
+    : `<div class="row"><label class="grow">Time of birth<input type="time" name="time" value="${esc(p.birth?.timeKnown === false ? '' : p.birth?.time || '')}"></label>
+          <label class="check"><input type="checkbox" name="timeUnknown" ${p.birth?.timeKnown === false ? 'checked' : ''}> Don't know</label></div>`}
         <label>Place of birth<select name="birthCity">${cities}</select></label>`,
       () => `<h2>Your life right now</h2><p class="muted">This shapes what Astaara looks for in your chart.</p>
         <label>Where you live now<select name="city">${cities}</select></label>
@@ -1371,7 +1418,7 @@ function runWizard(start = {}) {
       if (step === 0) Object.assign(p, { name: f.elements.name.value.trim(), gender: f.elements.gender.value, lang: f.elements.lang.value });
       if (step === 1) {
         const c = META.cities[f.elements.birthCity.value];
-        const unknown = f.elements.timeUnknown.checked || !f.elements.time.value;
+        const unknown = !f.elements.time.value || Boolean(f.elements.timeUnknown?.checked);
         p.birth = { date: f.elements.date.value, time: unknown ? '12:00' : f.elements.time.value, timeKnown: !unknown, lat: c.lat, lon: c.lon, tz: cityTz(c), cityIndex: Number(f.elements.birthCity.value), cityName: c.name };
       }
       if (step === 2) {
@@ -1380,7 +1427,9 @@ function runWizard(start = {}) {
       }
       if (step === 3) p.persona = f.querySelector('input[name="persona"]:checked')?.value || 'astaara';
     };
-    const check = () => (step === 0 && !p.name ? 'Tell us your first name.' : step === 1 && !p.birth?.date ? 'Add your date of birth.' : null);
+    const check = () => (step === 0 && !p.name ? 'Tell us your first name.'
+      : step === 1 && !p.birth?.date ? 'Add your date of birth.'
+        : step === 1 && guest && !p.birth?.timeKnown ? 'Add your time of birth. If you are not sure, your best guess is fine.' : null);
     const draw = () => {
       dlg.innerHTML = `<form id="wzForm" class="wizard" novalidate>
         <div class="wz-dots">${steps.map((_, i) => `<i class="${i <= step ? 'on' : ''}"></i>`).join('')}</div>
