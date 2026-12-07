@@ -3264,9 +3264,27 @@ async function chooseLang(id) {
   location.reload();
 }
 
+// Laptop top bar: tell the CSS how much room the menu has between the logo and the buttons.
+function fitTopbar() {
+  const root = document.documentElement.style;
+  const brand = $('.brand'); const right = $('.topbar-right');
+  if (!brand || !right) return;
+  const apply = () => {
+    if (innerWidth < 1024) { root.removeProperty('--tb-left'); root.removeProperty('--tb-right'); return; }
+    root.setProperty('--tb-left', `${Math.ceil(brand.getBoundingClientRect().right + 20)}px`);
+    root.setProperty('--tb-right', `${Math.ceil(innerWidth - right.getBoundingClientRect().left + 20)}px`);
+  };
+  new ResizeObserver(apply).observe(brand);
+  new ResizeObserver(apply).observe(right);
+  addEventListener('resize', apply);
+  document.fonts?.ready.then(apply);
+  apply();
+}
+
 async function boot() {
   initI18n();
   mountLangPicker();
+  fitTopbar();
   initCosmos();
   initLux();
   $('.portal')?.insertAdjacentHTML('beforeend', ornaments());

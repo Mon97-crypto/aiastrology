@@ -1535,7 +1535,7 @@ html { scroll-behavior: smooth; }
 :root[data-ui-lang="tamil"] h1, :root[data-ui-lang="kannada"] h1 { font-size: 1.75rem; line-height: 1.3; }
 :root[data-ui-lang="tamil"] h2, :root[data-ui-lang="kannada"] h2 { font-size: 1.25rem; line-height: 1.35; }
 :root[data-ui-lang="tamil"] main, :root[data-ui-lang="kannada"] main { overflow-wrap: anywhere; }
-:root[data-ui-lang="tamil"] .tabbar a, :root[data-ui-lang="kannada"] .tabbar a { font-size: .68rem; line-height: 1.15; text-align: center; }
+@media (max-width: 1023px) { :root[data-ui-lang="tamil"] .tabbar a, :root[data-ui-lang="kannada"] .tabbar a { font-size: .68rem; line-height: 1.15; text-align: center; } }
 
 .lang-pick { position: relative; }
 .lang-btn {
@@ -1692,3 +1692,29 @@ html { scroll-behavior: smooth; }
 .gs-sample .bubble { filter: blur(1.2px); }
 .gs-sample { position: relative; overflow: hidden; }
 @media (min-width: 1024px) { .gs-compose { bottom: 16px; } }
+
+/* ---------- Laptop top bar: the menu fits the space between the logo and the buttons ----------
+   app.js measures both sides (--tb-left / --tb-right), so a Tester pill, a longer Pass button or a
+   wider language never pushes into the menu. When space is tight, only the open tab keeps its label. */
+@media (min-width: 1024px) {
+  .tabbar {
+    left: var(--tb-left, 240px); right: var(--tb-right, 440px); transform: none; width: auto;
+    justify-content: center; overflow: hidden; container-type: inline-size; container-name: nav;
+  }
+  .tabbar a { flex: none; white-space: nowrap; }
+  .topbar { gap: 16px; }
+  .brand, .topbar-right { flex: none; }
+}
+@container nav (max-width: 660px) { .tabbar a:not(.active) { font-size: 0 !important; gap: 0; padding: 9px 12px; } }
+@container nav (max-width: 380px) { .tabbar a.active { font-size: 0 !important; gap: 0; padding: 9px 12px; } }
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .brand-deva { display: none; }
+  .gossip-btn { width: 38px; padding: 0; justify-content: center; }
+  .gossip-btn b { display: none; }
+  .pass-btn { padding: 6px 11px; font-size: .78rem; }
+  .topbar { padding-left: 20px; padding-right: 20px; }
+}
+/* Tamil and Kannada menu labels are wider, so they fold to icons sooner. */
+@container nav (max-width: 840px) {
+  :root[data-ui-lang="tamil"] .tabbar a:not(.active), :root[data-ui-lang="kannada"] .tabbar a:not(.active) { font-size: 0 !important; gap: 0; padding: 9px 12px; }
+}
