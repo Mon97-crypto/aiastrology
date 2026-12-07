@@ -148,7 +148,7 @@ function isTester(req) {
 }
 /** True when the paywall is off, the request carries a valid Astaara Pass, or it is the owner testing. */
 function isPremium(req) {
-  return !pay.paywallEnabled() || isTester(req) || (Boolean(req.user?.guest) && accounts.guestEnabled()) || Boolean(pay.verifyToken(req.get('x-astaara-pass'))) || (req.user?.passUntil || 0) > Date.now();
+  return !pay.paywallEnabled() || isTester(req) || (Boolean(req.user?.guest) && accounts.guestEnabled()) || Boolean(pay.verifyToken(req.get('x-astaara-pass'))) || (req.user?.passUntil || 0) > 0; // any pass ever bought is lifetime
 }
 /** Signed-in users keep their question credits on the account; others on a device wallet. */
 const personaOf = (req) => req.user?.profile?.persona || (accounts.PERSONAS.includes(req.body?.persona) ? req.body.persona : 'astaara');
@@ -177,7 +177,7 @@ app.get('/api/meta', (_req, res) => {
   res.json({
     aiEnabled: aiEnabled(),
     auth: { google: accounts.loginEnabled() ? accounts.googleClientId() : null, guest: accounts.guestEnabled() },
-    pass: { enabled: pay.paywallEnabled(), price: pay.PRICE_PAISE / 100, days: pay.PASS_DAYS, provider: pay.provider() },
+    pass: { enabled: pay.paywallEnabled(), price: pay.PRICE_PAISE / 100, lifetime: true, provider: pay.provider() },
     ask: { packs: aiEnabled() && pay.provider() === 'uropay' && pay.paywallEnabled(), packPrice: credits.PACK_PRICE_PAISE / 100, packSize: credits.PACK_SIZE, freeQuestions: credits.FREE_QUESTIONS },
     people: { freeLimit: people.MAX_FREE_PEOPLE, relations: people.RELATIONS },
     push: { enabled: notify.pushEnabled(), key: notify.pushEnabled() ? notify.publicKey() : null },
@@ -903,7 +903,7 @@ if (!process.env.VERCEL) {
     console.log(`   Studio: ${ADMIN_PASSWORD ? 'enabled at /#studio' : 'disabled (set ADMIN_PASSWORD to enable)'}`);
     notify.startScheduler();
     console.log(`   Friend notifications: ${notify.pushEnabled() ? `on (${(await notify.stats()).subscribers} subscribed)` : 'off (PUSH=off)'}`);
-    console.log(`   Astaara Pass paywall: ${pay.paywallEnabled() ? `on (₹${pay.PRICE_PAISE / 100} / ${pay.PASS_DAYS} days)` : 'off: everything unlocked (set RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET)'}`);
+    console.log(`   Astaara Pass paywall: ${pay.paywallEnabled() ? `on (₹${pay.PRICE_PAISE / 100} once, lifetime)` : 'off: everything unlocked (set RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET)'}`);
   });
   process.once('SIGTERM', () => { flushLocal(); process.exit(0); });
   process.once('SIGINT', () => { flushLocal(); process.exit(0); });
