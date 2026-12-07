@@ -1286,14 +1286,24 @@ function showLogin() {
           <div class="btn-row" style="justify-content:center">${isAndroid() ? `<a class="btn primary" href="intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(location.origin)};end">Open in Chrome</a>` : ''}<button class="btn" id="loginCopy">Copy link</button></div>
           ${isAndroid() ? '' : '<p class="small muted">Tap ••• at the top → “Open in external browser”.</p>'}`
         : '<div id="gBtn" class="g-btn"></div>'}
+        ${META.auth?.guest ? '<div class="guest-or"><span>or</span></div><button class="btn guest-btn" id="guestBtn">Continue as guest</button><p class="small muted guest-note">No sign-in needed. Everything is unlocked for now.</p>' : ''}
         <p class="error" id="loginErr" hidden></p>
         <p class="small muted login-legal">By continuing you agree to our <a href="/legal.html#terms" target="_blank">Terms</a> and <a href="/legal.html#privacy" target="_blank">Privacy Policy</a>. We only use your name and email from Google.</p>
       </div>`;
     if (!dlg.open) dlg.showModal();
     dlg.addEventListener('cancel', (e) => e.preventDefault());
     $('#loginCopy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(location.origin); toast('Link copied — paste it in Chrome or Safari'); } catch { toast(location.origin); } });
-    if (inApp) return;
     const err = (m) => { $('#loginErr').textContent = m; $('#loginErr').hidden = false; };
+    // TEMPORARY: guest access
+    $('#guestBtn')?.addEventListener('click', async () => {
+      const gb = $('#guestBtn'); gb.disabled = true; gb.textContent = 'Opening Astaara…';
+      try {
+        const r = await api('/api/auth/guest', { method: 'POST', body: {} });
+        store.set('session', r.session); ME = r.user; PREMIUM = true;
+        track('login', 'guest'); dlg.close(); resolve();
+      } catch (e) { err(e.message); gb.disabled = false; gb.textContent = 'Continue as guest'; }
+    });
+    if (inApp) return;
     loadGoogle().then(() => {
       google.accounts.id.initialize({
         client_id: META.auth.google, ux_mode: 'popup', auto_select: true, itp_support: true,
@@ -1408,7 +1418,7 @@ function openAccount() {
   const dlg = $('#paywall');
   const info = PERSONA_INFO[ME.persona] || PERSONA_INFO.astaara;
   dlg.innerHTML = `
-    <div class="acct-head">${ME.picture ? `<img src="${esc(ME.picture)}" alt="" width="56" height="56" referrerpolicy="no-referrer">` : ''}<div><h2>${esc(profile?.name || ME.googleName || 'You')}</h2><p class="small muted">${esc(ME.email)}</p></div></div>
+    <div class="acct-head">${ME.picture ? `<img src="${esc(ME.picture)}" alt="" width="56" height="56" referrerpolicy="no-referrer">` : ''}<div><h2>${esc(profile?.name || ME.googleName || 'You')}</h2><p class="small muted">${ME.guest ? 'Guest account · everything unlocked' : esc(ME.email)}</p></div></div>
     ${ME.passUntil && ME.passUntil > Date.now() ? `<p class="pill gold">✦ Astaara Pass until ${fmtDate(ME.passUntil)}</p>` : ''}
     <h3>Your astrologer</h3>
     <div class="persona-grid compact">${Object.entries(PERSONA_INFO).map(([k, v]) => `<button class="persona-card ${k === ME.persona ? 'on' : ''}" data-persona="${k}"><span class="pc-icon">${v.icon}</span><span><b>${v.name}</b></span></button>`).join('')}</div>
@@ -2911,7 +2921,7 @@ async function boot() {
   await gate;
   if (META.auth?.google) {
     try { await ensureSignedIn(); } catch (e) { toast(e.message); }
-    if (ME) { updatePassBadge(); if (ME.passUntil > Date.now()) { PREMIUM = true; updatePassBadge(); } }
+    if (ME) { updatePassBadge(); if (ME.passUntil > Date.now() || (ME.guest && META.auth?.guest)) { PREMIUM = true; updatePassBadge(); } }
   }
   if (store.get('tester')) {
     // Unlock straight away, then check the Studio sign-in is still valid (it lasts 7 days).

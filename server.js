@@ -146,7 +146,7 @@ function isTester(req) {
 }
 /** True when the paywall is off, the request carries a valid Astaara Pass, or it is the owner testing. */
 function isPremium(req) {
-  return !pay.paywallEnabled() || isTester(req) || Boolean(pay.verifyToken(req.get('x-astaara-pass'))) || (req.user?.passUntil || 0) > Date.now();
+  return !pay.paywallEnabled() || isTester(req) || (Boolean(req.user?.guest) && accounts.guestEnabled()) || Boolean(pay.verifyToken(req.get('x-astaara-pass'))) || (req.user?.passUntil || 0) > Date.now();
 }
 /** Signed-in users keep their question credits on the account; others on a device wallet. */
 const personaOf = (req) => req.user?.profile?.persona || (accounts.PERSONAS.includes(req.body?.persona) ? req.body.persona : 'astaara');
@@ -174,7 +174,7 @@ function localDateStr(now, tz) {
 app.get('/api/meta', (_req, res) => {
   res.json({
     aiEnabled: aiEnabled(),
-    auth: { google: accounts.loginEnabled() ? accounts.googleClientId() : null },
+    auth: { google: accounts.loginEnabled() ? accounts.googleClientId() : null, guest: accounts.guestEnabled() },
     pass: { enabled: pay.paywallEnabled(), price: pay.PRICE_PAISE / 100, days: pay.PASS_DAYS, provider: pay.provider() },
     ask: { packs: aiEnabled() && pay.provider() === 'uropay' && pay.paywallEnabled(), packPrice: credits.PACK_PRICE_PAISE / 100, packSize: credits.PACK_SIZE, freeQuestions: credits.FREE_QUESTIONS },
     people: { freeLimit: people.MAX_FREE_PEOPLE, relations: people.RELATIONS },
@@ -428,6 +428,14 @@ async function attachPass(userId, pass) {
   const user = userId && await accounts.getUser(userId);
   if (user && pass) await accounts.saveUser({ ...user, passUntil: Math.max(user.passUntil || 0, pass.expiresAt) });
 }
+
+// TEMPORARY: guest access, everything unlocked, no Google. Off with GUEST_ACCESS=off.
+app.post('/api/auth/guest', async (req, res) => {
+  if (!accounts.guestEnabled()) return bad(res, 'Guest access is closed. Please continue with Google.', 403);
+  if (limited(req, 'guest', 20)) return bad(res, 'Too many guest sign-ins from this network today.', 429);
+  const user = await accounts.createGuestUser();
+  res.json({ session: accounts.issueSession(user.id), user: accounts.publicUser(user), isNew: true });
+});
 
 app.post('/api/auth/google', async (req, res) => {
   if (!accounts.loginEnabled()) return bad(res, 'Google sign-in is not set up on this server yet.', 503);

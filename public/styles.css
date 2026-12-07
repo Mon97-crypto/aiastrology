@@ -1495,3 +1495,8 @@ html { scroll-behavior: smooth; }
 .w-arc:focus-visible { stroke: var(--ivory); stroke-width: 2; }
 .wheel { padding: 6px; }
 .year-belief { margin: -12px auto 24px; max-width: 26em; color: var(--mist); font-size: .95rem; }
+/* TEMPORARY: guest access */
+.guest-or { display: flex; align-items: center; gap: 12px; margin: 16px auto 12px; max-width: 300px; color: var(--mist); font-size: .85rem; }
+.guest-or::before, .guest-or::after { content: ''; flex: 1; height: 1px; background: rgba(230, 184, 92, .3); }
+.guest-btn { width: min(320px, 100%); }
+.guest-note { margin: 8px 0 0; }
