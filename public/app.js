@@ -1,6 +1,6 @@
 // Astaara client — vanilla JS, no build step.
 import { initCosmos, burst, surge, yantra, portal, reveal, countUp } from './cosmos.js';
-import { startTanpura, stopTanpura, tanpuraOn } from './sound.js';
+import { startTanpura, stopTanpura, tanpuraOn, currentRaga } from './sound.js';
 import { initLux, ornaments } from './lux.js';
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -2681,7 +2681,7 @@ function syncSoundBtn() {
   const b = $('#soundBtn');
   b.classList.toggle('on', tanpuraOn());
   b.setAttribute('aria-pressed', String(tanpuraOn()));
-  b.title = tanpuraOn() ? 'Mute tanpura' : 'Play ambient tanpura';
+  b.title = tanpuraOn() ? `Mute the music · Raga ${currentRaga()}` : 'Play the background music';
 }
 const soundPref = () => store.get('sound', true);
 
@@ -2691,7 +2691,7 @@ async function boot() {
   $('.portal')?.insertAdjacentHTML('beforeend', ornaments());
   const gate = portal(() => { if (soundPref()) { startTanpura(); syncSoundBtn(); } });
   $('#soundBtn').onclick = () => {
-    if (tanpuraOn()) { stopTanpura(); store.set('sound', false); } else { startTanpura(); store.set('sound', true); }
+    if (tanpuraOn()) { stopTanpura(); store.set('sound', false); } else { startTanpura(); store.set('sound', true); toast(`🎶 Raga ${currentRaga()}, the raga of this hour`); }
     syncSoundBtn();
   };
   // Returning in the same session (no portal): begin the drone on the first touch.

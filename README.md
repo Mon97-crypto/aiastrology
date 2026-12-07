@@ -48,7 +48,7 @@ Tests (`npm test`) check the engine against real almanac dates: the Ram Mandir m
 ## Tarot, tanpura and your constellation
 
 - **Tarot of the Day** (`lib/tarot.js`): all 78 cards, with Rider–Waite meanings and each card's Golden Dawn correspondence translated into Jyotish (for example, The Tower = Mars/Mangal). Your card is drawn from a hash of the date and your birth details. You get one card a day; it stays the same every time you open the app that day, changes at local midnight, and is reversed about 30% of the time. The card art is original SVG. The AI reading weaves the card into the day's sky.
-- **Ambient tanpura** (`public/sound.js`): synthesised live with Web Audio in the classic Pa–Sa–Sa–Sa cycle at Sa = 136.1 Hz, with a sweeping band-pass for the *jawari* buzz and a generated reverb. Nothing to download. It starts when you enter the portal, and the equaliser button in the top bar mutes it.
+- **Background music** (`public/sound.js`): a live raga soundscape synthesised with Web Audio, so there are no audio files and no licensing. It layers a tanpura tuned to the raga, a breathing shruti-box drone, a bansuri flute improvising sparse phrases with meend and vibrato, and an occasional singing bowl, all in a long reverb. The raga follows the time of day: Bhairav at dawn, Bhimpalasi in the afternoon, Yaman in the evening, Malkauns at night. It fades out when the app is in the background. The equaliser button in the top bar mutes it.
 - **Birth-chart constellation:** your nine grahas (plus the Lagna) placed by real sidereal longitude, joined in zodiac order and named after your Janma Nakshatra. You can download it as a 1080×1350 PNG for Instagram or WhatsApp.
 
 ## Astaara Pass (₹599 / 30 days)
