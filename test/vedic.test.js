@@ -90,14 +90,23 @@ test('Razorpay signature check and pass tokens', async () => {
   const token = issueToken({ id: 'abc', expiresAt: Date.now() + 60000 });
   assert.equal(verifyToken(token).id, 'abc');
   assert.equal(verifyToken(token.replace(/.$/, (c) => (c === '0' ? '1' : '0'))), null);
-  // Every pass is lifetime: a genuine token from the old 30-day days still works, for life
-  const oldPass = verifyToken(issueToken({ id: 'old', expiresAt: Date.now() - 86400000 }));
-  assert.equal(oldPass.id, 'old'); assert.equal(oldPass.expiresAt, LIFETIME_UNTIL);
+  // Launch offer: anything bought before the deadline is lifetime, including old 30-day tokens
+  const { OFFER_ENDS, PASS_DAYS } = await import('../lib/payments.js');
+  const day = 86400000;
+  const early = verifyToken(issueToken({ id: 'early', expiresAt: Date.now() - day }));
+  assert.equal(early.id, 'early'); assert.equal(early.expiresAt, LIFETIME_UNTIL);
+  // A 30-day pass bought after the deadline expires normally
+  const later = OFFER_ENDS + 10 * day;
+  assert.equal(verifyToken(issueToken({ id: 'late', expiresAt: later + PASS_DAYS * day })).expiresAt, later + PASS_DAYS * day);
 
-  // Passes are stored, lifetime, and restorable by email + payment ID.
-  const first = await recordPass({ orderId: 'o1', paymentId: 'pay_A', email: 'Meera@Example.com' });
+  // Passes are stored and restorable by email + payment ID.
+  const first = await recordPass({ orderId: 'o1', paymentId: 'pay_A', email: 'Meera@Example.com', purchasedAt: OFFER_ENDS - 60000 });
   assert.equal(first.expiresAt, LIFETIME_UNTIL); assert.equal(first.lifetime, true);
   assert.equal(await recordPass({ orderId: 'o1', paymentId: 'pay_A', email: 'meera@example.com' }).then((p) => p.id), first.id);
   assert.equal((await restorePass('meera@example.com', 'pay_A')).id, first.id);
   assert.equal(await restorePass('someone@else.com', 'pay_A'), null);
+  // Paid one minute after the deadline: a 30-day pass
+  const after = await recordPass({ orderId: 'o2', paymentId: 'pay_B', email: 'ravi@example.com', purchasedAt: OFFER_ENDS + 60000 });
+  assert.equal(after.lifetime, false);
+  assert.ok(Math.abs(after.expiresAt - (Date.now() + PASS_DAYS * day)) < 5000);
 });

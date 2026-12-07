@@ -1468,7 +1468,7 @@ function openAccount() {
   const info = PERSONA_INFO[ME.persona] || PERSONA_INFO.astaara;
   dlg.innerHTML = `
     <div class="acct-head">${ME.picture ? `<img src="${esc(ME.picture)}" alt="" width="56" height="56" referrerpolicy="no-referrer">` : ''}<div><h2>${esc(profile?.name || ME.googleName || 'You')}</h2><p class="small muted">${ME.guest ? 'Guest account · everything unlocked' : esc(ME.email)}</p></div></div>
-    ${ME.passUntil ? '<p class="pill gold">✦ Astaara Pass · yours for life</p>' : ''}
+    ${ME.passUntil ? `<p class="pill gold">✦ Astaara Pass · ${isLifetimeExpiry(ME.passUntil) ? 'yours for life' : `until ${fmtDate(ME.passUntil)}`}</p>` : ''}
     <h3>Your astrologer</h3>
     <div class="persona-grid compact">${Object.entries(PERSONA_INFO).map(([k, v]) => `<button class="persona-card ${k === ME.persona ? 'on' : ''}" data-persona="${k}"><span class="pc-icon">${v.icon}</span><span><b>${v.name}</b></span></button>`).join('')}</div>
     <p class="small muted">${esc(info.line)}</p>
@@ -2337,9 +2337,17 @@ function activatePass({ token, expiresAt }) {
   updatePassBadge();
   $('#paywall').close();
   for (let i = 0; i < 6; i++) setTimeout(() => burst(innerWidth * Math.random(), innerHeight * (0.2 + Math.random() * 0.5), { count: 60, power: 7 }), i * 180);
-  toast('✦ Welcome to the inner circle: Astaara is yours for life');
+  toast(isLifetimeExpiry(expiresAt) ? '✦ Welcome to the inner circle: Astaara is yours for life' : `✦ Welcome to the inner circle: your pass is active until ${fmtDate(expiresAt)}`);
   route();
 }
+
+// ---- Launch offer: passes bought by 31 December 2026 are lifetime; after that, 30 days ----
+const LIFETIME_MS = Date.UTC(2100, 0, 1);
+const isLifetimeExpiry = (t) => Number(t) >= LIFETIME_MS;
+const offerOpen = () => Boolean(META.pass?.lifetimeOffer) && Date.now() < META.pass.offerEndsAt;
+const offerDaysLeft = () => Math.max(1, Math.ceil((META.pass.offerEndsAt - Date.now()) / 86400000));
+const offerEndDay = () => new Date(META.pass.offerEndsAt - 1).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' });
+const passName = () => (offerOpen() ? 'Astaara Pass · lifetime' : `Astaara Pass · ${META.pass.days} days`);
 
 function openPaywall() {
   if (!META.pass.enabled) return;
@@ -2347,11 +2355,13 @@ function openPaywall() {
   const dlg = $('#paywall');
   const pass = store.get('pass');
   if (PREMIUM && pass) {
+    const life = isLifetimeExpiry(pass.expiresAt) || isLifetimeExpiry(ME?.passUntil);
     dlg.innerHTML = `<div class="pw-head"><div class="pw-orb"></div><h2 class="shimmer">Astaara Pass active</h2>
-      <p>Your cosmos is fully unlocked, <b>for life</b>.</p></div>
-      <p class="small muted" style="text-align:center">You paid once. There is nothing to renew, ever.</p>
-      <div class="btn-row" style="justify-content:center"><button class="btn" id="pwClose">Close</button></div>`;
+      <p>${life ? 'Your cosmos is fully unlocked, <b>for life</b>.' : `Your cosmos is fully unlocked until <b>${fmtDate(pass.expiresAt)}</b>.`}</p></div>
+      <p class="small muted" style="text-align:center">${life ? 'You bought during the launch offer, so there is nothing to renew, ever.' : 'Renewing early adds 30 days on top, so you never lose a day.'}</p>
+      <div class="btn-row" style="justify-content:center">${life ? '' : `<button class="btn primary" id="pwRenew">Extend ${META.pass.days} days · ₹${META.pass.price}</button>`}<button class="btn" id="pwClose">Close</button></div>`;
     $('#pwClose').onclick = () => dlg.close();
+    $('#pwRenew')?.addEventListener('click', () => { PREMIUM = false; openPaywall(); PREMIUM = true; });
     dlg.showModal();
     return;
   }
@@ -2359,8 +2369,8 @@ function openPaywall() {
   const upi = META.pass.provider === 'uropay';
   dlg.innerHTML = `
     <div class="pw-head"><div class="pw-orb"></div><p class="eyebrow">Astaara</p><h2 class="shimmer">Astaara Pass</h2>
-      <p>Pay once. The entire cosmos is yours for life.</p></div>
-    <div class="pw-price"><b>₹${META.pass.price}</b><span>once · lifetime access · no renewals, ever</span></div>
+      ${offerOpen() ? `<p class="pw-offer">Launch offer · ends ${offerEndDay()} · ${offerDaysLeft()} day${offerDaysLeft() === 1 ? '' : 's'} left</p><p>Pay once. The entire cosmos is yours for life.</p>` : `<p>Unlock the entire cosmos for ${META.pass.days} days</p>`}</div>
+    <div class="pw-price"><b>₹${META.pass.price}</b><span>${offerOpen() ? `once · lifetime access if you buy by ${offerEndDay()}` : `for ${META.pass.days} days · about ₹${Math.round(META.pass.price / META.pass.days)} a day`}</span></div>
     <ul class="pw-list">
       ${META.aiEnabled ? `<li><span>🔮</span><div><b>Unlimited Ask Astaara</b><small>Answers from your real Kundli, Dasha and today's sky (fair use: 30 questions a day)</small></div></li><li><span>📜</span><div><b>Your personal daily reading</b><small>Written for your chart in English, Hinglish or हिंदी</small></div></li>` : ''}
       <li><span>🪐</span><div><b>Your premium birth chart</b><small>Your soul planet, Navamsa (D9), the yogas you were born with and all twelve houses</small></div></li>
@@ -2369,7 +2379,7 @@ function openPaywall() {
       <li><span>🃏</span><div><b>Full tarot of the day</b><small>Love, career and advice for your card, every morning</small></div></li>
       <li><span>🪐</span><div><b>Dasha timeline, Manglik & Sade Sati</b><small>The periods shaping your life, decade by decade</small></div></li>
     </ul>
-    <p class="pw-compare">A single sitting with an astrologer often costs more than ₹599. Here you pay once, and your astrologer is with you every day, for life.</p>
+    <p class="pw-compare">${offerOpen() ? `A single sitting with an astrologer often costs more than ₹${META.pass.price}. Buy by ${offerEndDay()} and your astrologer is with you every day, for life.` : 'A single sitting with an astrologer typically costs more than a month of Astaara Pass, and here your astrologer is with you every single day.'}</p>
     ${upi ? `<label>Your name<input id="pwName" autocomplete="name" value="${esc(profile?.name || '')}" placeholder="Ananya"></label>` : ''}
     <label>Email <small class="muted">(for your receipt and to restore access on a new phone)</small><input type="email" id="pwEmail" autocomplete="email" placeholder="you@example.com"></label>
     <p class="error" id="pwErr" hidden></p>
@@ -2393,7 +2403,7 @@ function openPaywall() {
       const order = await api('/api/pass/order', { method: 'POST', body: { email } });
       const rzp = new window.Razorpay({
         key: order.keyId, amount: order.amount, currency: order.currency, order_id: order.orderId,
-        name: 'Astaara', description: 'Astaara Pass · lifetime',
+        name: 'Astaara', description: passName(),
         prefill: { email, name: profile?.name || '' }, notes: { email },
         theme: { color: '#e6b85c', backdrop_color: '#0b1026' },
         handler: async (r) => {
@@ -2437,7 +2447,7 @@ async function startUpiCheckout(dlg, err, product = 'pass') {
 function showUpiPay(dlg, order) {
   dlg.innerHTML = `
     <div class="pw-head"><div class="pw-orb"></div><h2 class="shimmer">Pay ₹${esc(order.amount || META.pass.price)}</h2>
-      <p class="small muted">${order.product === 'questions' ? `${META.ask.packSize} questions for Ask Astaara` : `Astaara Pass · lifetime`} · paid by UPI</p></div>
+      <p class="small muted">${order.product === 'questions' ? `${META.ask.packSize} questions for Ask Astaara` : passName()} · paid by UPI</p></div>
     <ol class="upi-steps">
       <li><b>Pay</b> ${isPhone() ? 'in your UPI app' : 'by scanning this QR with any UPI app'}
         ${isPhone() ? `<a class="btn primary upi-open" href="${esc(order.upiString)}">Open GPay / PhonePe / Paytm</a>` : ''}
@@ -2782,7 +2792,7 @@ function openQuestionPack() {
     <label>Email <small class="muted">(for your receipt and to restore your questions)</small><input type="email" id="pwEmail" autocomplete="email" placeholder="you@example.com"></label>
     <p class="error" id="pwErr" hidden></p>
     <button class="btn primary pw-pay" id="pwPay">Pay ₹${META.ask.packPrice} with UPI</button>
-    ${META.pass.enabled ? `<p class="small" style="text-align:center;margin-top:10px">Or <a href="#" id="pwToPass">get everything for life with the Astaara Pass · ₹${META.pass.price} once</a></p>` : ''}
+    ${META.pass.enabled ? `<p class="small" style="text-align:center;margin-top:10px">Or <a href="#" id="pwToPass">${offerOpen() ? `get everything for life with the Astaara Pass · ₹${META.pass.price} once, until ${offerEndDay()}` : `ask without limits with the Astaara Pass · ₹${META.pass.price}/${META.pass.days} days`}</a></p>` : ''}
     <div class="btn-row" style="justify-content:center;margin-top:8px"><button class="btn small" id="pwClose">Maybe later</button></div>`;
   const err = (m) => { $('#pwErr').textContent = m; $('#pwErr').hidden = false; };
   $('#pwClose').onclick = () => dlg.close();
@@ -2975,6 +2985,7 @@ async function boot() {
     api('/api/pass/status').then((st) => {
       PREMIUM = st.premium;
       if (!st.premium) store.set('pass', null);
+      else if (st.expiresAt) store.set('pass', { ...store.get('pass'), expiresAt: st.expiresAt }); // e.g. a launch-offer pass now shows as lifetime
       updatePassBadge();
     }).catch(() => {});
   }

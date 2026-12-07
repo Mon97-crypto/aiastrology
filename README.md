@@ -51,7 +51,7 @@ Tests (`npm test`) check the engine against real almanac dates: the Ram Mandir m
 - **Background music** (`public/sound.js`): bansuri flute only, synthesised live with Web Audio, so there are no audio files and no licensing. A lead flute improvises phrases in the raga of the hour, gliding between notes (meend) with vibrato on long notes, and a lower flute answers every few phrases, in a long reverb with a soft courtyard echo. The raga follows the time of day: Bhairav at dawn, Bhimpalasi in the afternoon, Yaman in the evening, Malkauns at night. It fades out when the app is in the background. The equaliser button in the top bar mutes it.
 - **Birth-chart constellation:** your nine grahas (plus the Lagna) placed by real sidereal longitude, joined in zodiac order and named after your Janma Nakshatra. You can download it as a 1080×1350 PNG for Instagram or WhatsApp.
 
-## Astaara Pass (₹599 once, lifetime)
+## Astaara Pass (₹599; lifetime if bought by 31 December 2026, then 30 days)
 
 | Free forever | Astaara Pass |
 |---|---|
