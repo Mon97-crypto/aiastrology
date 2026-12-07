@@ -1270,3 +1270,5 @@ html { scroll-behavior: smooth; }
 .lum-row .lucky .v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 420px) { .lum { padding: 14px 8px 12px; } .lum .v { font-size: 1.3rem; } .lum .k { letter-spacing: .1em; font-size: .64rem; } .lum-row .lucky .v { font-size: 1.05rem; } }
 .lum .v { overflow: hidden; text-overflow: ellipsis; } @media (max-width: 370px) { .lum .v { font-size: 1.12rem; } }
+.report-btn { width: 100%; margin-top: 16px; }
+.report-note { text-align: center; margin: 8px 0 0; }

@@ -899,9 +899,9 @@ async function shareConstellation(c) {
   g.fillStyle = '#0b1026'; g.fillRect(0, 0, 1080, 1350);
   g.drawImage(img, 40, 180, 1000, 1000);
   g.textAlign = 'center'; g.fillStyle = '#e6b85c';
-  g.font = '600 64px "Cormorant Garamond", Georgia, serif';
+  g.font = '400 64px "Rozha One", Georgia, serif';
   g.fillText(`The ${c.nakshatra.name} Constellation`, 540, 120);
-  g.fillStyle = '#b8a9d9'; g.font = '32px Inter, sans-serif';
+  g.fillStyle = '#b8a9d9'; g.font = '32px Mukta, sans-serif';
   g.fillText(`${profile.name || 'My'} sky at birth · Astaara`, 540, 1260);
   const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
   const file = new File([blob], 'my-constellation.png', { type: 'image/png' });
@@ -2190,6 +2190,8 @@ async function renderKundli() {
       <div class="lucky"><div class="k">Janma Nakshatra</div><div class="v">${c.nakshatra.name}</div><div class="small muted">pada ${c.nakshatra.pada} · lord ${c.nakshatra.lord}</div></div>
     </div>
     ${c.moonUncertain ? '<p class="small error">The Moon changed sign on your birth date — add your birth time for an accurate Rashi.</p>' : ''}
+    <button class="btn primary report-btn" id="reportBtn">📜 Download my birth chart report</button>
+    <p class="small muted report-note">A 4-page PDF: your chart, planets and what your signs say${c.locked ? '. Dasha, Manglik and Sade Sati pages come with the Astaara Pass' : ', plus your Dasha timeline, Manglik and Sade Sati'}.</p>
   </div>
 
   ${constellationCard(c)}
@@ -2223,6 +2225,27 @@ async function renderKundli() {
   </div>`}`;
   reveal(view);
   $('#saveConst').onclick = () => shareConstellation(c).catch(() => toast('Could not create the image on this device'));
+  $('#reportBtn').onclick = () => downloadReport(c);
+}
+
+/** Makes the birth chart PDF on this phone and offers it to save or share. */
+async function downloadReport(c) {
+  const btn = $('#reportBtn'); const label = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Drawing your chart…';
+  try {
+    const { buildReport } = await import('./report.js');
+    const { bytes, filename } = await buildReport(c, { name: profile.name, date: profile.birth.date, time: profile.birth.time, place: profile.birth.cityName || profile.place?.name || '' }, META.rashis);
+    track('report_download', c.locked ? 'free' : 'pro');
+    const file = new File([bytes], filename, { type: 'application/pdf' });
+    if (navigator.canShare?.({ files: [file] }) && /android|iphone|ipad/i.test(navigator.userAgent)) {
+      try { await navigator.share({ files: [file], title: 'My birth chart', text: 'My Janma Kundli ✨ made with Astaara' }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = filename; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    toast('Your birth chart report is saved 📜');
+  } catch (e) {
+    console.error(e); toast('Could not make the report on this device. Try again in Chrome or Safari.');
+  } finally { btn.disabled = false; btn.textContent = label; }
 }
 
 // ---------- PANCHANG ----------
