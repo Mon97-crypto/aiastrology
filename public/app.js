@@ -1200,7 +1200,7 @@ function drawReunite() {
   const circ = 2 * Math.PI * 64;
   const win = (w) => `<li data-icon="✦"><div><b class="re-date">${fmtDay(w.from)} to ${fmtDay(w.to)}</b>Venus in your ${ordinal(w.house)} house: ${esc(w.meaning)}</div></li>`;
   const canRead = META.aiEnabled;
-  const cost = askState.guestLeft > 0 ? `uses 1 of your ${askState.guestLeft} guest questions` : askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free: your first question' : `1 question · ₹${META.ask.packPrice} for ${META.ask.packSize}`;
+  const cost = askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free: your first question' : `1 question · ₹${META.ask.packPrice} for ${META.ask.packSize}`;
   const box = $('#reResult');
   box.innerHTML = `
   <div class="card glow match-result reveal">
@@ -1234,7 +1234,7 @@ function drawReunite() {
     const gem = $('.gem-orbit', box); gem.style.transform = `rotate(${gem.dataset.rot}deg)`;
   });
   box.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  refreshAskBalance().then(() => { const c = $('#reCost'); if (c) c.textContent = askState.guestLeft > 0 ? `uses 1 of your ${askState.guestLeft} guest questions` : askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free: your first question' : `1 question · ₹${META.ask.packPrice} for ${META.ask.packSize}`; });
+  refreshAskBalance().then(() => { const c = $('#reCost'); if (c) c.textContent = askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free: your first question' : `1 question · ₹${META.ask.packPrice} for ${META.ask.packSize}`; });
   $('#reReadBtn')?.addEventListener('click', revealReunionStory);
 }
 
@@ -1290,7 +1290,6 @@ function showLogin() {
           <div class="btn-row" style="justify-content:center">${isAndroid() ? `<a class="btn primary" href="intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(location.origin)};end">Open in Chrome</a>` : ''}<button class="btn" id="loginCopy">Copy link</button></div>
           ${isAndroid() ? '' : '<p class="small muted">Tap ••• at the top → “Open in external browser”.</p>'}`
         : '<div id="gBtn" class="g-btn"></div>'}
-        ${META.auth?.guest ? '<div class="guest-or"><span>or</span></div><button class="btn guest-btn" id="guestBtn">Continue as guest</button><p class="small muted guest-note">No sign-in needed. Everything is unlocked for now.</p>' : ''}
         <p class="error" id="loginErr" hidden></p>
         <p class="small muted login-legal">By continuing you agree to our <a href="/legal.html#terms" target="_blank">Terms</a> and <a href="/legal.html#privacy" target="_blank">Privacy Policy</a>. We only use your name and email from Google.</p>
       </div>`;
@@ -1298,15 +1297,6 @@ function showLogin() {
     dlg.addEventListener('cancel', (e) => e.preventDefault());
     $('#loginCopy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(location.origin); toast('Link copied: paste it in Chrome or Safari'); } catch { toast(location.origin); } });
     const err = (m) => { $('#loginErr').textContent = m; $('#loginErr').hidden = false; };
-    // TEMPORARY: guest access
-    $('#guestBtn')?.addEventListener('click', async () => {
-      const gb = $('#guestBtn'); gb.disabled = true; gb.textContent = 'Opening Astaara…';
-      try {
-        const r = await api('/api/auth/guest', { method: 'POST', body: {} });
-        store.set('session', r.session); ME = r.user; PREMIUM = true;
-        track('login', 'guest'); dlg.close(); resolve();
-      } catch (e) { err(e.message); gb.disabled = false; gb.textContent = 'Continue as guest'; }
-    });
     if (inApp) return;
     loadGoogle().then(() => {
       google.accounts.id.initialize({
@@ -1340,52 +1330,7 @@ async function ensureSignedIn() {
   }
   if (!ME) await showLogin();
   if (ME.profile) { profile = ME.profile; store.set('profile', profile); }
-  else { await runWizard(); if (ME.guest) await guestWelcome(); }
-}
-
-/**
- * TEMPORARY guest access: the first moment after set-up, built from the guest's own chart.
- * Shows their rising sign, Moon, birth star, soul planet, yogas and 2027 word, then leads in.
- */
-async function guestWelcome() {
-  const dlg = $('#paywall');
-  const name = esc(String(profile?.name || 'friend').split(' ')[0]);
-  dlg.innerHTML = `<div class="gw"><div class="gw-orb"></div><p class="gw-k">Reading your sky, ${name}…</p></div>`;
-  if (!dlg.open) dlg.showModal();
-  let c = null; let pk = null; let yr = null;
-  try {
-    c = await api('/api/chart', { method: 'POST', body: profile.birth });
-    [pk, yr] = await Promise.all([
-      api('/api/chart/premium', { method: 'POST', body: profile.birth }).catch(() => null),
-      api(`/api/year/${c.moonSign.index}`).catch(() => null),
-    ]);
-  } catch { dlg.close(); return; }
-  const yogas = (pk?.yogas || []).filter((y) => y.kind !== 'challenge');
-  const rare = yogas.filter((y) => y.rare);
-  const born = new Date(`${profile.birth.date}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-  dlg.innerHTML = `<div class="gw">
-    ${pk?.soul ? medallion(PLANET_GLYPH[pk.soul.planet], pk.soul.planet) : ''}
-    <p class="gw-k">Welcome, ${name}</p>
-    <h2 class="gw-h">${c.lagna ? `${esc(c.lagna.rashi)} rising, ` : ''}${esc(c.moonSign.name)} Moon</h2>
-    <p class="gw-born">Born ${born} at ${esc(profile.birth.time)}${profile.birth.cityName ? `, ${esc(profile.birth.cityName)}` : ''}</p>
-    <dl class="gw-facts">
-      <div><dt>Birth star</dt><dd>${esc(c.nakshatra.name)}</dd></div>
-      <div><dt>Vedic Sun</dt><dd>${esc(c.sunSign.name)}</dd></div>
-      ${pk?.soul ? `<div><dt>Soul planet</dt><dd>${esc(pk.soul.planet)}</dd></div>` : ''}
-      ${yr?.word ? `<div><dt>Your 2027</dt><dd>${esc(yr.word)}</dd></div>` : ''}
-    </dl>
-    ${yogas.length ? `<p class="gw-yogas">You were born with ${yogas.length} yoga${yogas.length === 1 ? '' : 's'}${rare.length ? `, including the rare ${esc(rare[0].name)}` : `, including ${esc(yogas[0].name)}`}.</p>` : ''}
-    <div class="gw-go">
-      <a class="btn primary" href="#kundli" data-gw>See my full chart</a>
-      <a class="btn" href="#year?sign=${c.moonSign.index}" data-gw>My 2027</a>
-      <button class="btn small" data-gw>Start my day</button>
-    </div>
-  </div>`;
-  track('onboard_done', 'guest_welcome');
-  await new Promise((resolve) => {
-    $$('[data-gw]', dlg).forEach((b) => { b.addEventListener('click', () => { dlg.close(); resolve(); }); });
-    dlg.addEventListener('close', resolve, { once: true });
-  });
+  else await runWizard();
 }
 
 // ---- the set-up wizard ----
@@ -1394,10 +1339,9 @@ const cityTz = (city) => ({ Dubai: 240, London: 0, 'New York': -300, Singapore: 
 function runWizard(start = {}) {
   return new Promise((resolve) => {
     const dlg = $('#wizard');
-    const p = { name: ME?.guest ? '' : ME?.googleName?.split(' ')[0] || '', gender: '', lang: uiLang(), focus: [], persona: ME?.persona || 'astaara', ...(ME?.profile || {}), ...start };
+    const p = { name: ME?.googleName?.split(' ')[0] || '', gender: '', lang: uiLang(), focus: [], persona: ME?.persona || 'astaara', ...(ME?.profile || {}), ...start };
     const cities = META.cities.map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('');
     let step = 0;
-    const guest = Boolean(ME?.guest); // guests must give name, date and time of birth
     const steps = [
       () => `<h2>Let's set up your chart</h2><p class="muted">A few details so every reading is yours.</p>
         <label>Your first name<input name="name" maxlength="40" value="${esc(p.name)}" autocomplete="given-name"></label>
@@ -1405,9 +1349,8 @@ function runWizard(start = {}) {
         <label>Reading language<select name="lang">${[['english', 'English'], ['hinglish', 'Hinglish'], ['hindi', 'हिंदी'], ['kannada', 'ಕನ್ನಡ'], ['tamil', 'தமிழ்']].map(([v, l]) => `<option value="${v}" ${p.lang === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`,
       () => `<h2>When and where were you born?</h2><p class="muted">Your exact birth time makes timing and People readings much sharper.</p>
         <label>Date of birth<input type="date" name="date" min="1900-01-01" max="2030-12-31" value="${esc(p.birth?.date || '')}"></label>
-        ${guest ? `<label>Time of birth <small class="muted">(your rising sign depends on it; your best guess is fine)</small><input type="time" name="time" required value="${esc(p.birth?.timeKnown === false ? '' : p.birth?.time || '')}"></label>`
-    : `<div class="row"><label class="grow">Time of birth<input type="time" name="time" value="${esc(p.birth?.timeKnown === false ? '' : p.birth?.time || '')}"></label>
-          <label class="check"><input type="checkbox" name="timeUnknown" ${p.birth?.timeKnown === false ? 'checked' : ''}> Don't know</label></div>`}
+        <div class="row"><label class="grow">Time of birth<input type="time" name="time" value="${esc(p.birth?.timeKnown === false ? '' : p.birth?.time || '')}"></label>
+          <label class="check"><input type="checkbox" name="timeUnknown" ${p.birth?.timeKnown === false ? 'checked' : ''}> Don't know</label></div>
         <label>Place of birth<select name="birthCity">${cities}</select></label>`,
       () => `<h2>Your life right now</h2><p class="muted">This shapes what Astaara looks for in your chart.</p>
         <label>Where you live now<select name="city">${cities}</select></label>
@@ -1432,8 +1375,7 @@ function runWizard(start = {}) {
       if (step === 3) p.persona = f.querySelector('input[name="persona"]:checked')?.value || 'astaara';
     };
     const check = () => (step === 0 && !p.name ? 'Tell us your first name.'
-      : step === 1 && !p.birth?.date ? 'Add your date of birth.'
-        : step === 1 && guest && !p.birth?.timeKnown ? 'Add your time of birth. If you are not sure, your best guess is fine.' : null);
+      : step === 1 && !p.birth?.date ? 'Add your date of birth.' : null);
     const draw = () => {
       dlg.innerHTML = `<form id="wzForm" class="wizard" novalidate>
         <div class="wz-dots">${steps.map((_, i) => `<i class="${i <= step ? 'on' : ''}"></i>`).join('')}</div>
@@ -1471,13 +1413,13 @@ function openAccount() {
   const dlg = $('#paywall');
   const info = PERSONA_INFO[ME.persona] || PERSONA_INFO.astaara;
   dlg.innerHTML = `
-    <div class="acct-head">${ME.picture ? `<img src="${esc(ME.picture)}" alt="" width="56" height="56" referrerpolicy="no-referrer">` : ''}<div><h2>${esc(profile?.name || ME.googleName || 'You')}</h2><p class="small muted">${ME.guest ? 'Guest account · everything unlocked' : esc(ME.email)}</p></div></div>
+    <div class="acct-head">${ME.picture ? `<img src="${esc(ME.picture)}" alt="" width="56" height="56" referrerpolicy="no-referrer">` : ''}<div><h2>${esc(profile?.name || ME.googleName || 'You')}</h2><p class="small muted">${esc(ME.email)}</p></div></div>
     ${ME.passUntil ? `<p class="pill gold">✦ Astaara Pass · ${isLifetimeExpiry(ME.passUntil) ? 'yours for life' : `until ${fmtDate(ME.passUntil)}`}</p>` : ''}
     <h3>Your astrologer</h3>
     <div class="persona-grid compact">${Object.entries(PERSONA_INFO).map(([k, v]) => `<button class="persona-card ${k === ME.persona ? 'on' : ''}" data-persona="${k}"><span class="pc-icon">${v.icon}</span><span><b>${v.name}</b></span></button>`).join('')}</div>
     <p class="small muted">${esc(info.line)}</p>
     <div class="btn-row" style="margin-top:12px"><button class="btn" id="acEdit">Edit my details</button><button class="btn" id="acOut">Sign out</button></div>
-    ${ME.guest ? '' : '<div class="btn-row" style="margin-top:8px"><button class="btn small" id="acExport">⬇ Download my data</button></div>'}
+    <div class="btn-row" style="margin-top:8px"><button class="btn small" id="acExport">⬇ Download my data</button></div>
     <details style="margin-top:14px"><summary>Delete my account</summary><p class="small muted">This permanently deletes your profile and your People Vault. Purchases already made cannot be refunded.</p><button class="btn small" id="acDel">Delete everything</button></details>
     <div class="btn-row" style="justify-content:center;margin-top:10px"><button class="btn small" id="acClose">Close</button></div>`;
   $('#acClose').onclick = () => dlg.close();
@@ -1566,7 +1508,7 @@ function drawTiming() {
     ? { risk: c.planned.risk, verdict: c.planned.verdict, title: `Your day: ${dLabel(c.planned.date)}`, sub: `${VERDICT_LABEL[c.planned.verdict]} for “${c.label.toLowerCase()}”` }
     : { risk: c.riskIndex, verdict: c.riskIndex <= 35 ? 'GO' : c.riskIndex <= 55 ? 'CAUTION' : 'AVOID', title: 'The next 14 days', sub: `Average risk for “${c.label.toLowerCase()}”` };
   const first = new Date(`${c.days[0].date}T12:00:00Z`).getUTCDay(); // 0 = Sunday
-  const cost = askState.guestLeft > 0 ? `uses 1 of your ${askState.guestLeft} guest questions` : askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free: your first question' : `1 question · ₹${META.ask?.packPrice} for ${META.ask?.packSize}`;
+  const cost = askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free: your first question' : `1 question · ₹${META.ask?.packPrice} for ${META.ask?.packSize}`;
   box.innerHTML = `
   <div class="card glow risk-card">
     ${riskGauge(head.risk, head.verdict)}
@@ -1604,7 +1546,7 @@ async function getTimingBrief() {
   try {
     const r = await api('/api/timing/brief', { method: 'POST', body: requestBody({ decision: timingState.decision, plannedDate: timingState.plannedDate || undefined, question: $('#tmQ').value.trim(), deviceId: deviceId() }) });
     track('timing_brief', r.paidWith);
-    askState = { premium: r.premium, credits: r.credits, free: r.free, guestLeft: r.guestLeft, guestTotal: r.guestTotal };
+    askState = { premium: r.premium, credits: r.credits, free: r.free };
     $('#tmBrief').innerHTML = `<div class="narrative" translate="no" style="text-align:left">${paragraphs(r.answer)}</div>
       ${r.followUps?.length ? `<div class="chips" style="flex-wrap:wrap;overflow:visible">${r.followUps.map((f) => `<button class="chip next" translate="no" data-follow="${esc(f)}">${esc(f)} →</button>`).join('')}</div>` : ''}`;
     btn.remove(); $('#tmCost')?.remove();
@@ -2247,7 +2189,7 @@ async function renderPerson(p, index) {
     try { shot = await shrinkImage(file); $('#pvShotPrev').innerHTML = `<img src="${shot}" alt="Screenshot to send" class="shot-thumb"><button class="chip" id="pvShotX">✕</button>`; $('#pvShotX').onclick = () => { shot = null; $('#pvShotPrev').innerHTML = ''; $('#pvShot').value = ''; }; }
     catch { toast('That image could not be opened.'); }
   };
-  const cost = () => { const el = $('#pvCost'); if (el) el.textContent = askState.guestLeft > 0 ? `Uses 1 of your ${askState.guestLeft} guest questions` : askState.premium ? 'Included in your Astaara Pass' : askState.credits > 0 ? `Uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'Free: your first question' : `1 question · ₹${META.ask?.packPrice} for ${META.ask?.packSize}`; };
+  const cost = () => { const el = $('#pvCost'); if (el) el.textContent = askState.premium ? 'Included in your Astaara Pass' : askState.credits > 0 ? `Uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'Free: your first question' : `1 question · ₹${META.ask?.packPrice} for ${META.ask?.packSize}`; };
   refreshAskBalance().then(cost);
   const wireChips = () => $$('[data-pq]', view).forEach((b) => { b.onclick = () => { $('#pvQ').value = b.textContent.replace(/\s*→$/, '').trim() || b.dataset.pq; $('#pvQ').focus(); }; });
   wireChips();
@@ -2262,7 +2204,7 @@ async function renderPerson(p, index) {
       track('people_ask', shot ? 'image' : p.relation);
       $('#pvPending').textContent = r.answer; $('#pvPending').removeAttribute('id');
       peopleChats[p.id] = [...hist, { q, a: r.answer, followUps: r.followUps }].slice(-10);
-      askState = { premium: r.premium, credits: r.credits, free: r.free, guestLeft: r.guestLeft, guestTotal: r.guestTotal }; cost();
+      askState = { premium: r.premium, credits: r.credits, free: r.free }; cost();
       if (r.followUps?.length) { $('#pvChips').innerHTML = r.followUps.map((f) => `<button class="chip next" translate="no" data-pq="${esc(f)}">${esc(f)} →</button>`).join(''); wireChips(); }
       $('#pvQ').value = ''; shot = null; $('#pvShotPrev').innerHTML = ''; $('#pvShot').value = '';
       if (!r.premium && r.credits === 0 && r.free === 0 && META.ask?.packs) setTimeout(() => toast(`There's more to ${p.name}'s story. ${META.ask.packSize} questions are ₹${META.ask.packPrice}.`), 1500);
@@ -2732,7 +2674,6 @@ const SUGGESTED = [
 let askState = { premium: false, credits: 0, free: 0 };
 function askPill() {
   if (store.get('tester')) return '<span class="tester-pill">🧪 Tester mode: every question is free on this device</span>';
-  if (askState.guestTotal) return askState.guestLeft > 0 ? `<span class="pill gold">✦ ${askState.guestLeft} of ${askState.guestTotal} guest questions left</span>` : `<span class="pill">All ${askState.guestTotal} guest questions used</span> <a href="#" data-questions>Get ${META.ask.packSize} more · ₹${META.ask.packPrice}</a>`;
   if (askState.premium) return '<span class="pill gold">✦ Unlimited with your Astaara Pass</span>';
   if (askState.credits > 0) return `<span class="pill gold">${askState.credits} question${askState.credits === 1 ? '' : 's'} left</span> <a href="#" data-questions>Get ${META.ask.packSize} more · ₹${META.ask.packPrice}</a>`;
   if (askState.free > 0) return '<span class="pill gold">Your first question is free ✨</span>';
@@ -2981,7 +2922,7 @@ function renderAsk() {
       const r = await api('/api/ask', { method: 'POST', body: requestBody({ question: q, deviceId: deviceId(), history: hist.slice(-3).map(({ q: qq, a }) => ({ q: qq, a })) }) });
       $('#pending').textContent = r.answer; $('#pending').removeAttribute('id');
       store.set('askHistory', [...hist, { q, a: r.answer, followUps: r.followUps }].slice(-20));
-      askState = { premium: r.premium, credits: r.credits, free: r.free, guestLeft: r.guestLeft, guestTotal: r.guestTotal };
+      askState = { premium: r.premium, credits: r.credits, free: r.free };
       $('#askPill').innerHTML = askPill();
       if (r.followUps?.length) {
         $('#askChips').innerHTML = r.followUps.map((f) => `<button class="chip next" translate="no" data-q="${esc(f)}">${esc(f)} →</button>`).join('');
@@ -3083,12 +3024,21 @@ async function renderProtection(auth) {
   let r;
   try { r = await api('/api/admin/data-protection', { headers: auth }); } catch (e) { box.innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
   const left = (r.users.total - r.users.sealed) + (r.people.total - r.people.sealed);
+  const guestRow = r.guests ? `<div class="guest-left"><p class="small"><b>${r.guests}</b> old guest account${r.guests === 1 ? '' : 's'} (with any birth details and people they saved) ${r.guests === 1 ? 'is' : 'are'} still stored from before guest login was removed.</p>
+    <button class="btn small" id="guestPurge">Delete all guest data</button></div>` : '';
   box.innerHTML = `
     <div class="dash-head"><h2>🔐 Data protection</h2><span class="pill ${r.on ? 'gold' : ''}">${r.on ? 'Encryption on' : 'Encryption off'}</span></div>
     ${r.on
       ? `<p class="small muted">Accounts and saved people are encrypted before they reach the database. Sealed: <b>${r.users.sealed}/${r.users.total}</b> accounts, <b>${r.people.sealed}/${r.people.total}</b> saved people.</p>
          ${left ? `<button class="btn small primary" id="protectGo">Encrypt the ${left} older record${left === 1 ? '' : 's'} now</button>` : '<p class="small">✅ Everything stored is encrypted.</p>'}`
-      : '<p class="small muted">Accounts and saved people are currently stored as readable text. In Vercel, add <b>DATA_KEY</b> (24 or more random characters, kept somewhere safe: without it the data cannot be read), then redeploy.</p>'}`;
+      : '<p class="small muted">Accounts and saved people are currently stored as readable text. In Vercel, add <b>DATA_KEY</b> (24 or more random characters, kept somewhere safe: without it the data cannot be read), then redeploy.</p>'}
+    ${guestRow}`;
+  $('#guestPurge')?.addEventListener('click', async (e) => {
+    if (!confirm(`Permanently delete ${r.guests} guest account${r.guests === 1 ? '' : 's'} and everything saved with them?`)) return;
+    e.target.disabled = true;
+    try { const d = await api('/api/admin/guest-data/delete', { method: 'POST', headers: auth }); toast(`Deleted ${d.deleted} guest accounts ✦`); } catch (ex) { toast(ex.message); }
+    renderProtection(auth);
+  });
   $('#protectGo')?.addEventListener('click', async (e) => {
     e.target.disabled = true; e.target.textContent = 'Encrypting…';
     try { const d = await api('/api/admin/data-protection/encrypt', { method: 'POST', headers: auth }); toast(`Encrypted ${d.encrypted} records ✦`); } catch (ex) { toast(ex.message); }
@@ -3172,17 +3122,6 @@ async function renderAnalytics(auth) {
       <div class="tile"><small>Passes sold, 30 days</small><b>${fmtN(k.paid30)}</b><span>${fmtP(k.new30 ? Math.round((k.paid30 / k.new30) * 1000) / 10 : null)} of new</span></div>
       <div class="tile"><small>Come back next day</small><b>${fmtP(k.retention.d1)}</b><span>D7 ${fmtP(k.retention.d7)} · D30 ${fmtP(k.retention.d30)}</span></div>
     </div>
-    ${a.guests ? (() => { const g = a.guests; const peak = Math.max(1, ...g.series.map((d) => d.active)); return `
-    <h3>Guests</h3>
-    <div class="tile live-tile"><small><i class="live-dot" aria-hidden="true"></i>Guests online now</small><b id="guestsOnline">${fmtN(g.online)}</b><span>used Astaara in the last ${g.minutes} minutes · updates every 30 seconds</span></div>
-    <div class="tiles">
-      <div class="tile"><small>Unique guests, all time</small><b>${fmtN(g.total)}</b><span>${fmtN(g.new7)} new in 7 days</span></div>
-      <div class="tile"><small>Guests active today</small><b>${fmtN(g.activeToday)}</b><span>${fmtN(g.newToday)} new today</span></div>
-      <div class="tile"><small>Guests who asked</small><b>${fmtN(g.asked)}</b><span>${fmtN(g.questions)} questions in total</span></div>
-      <div class="tile"><small>Used all ${g.cap} questions</small><b>${fmtN(g.hitCap)}</b><span>${g.asked ? `${Math.round((g.hitCap / g.asked) * 100)}% of those who asked` : 'none yet'}</span></div>
-    </div>
-    <div class="guest-bars" role="img" aria-label="Unique guests per day, last 14 days">${g.series.map((d) => `<div title="${d.date}: ${d.active} active, ${d.new} new"><i style="height:${Math.round((d.active / peak) * 100)}%"></i><small>${Number(d.date.slice(8))}</small></div>`).join('')}</div>
-    <p class="small muted">Unique guests active each day, last 14 days. Counted on the server, one per guest account.</p>`; })() : ''}
     <h3>Active devices per day</h3>
     ${dayBars(a.series)}
     <div class="grid2 dash-grid">
@@ -3202,16 +3141,6 @@ async function renderAnalytics(auth) {
     <div class="table-wrap"><table class="dtable"><thead><tr><th>First day</th><th>Devices</th><th>D1</th><th>D7</th><th>D30</th></tr></thead>
       <tbody>${a.cohorts.map((c) => `<tr><td>${c.date}</td><td>${c.users}</td><td>${fmtP(c.d1)}</td><td>${fmtP(c.d7)}</td><td>${fmtP(c.d30)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Cohorts appear after the first full day.</td></tr>'}</tbody></table></div>
     <details><summary class="small">All events, last 7 days</summary><div class="table-wrap"><table class="dtable"><tbody>${a.events.map(([e, n]) => `<tr><td>${esc(e)}</td><td>${n}</td></tr>`).join('')}</tbody></table></div></details>`;
-  // Keep "Guests online now" live while the Studio is open.
-  clearInterval(renderAnalytics.live);
-  if (a.guests) {
-    renderAnalytics.live = setInterval(async () => {
-      const el = $('#guestsOnline');
-      if (!el || currentView !== 'studio') { clearInterval(renderAnalytics.live); return; }
-      if (document.hidden) return;
-      try { const o = await api('/api/admin/guests-online', { headers: auth }); el.textContent = fmtN(o.online); } catch { /* try again next time */ }
-    }, 30000);
-  }
   const tip = $('.dtip', box);
   $$('.db', box).forEach((g) => {
     const show = (ev) => {
@@ -3331,9 +3260,7 @@ async function boot() {
   await gate;
   if (META.auth?.google) {
     try { await ensureSignedIn(); } catch (e) { toast(e.message); }
-    if (ME) { updatePassBadge(); if (ME.passUntil > Date.now() || (ME.guest && META.auth?.guest)) { PREMIUM = true; updatePassBadge(); } }
-    // TEMPORARY guest access: check in every 2 minutes while the app is open, for "Guests online now"
-    if (ME?.guest) setInterval(() => { if (!document.hidden) api('/api/ping').catch(() => {}); }, 120000);
+    if (ME) { updatePassBadge(); if (ME.passUntil > Date.now()) { PREMIUM = true; updatePassBadge(); } }
   }
   if (store.get('tester')) {
     // Unlock straight away, then check the Studio sign-in is still valid (it lasts 7 days).

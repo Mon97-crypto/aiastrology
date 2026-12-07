@@ -52,7 +52,7 @@ app.use(async (req, res, next) => {
     await ensureReady();
     const uid = req.path.startsWith('/api/') ? accounts.sessionUser(req.get('x-astaara-session')) : null;
     req.user = uid ? await accounts.getUser(uid) : null;
-    if (req.user?.guest) analytics.guestSeen(req.user.id).catch(() => {}); // unique guests per day, for the Studio
+    if (req.user?.id?.startsWith('guest_')) req.user = null; // guest login no longer exists
     next();
   } catch (err) {
     // Keep the health check answering, so a broken storage connection is easy to diagnose.
@@ -152,7 +152,7 @@ function isTester(req) {
 }
 /** True when the paywall is off, the request carries a valid Astaara Pass, or it is the owner testing. */
 function isPremium(req) {
-  return !pay.paywallEnabled() || isTester(req) || (Boolean(req.user?.guest) && accounts.guestEnabled()) || Boolean(pay.verifyToken(req.get('x-astaara-pass'))) || pay.passActive(req.user?.passUntil || 0);
+  return !pay.paywallEnabled() || isTester(req) || Boolean(pay.verifyToken(req.get('x-astaara-pass'))) || pay.passActive(req.user?.passUntil || 0);
 }
 /** Signed-in users keep their question credits on the account; others on a device wallet. */
 const personaOf = (req) => req.user?.profile?.persona || (accounts.PERSONAS.includes(req.body?.persona) ? req.body.persona : 'astaara');
@@ -180,7 +180,7 @@ function localDateStr(now, tz) {
 app.get('/api/meta', (_req, res) => {
   res.json({
     aiEnabled: aiEnabled(),
-    auth: { google: accounts.loginEnabled() ? accounts.googleClientId() : null, guest: accounts.guestEnabled() },
+    auth: { google: accounts.loginEnabled() ? accounts.googleClientId() : null },
     pass: { enabled: pay.paywallEnabled(), price: pay.PRICE_PAISE / 100, days: pay.PASS_DAYS, lifetimeOffer: pay.offerOpen(), offerEndsAt: pay.OFFER_ENDS, provider: pay.provider() },
     ask: { packs: aiEnabled() && pay.provider() === 'uropay' && pay.paywallEnabled(), packPrice: credits.PACK_PRICE_PAISE / 100, packSize: credits.PACK_SIZE, freeQuestions: credits.FREE_QUESTIONS },
     people: { freeLimit: people.MAX_FREE_PEOPLE, relations: people.RELATIONS },
@@ -246,26 +246,11 @@ app.get('/api/rashifal', (req, res) => {
 
 // Ask Astaara. Who pays for a question, in order: an Astaara Pass (30 a day), a question pack
 // (x-astaara-wallet token), or this phone's one free question. A failed answer is refunded.
-// TEMPORARY guest access: guests get GUEST_QUESTIONS questions in total (default 20), then
-// they can buy a pack or sign in with Google. Counted in hash "guest:asks" (user id → used).
-const GUEST_QUESTIONS = Number(process.env.GUEST_QUESTIONS || 20);
-const isGuest = (req) => Boolean(req.user?.guest) && accounts.guestEnabled();
-const guestUsed = async (id) => Number(await kvCmd('HGET', 'guest:asks', id)) || 0;
-async function guestTake(id) {
-  const n = Number(await kvCmd('HINCRBY', 'guest:asks', id, 1));
-  if (n <= GUEST_QUESTIONS) return true;
-  await kvCmd('HINCRBY', 'guest:asks', id, -1);
-  return false;
-}
-const askStatus = async (req, wallet) => {
-  const guestLeft = isGuest(req) ? Math.max(0, GUEST_QUESTIONS - (await guestUsed(req.user.id))) : null;
-  return {
-    premium: guestLeft !== null ? guestLeft > 0 : pay.paywallEnabled() ? isPremium(req) : true,
-    credits: await credits.balance(wallet),
-    free: guestLeft !== null ? 0 : await credits.freeLeft(freeKeyOf(req)),
-    ...(guestLeft !== null ? { guestLeft, guestTotal: GUEST_QUESTIONS } : {}),
-  };
-};
+const askStatus = async (req, wallet) => ({
+  premium: pay.paywallEnabled() ? isPremium(req) : true,
+  credits: await credits.balance(wallet),
+  free: await credits.freeLeft(freeKeyOf(req)),
+});
 app.get('/api/ask/balance', async (req, res) => {
   const wallet = walletOf(req);
   await settleOpenOrders(req);
@@ -280,31 +265,25 @@ async function chargeQuestion(req, res) {
   const wallet = walletOf(req);
   const deviceId = freeKeyOf(req);
   let paidWith = null;
-  const guest = isGuest(req);
   if (isTester(req)) {
     if (!allowAI(req, 300)) { bad(res, 'Tester limit: 300 questions a day.', 429); return null; }
     paidWith = 'tester';
-  } else if (guest && await guestTake(req.user.id)) {
-    paidWith = 'guest';
-  } else if (!guest && (!pay.paywallEnabled() || isPremium(req))) {
+  } else if (!pay.paywallEnabled() || isPremium(req)) {
     if (!allowAI(req, 30)) { bad(res, 'You have asked 30 questions today: the stars reset at midnight ✨', 429); return null; }
     paidWith = 'pass';
   } else if (wallet && ((await credits.spend(wallet)) !== null || (await settleOpenOrders(req) && (await credits.spend(wallet)) !== null))) {
     paidWith = 'wallet';
-  } else if (!guest && !limited(req, 'ask-free', 3) && await credits.takeFree(deviceId)) {
+  } else if (!limited(req, 'ask-free', 3) && await credits.takeFree(deviceId)) {
     paidWith = 'free';
   }
   if (!paidWith) {
     res.status(402).json({
-      error: guest
-        ? `You have used all ${GUEST_QUESTIONS} guest questions. Get ${credits.PACK_SIZE} more for ₹${credits.PACK_PRICE_PAISE / 100}, or sign in with Google to keep going.`
-        : `Get ${credits.PACK_SIZE} more questions for ₹${credits.PACK_PRICE_PAISE / 100}, or ask without limits with the Astaara Pass.`,
+      error: `Get ${credits.PACK_SIZE} more questions for ₹${credits.PACK_PRICE_PAISE / 100}, or ask without limits with the Astaara Pass.`,
       needQuestions: true,
     });
     return null;
   }
-  const refund = () => (paidWith === 'wallet' ? credits.refund(wallet) : paidWith === 'free' ? credits.giveBackFree(deviceId)
-    : paidWith === 'guest' ? kvCmd('HINCRBY', 'guest:asks', req.user.id, -1) : null);
+  const refund = () => (paidWith === 'wallet' ? credits.refund(wallet) : paidWith === 'free' ? credits.giveBackFree(deviceId) : null);
   return { paidWith, refund, wallet };
 }
 
@@ -475,15 +454,6 @@ async function attachPass(userId, pass) {
   if (user && pass) await accounts.saveUser({ ...user, passUntil: Math.max(user.passUntil || 0, pass.expiresAt) });
 }
 
-// TEMPORARY: guest access, everything unlocked, no Google. Off with GUEST_ACCESS=off.
-app.post('/api/auth/guest', async (req, res) => {
-  if (!accounts.guestEnabled()) return bad(res, 'Guest access is closed. Please continue with Google.', 403);
-  if (limited(req, 'guest', 20)) return bad(res, 'Too many guest sign-ins from this network today.', 429);
-  const user = await accounts.createGuestUser();
-  await analytics.guestSeen(user.id, true).catch(() => {});
-  res.json({ session: accounts.issueSession(user.id), user: accounts.publicUser(user), isNew: true });
-});
-
 app.post('/api/auth/google', async (req, res) => {
   if (!accounts.loginEnabled()) return bad(res, 'Google sign-in is not set up on this server yet.', 503);
   if (limited(req, 'login', 60)) return bad(res, 'Too many sign-in attempts. Please try again later.', 429);
@@ -512,8 +482,6 @@ app.put('/api/me/profile', async (req, res) => {
   if (!req.user) return bad(res, 'Please sign in again.', 401);
   const { profile, error } = accounts.cleanProfile(req.body?.profile);
   if (error) return bad(res, error);
-  // TEMPORARY guest access: guests must give their time of birth too
-  if (req.user.guest && !profile.birth.timeKnown) return bad(res, 'Add your time of birth. If you are not sure, your best guess is fine.');
   const user = { ...req.user, profile, persona: profile.persona };
   await accounts.saveUser(user);
   res.json({ user: accounts.publicUser(user) });
@@ -547,7 +515,7 @@ app.get('/api/me/export', async (req, res) => {
   res.json({
     exportedAt: new Date().toISOString(),
     about: 'Everything Astaara stores about you on our servers. Your Gossip chat and daily mood are kept only on your phone, so they are not part of this file.',
-    account: { id: u.id, email: u.email || null, name: u.googleName || null, picture: u.picture || null, guest: Boolean(u.guest), persona: u.persona || null,
+    account: { id: u.id, email: u.email || null, name: u.googleName || null, picture: u.picture || null, persona: u.persona || null,
       createdAt: u.createdAt || null, lastLoginAt: u.lastLoginAt || null, passUntil: u.passUntil || null },
     profile: u.profile || null,
     people: saved,
@@ -704,7 +672,7 @@ app.post('/api/gossip', async (req, res) => {
     image = { mediaType: `image/${m[1]}`, data: m[2] };
   }
   if (!text && !image) return bad(res, 'Type something first.');
-  // Guests are counted by their guest id; a Pass without an account by its pass id.
+  // Counted per account, or per Pass when there is no account.
   const who = gossipWho(req) || (req.user ? `u_${req.user.id}` : null) || `d_${String(req.body.deviceId || req.ip).slice(0, 40)}`;
   const taken = await gossipTake(who);
   if (taken.stop) {
@@ -1043,10 +1011,6 @@ app.get('/rashifal-2027/:sign', (req, res) => {
   seoCache(res); res.type('html').send(seo.yearSignPage(sign, seo.originOf(req)));
 });
 
-// A guest's app checks in every couple of minutes while open (the middleware records it).
-app.get('/api/ping', (_req, res) => res.json({ ok: true }));
-// Live "guests online now" for the Studio tile.
-app.get('/api/admin/guests-online', requireAdmin, async (_req, res) => res.json(await analytics.guestsOnline()));
 
 // Studio → Data protection: is encryption on, and how much stored data is still plaintext.
 async function protectionCounts() {
@@ -1059,7 +1023,20 @@ async function protectionCounts() {
   }
   return out;
 }
-app.get('/api/admin/data-protection', requireAdmin, async (_req, res) => res.json({ on: encryptionOn(), ...(await protectionCounts()) }));
+const isGuestId = (id) => String(id).startsWith('guest_');
+const guestAccounts = async () => Object.keys(kvObject(await kvCmd('HGETALL', 'users'))).filter(isGuestId);
+app.get('/api/admin/data-protection', requireAdmin, async (_req, res) => res.json({ on: encryptionOn(), guests: (await guestAccounts()).length, ...(await protectionCounts()) }));
+// Guest login was removed: this deletes the guest accounts, their saved people and guest statistics left behind.
+app.post('/api/admin/guest-data/delete', requireAdmin, async (_req, res) => {
+  const ids = await guestAccounts();
+  for (const id of ids) { await kvCmd('HDEL', 'users', id); await kvCmd('DEL', `people:${id}`); }
+  await kvCmd('DEL', 'guest:asks'); await kvCmd('DEL', 'an:guests'); await kvCmd('DEL', 'an:gseen');
+  for (let i = 0; i < 60; i++) {
+    const d = new Date(Date.now() + 330 * 60000 - i * 86400000).toISOString().slice(0, 10);
+    await kvCmd('DEL', `an:g:${d}`); await kvCmd('HDEL', `an:d:${d}`, 'guest_new');
+  }
+  res.json({ ok: true, deleted: ids.length });
+});
 app.post('/api/admin/data-protection/encrypt', requireAdmin, async (_req, res) => {
   if (!encryptionOn()) return bad(res, 'Set DATA_KEY (24 or more random characters) in your server environment first, then redeploy.');
   const users = kvObject(await kvCmd('HGETALL', 'users'));
@@ -1079,7 +1056,7 @@ app.post('/api/admin/data-protection/encrypt', requireAdmin, async (_req, res) =
 // Studio → UPI payments: every order, newest first; "refresh" asks UroPay about open ones.
 const orderRow = (o) => ({ id: o.uroPayOrderId, ref: o.merchantOrderId, email: o.email, name: o.name, product: o.product || 'pass',
   amount: (o.amountPaise || pay.PRICE_PAISE) / 100, status: o.status, utr: o.utr || null, createdAt: o.createdAt, completedAt: o.completedAt || null,
-  account: o.userId ? (String(o.userId).startsWith('guest_') ? 'guest' : 'google') : 'phone' });
+  account: o.userId ? 'google' : 'phone' });
 app.get('/api/admin/upi-orders', requireAdmin, async (req, res) => {
   let orders = (await kvAll('upi:orders')).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 60);
   if (req.query.refresh && pay.provider() === 'uropay') {
@@ -1104,8 +1081,7 @@ app.post('/api/admin/upi-orders/:id/deliver', requireAdmin, async (req, res) => 
 });
 
 app.get('/api/admin/analytics', requireAdmin, async (_req, res) => {
-  const [report, guests] = await Promise.all([analytics.report(), analytics.guestReport(GUEST_QUESTIONS).catch(() => null)]);
-  res.json({ ...report, guests });
+  res.json(await analytics.report());
 });
 
 // ---------- Astaara the friend (home-screen push notifications) ----------

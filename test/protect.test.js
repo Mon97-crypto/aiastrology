@@ -68,7 +68,8 @@ test('older plaintext data is sealed from the Studio, and members can download t
 
     // "Download my data": a signed-in member gets their account, profile and saved people.
     assert.equal((await json('/api/me/export')).status, 401, 'needs sign-in');
-    const g = (await json('/api/auth/guest', { method: 'POST' })).data;
+    await accounts.saveUser({ id: 'g_exp1', email: 'member@astaara.in', googleName: 'Member', profile: null, persona: 'astaara' });
+    const g = { session: accounts.issueSession('g_exp1'), user: { id: 'g_exp1' } };
     const h = { 'x-astaara-session': g.session, 'Content-Type': 'application/json' };
     await people.save(g.user.id, { id: 'pg1', name: 'Kiran', relation: 'friend', notes: 'college friend' });
     const ex = await json('/api/me/export', { headers: h });
