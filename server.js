@@ -679,13 +679,20 @@ const claimOk = (orderId, claim) => typeof claim === 'string' && claim.length ==
 
 /** Marks a UPI order paid and delivers it, exactly once: a pass, or a question pack. */
 async function completeUpiOrder(order) {
-  const done = { ...order, status: 'COMPLETED', completedAt: order.completedAt || Date.now() };
+  const stored = (await kvGet('upi:orders', order.uroPayOrderId)) || order;
+  // The pass is filed under one key for good, so delivering again (webhook, phone, Studio,
+  // restore) always finds the same pass and never makes a second one.
+  const passKey = stored.passKey || (stored.status === 'COMPLETED' ? stored.utr || stored.uroPayOrderId : order.uroPayOrderId);
+  const utr = order.utr || stored.utr || null;
+  // Remember the UTR, so the customer can restore with it on any phone.
+  if (utr) await kvCmd('HSETNX', 'upi:utr', utr, order.uroPayOrderId);
+  const done = { ...stored, ...order, utr, passKey, status: 'COMPLETED', completedAt: stored.completedAt || order.completedAt || Date.now() };
   if (order.product === 'questions') {
     const balance = await credits.creditOrder(order.walletId, order.uroPayOrderId);
     await kvSet('upi:orders', order.uroPayOrderId, done);
     return { questions: true, walletToken: credits.walletToken(order.walletId), credits: balance };
   }
-  const pass = await pay.recordPass({ orderId: order.uroPayOrderId, paymentId: order.utr || order.uroPayOrderId, email: order.email, contact: null, purchasedAt: order.createdAt || Date.now() });
+  const pass = await pay.recordPass({ orderId: order.uroPayOrderId, paymentId: passKey, email: order.email, contact: null, purchasedAt: order.createdAt || Date.now() });
   await kvSet('upi:orders', order.uroPayOrderId, { ...done, passId: pass.id });
   await attachPass(order.userId, pass);
   return { pass };
@@ -830,17 +837,46 @@ app.post('/api/pass/verify', async (req, res) => {
 app.post('/api/pass/restore', async (req, res) => {
   if (limited(req, 'restore', 30)) return bad(res, 'Too many attempts today. Please try again tomorrow.', 429);
   const pass = await pay.restorePass(req.body.email, req.body.paymentId);
-  if (!pass) {
-    // Maybe it was a question pack paid by UPI.
-    const utr = String(req.body.paymentId || '').replace(/\s+/g, '');
-    const orderId = UTR_RE.test(utr) && await kvCmd('HGET', 'upi:utr', utr);
-    const order = orderId && await kvGet('upi:orders', orderId);
-    if (order?.product === 'questions' && order.status === 'COMPLETED' && order.email === String(req.body.email || '').trim().toLowerCase()) {
-      return res.json({ product: 'questions', walletToken: credits.walletToken(order.walletId), credits: await credits.balance(order.walletId) });
+  if (pass) return res.json({ token: pay.issueToken(pass), expiresAt: pass.expiresAt });
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const utr = String(req.body.paymentId || '').replace(/\s+/g, '');
+  const notFound = () => bad(res, 'Nothing found for that email and payment ID.', 404);
+  if (!UTR_RE.test(utr) || !EMAIL_RE.test(email)) return notFound();
+
+  // A UPI payment: first by the UTR we already know...
+  let orderId = await kvCmd('HGET', 'upi:utr', utr);
+  let order = orderId && await kvGet('upi:orders', orderId);
+  if (order && order.email !== email) return notFound();
+  // ...else it was never typed in: hand it to UroPay against this customer's recent unpaid orders.
+  // UroPay matches it with the bank, so a made-up number unlocks nothing.
+  if (!order && pay.provider() === 'uropay') {
+    const open = (await kvAll('upi:orders')).filter((o) => o.email === email && !o.utr && UPI_OPEN(o) && Date.now() - o.createdAt < 30 * 86400000)
+      .sort((x, y) => y.createdAt - x.createdAt).slice(0, 3);
+    for (const o of open) {
+      if (Number(await kvCmd('HSETNX', 'upi:utr', utr, o.uroPayOrderId)) !== 1) return bad(res, 'This UPI reference number has already been used.', 409);
+      try {
+        const d = await uropay.submitUtr(o.uroPayOrderId, utr);
+        order = { ...o, utr, status: d.orderStatus || 'UTR_SUBMITTED', utrAt: Date.now() };
+        await kvSet('upi:orders', o.uroPayOrderId, order);
+        break;
+      } catch (err) {
+        await kvCmd('HDEL', 'upi:utr', utr);
+        console.error('uropay restore utr failed:', err.message);
+      }
     }
-    return bad(res, 'Nothing found for that email and payment ID.', 404);
   }
-  res.json({ token: pay.issueToken(pass), expiresAt: pass.expiresAt });
+  if (!order) return notFound();
+  if (order.status !== 'COMPLETED') order = await refreshUpiOrder({ ...order, checkedAt: 0 });
+  if (order.status === 'COMPLETED') {
+    const got = await completeUpiOrder(order);
+    if (got.questions) return res.json({ product: 'questions', walletToken: got.walletToken, credits: got.credits });
+    if (!pay.passActive(got.pass.expiresAt)) return bad(res, 'That pass has ended. You can buy a new one above.', 404);
+    const p = pay.isLifetimePass(got.pass.expiresAt) ? { ...got.pass, expiresAt: pay.LIFETIME_UNTIL } : got.pass;
+    return res.json({ token: pay.issueToken(p), expiresAt: p.expiresAt });
+  }
+  if (order.status === 'FAILED' || order.status === 'CANCELLED') return bad(res, 'UroPay marked this payment as not received. If money left your account, write to us with this UPI reference number.', 404);
+  // Found, but the bank confirmation is still on its way: this phone now waits for it.
+  res.json({ pending: true, status: order.status, product: order.product || 'pass', orderId: order.uroPayOrderId, claim: claimFor(order.uroPayOrderId), email });
 });
 
 const hits = new Map();
@@ -910,10 +946,17 @@ app.get('/api/admin/upi-orders', requireAdmin, async (req, res) => {
 });
 // Deliver an order by hand once you have seen the money in your bank (e.g. approved in the UroPay app).
 app.post('/api/admin/upi-orders/:id/deliver', requireAdmin, async (req, res) => {
-  const order = await kvGet('upi:orders', req.params.id);
+  let order = await kvGet('upi:orders', req.params.id);
   if (!order) return bad(res, 'Order not found.', 404);
+  const utr = String(req.body?.utr || '').replace(/\s+/g, '');
+  if (utr && !UTR_RE.test(utr)) return bad(res, 'A UPI reference (UTR) has 12 digits.');
+  if (utr && !order.utr) {
+    const owner = Number(await kvCmd('HSETNX', 'upi:utr', utr, order.uroPayOrderId)) === 1 ? order.uroPayOrderId : await kvCmd('HGET', 'upi:utr', utr);
+    if (owner !== order.uroPayOrderId) return bad(res, 'That UTR already belongs to another payment.', 409);
+    order = { ...order, utr };
+  }
   const got = await completeUpiOrder(order);
-  res.json({ ok: true, order: orderRow({ ...order, status: 'COMPLETED', completedAt: order.completedAt || Date.now() }), credits: got.credits ?? null, pass: Boolean(got.pass) });
+  res.json({ ok: true, order: orderRow(await kvGet('upi:orders', order.uroPayOrderId)), credits: got.credits ?? null, pass: Boolean(got.pass) });
 });
 
 app.get('/api/admin/analytics', requireAdmin, async (_req, res) => {

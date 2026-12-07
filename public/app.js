@@ -2425,7 +2425,11 @@ function openPaywall() {
   $('#rsBtn').onclick = async () => {
     try {
       const r = await api('/api/pass/restore', { method: 'POST', body: { email: $('#rsEmail').value, paymentId: $('#rsPay').value } });
-      if (r.walletToken) { store.set('wallet', r.walletToken); dlg.close(); toast(`✦ Restored: ${r.credits} questions left`); refreshAskBalance(); }
+      if (r.pending) {
+        // Found the payment; the bank confirmation is on its way. Wait for it like a fresh payment.
+        store.set('upiPending', { orderId: r.orderId, claim: r.claim, email: r.email, product: r.product, startedAt: Date.now(), utr: $('#rsPay').value.replace(/\s+/g, '') });
+        showUpiWaiting(dlg, r);
+      } else if (r.walletToken) { store.set('wallet', r.walletToken); dlg.close(); toast(`✦ Restored: ${r.credits} questions left`); refreshAskBalance(); }
       else activatePass(r);
     } catch (e) { err(e.message); }
   };
@@ -2878,10 +2882,11 @@ async function renderPayments(auth, refresh = false) {
   $('#payRefresh').onclick = () => { box.querySelector('#payRefresh').textContent = 'Checking…'; renderPayments(auth, true); };
   $$('[data-deliver]', box).forEach((b) => {
     b.onclick = async () => {
-      if (!confirm(`Deliver ${b.dataset.what}?\n\nOnly do this if the money is in your bank account.`)) return;
+      const utr = prompt(`Deliver ${b.dataset.what}?\n\nOnly do this if the money is in your bank account.\n\nUPI reference (UTR) from your bank SMS or UroPay, optional: it lets the customer restore this on any phone.`, '');
+      if (utr === null) return;
       b.disabled = true;
       try {
-        const d = await api(`/api/admin/upi-orders/${encodeURIComponent(b.dataset.deliver)}/deliver`, { method: 'POST', headers: auth });
+        const d = await api(`/api/admin/upi-orders/${encodeURIComponent(b.dataset.deliver)}/deliver`, { method: 'POST', headers: auth, body: { utr: utr.trim() } });
         toast(d.pass ? 'Pass delivered ✦' : `Delivered: ${d.credits} questions in their wallet ✦`);
         renderPayments(auth);
       } catch (e) { b.disabled = false; toast(e.message); }
