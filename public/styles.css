@@ -1516,3 +1516,8 @@ html { scroll-behavior: smooth; }
 .gw-go { display: grid; gap: 10px; }
 .gw-go .btn { width: 100%; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .gw-orb { animation: none; } }
+/* Studio: guests per day */
+.guest-bars { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; align-items: end; height: 90px; margin: 6px 0 4px; }
+.guest-bars div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+.guest-bars i { display: block; width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; background: linear-gradient(180deg, #f3d999, #a9802f); }
+.guest-bars small { font-size: .62rem; color: var(--mist); margin-top: 3px; }

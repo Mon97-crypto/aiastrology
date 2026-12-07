@@ -2885,6 +2885,16 @@ async function renderAnalytics(auth) {
       <div class="tile"><small>Passes sold, 30 days</small><b>${fmtN(k.paid30)}</b><span>${fmtP(k.new30 ? Math.round((k.paid30 / k.new30) * 1000) / 10 : null)} of new</span></div>
       <div class="tile"><small>Come back next day</small><b>${fmtP(k.retention.d1)}</b><span>D7 ${fmtP(k.retention.d7)} · D30 ${fmtP(k.retention.d30)}</span></div>
     </div>
+    ${a.guests ? (() => { const g = a.guests; const peak = Math.max(1, ...g.series.map((d) => d.active)); return `
+    <h3>Guests</h3>
+    <div class="tiles">
+      <div class="tile"><small>Unique guests, all time</small><b>${fmtN(g.total)}</b><span>${fmtN(g.new7)} new in 7 days</span></div>
+      <div class="tile"><small>Guests active today</small><b>${fmtN(g.activeToday)}</b><span>${fmtN(g.newToday)} new today</span></div>
+      <div class="tile"><small>Guests who asked</small><b>${fmtN(g.asked)}</b><span>${fmtN(g.questions)} questions in total</span></div>
+      <div class="tile"><small>Used all ${g.cap} questions</small><b>${fmtN(g.hitCap)}</b><span>${g.asked ? `${Math.round((g.hitCap / g.asked) * 100)}% of those who asked` : 'none yet'}</span></div>
+    </div>
+    <div class="guest-bars" role="img" aria-label="Unique guests per day, last 14 days">${g.series.map((d) => `<div title="${d.date}: ${d.active} active, ${d.new} new"><i style="height:${Math.round((d.active / peak) * 100)}%"></i><small>${Number(d.date.slice(8))}</small></div>`).join('')}</div>
+    <p class="small muted">Unique guests active each day, last 14 days. Counted on the server, one per guest account.</p>`; })() : ''}
     <h3>Active devices per day</h3>
     ${dayBars(a.series)}
     <div class="grid2 dash-grid">

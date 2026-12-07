@@ -47,6 +47,7 @@ app.use(async (req, res, next) => {
     await ensureReady();
     const uid = req.path.startsWith('/api/') ? accounts.sessionUser(req.get('x-astaara-session')) : null;
     req.user = uid ? await accounts.getUser(uid) : null;
+    if (req.user?.guest) analytics.guestSeen(req.user.id).catch(() => {}); // unique guests per day, for the Studio
     next();
   } catch (err) {
     // Keep the health check answering, so a broken storage connection is easy to diagnose.
@@ -455,6 +456,7 @@ app.post('/api/auth/guest', async (req, res) => {
   if (!accounts.guestEnabled()) return bad(res, 'Guest access is closed. Please continue with Google.', 403);
   if (limited(req, 'guest', 20)) return bad(res, 'Too many guest sign-ins from this network today.', 429);
   const user = await accounts.createGuestUser();
+  await analytics.guestSeen(user.id, true).catch(() => {});
   res.json({ session: accounts.issueSession(user.id), user: accounts.publicUser(user), isNew: true });
 });
 
@@ -819,7 +821,10 @@ app.post('/api/e', async (req, res) => {
   }
   res.status(204).end();
 });
-app.get('/api/admin/analytics', requireAdmin, async (_req, res) => res.json(await analytics.report()));
+app.get('/api/admin/analytics', requireAdmin, async (_req, res) => {
+  const [report, guests] = await Promise.all([analytics.report(), analytics.guestReport(GUEST_QUESTIONS).catch(() => null)]);
+  res.json({ ...report, guests });
+});
 
 // ---------- Astaara the friend (home-screen push notifications) ----------
 app.post('/api/push/subscribe', async (req, res) => {
