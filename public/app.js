@@ -495,7 +495,7 @@ function skyWheel(gochara, moonSign) {
       <text x="${x}" y="${y - 11}" text-anchor="middle" class="pglyph" fill="${PCOL[name]}">${GLYPH[name]}</text></g>`;
   }).join('');
   return `<svg viewBox="0 0 340 340" role="img" aria-label="The sidereal sky right now with all nine grahas">
-    <defs><radialGradient id="core"><stop offset="0" stop-color="#f6ecd2" stop-opacity=".9"/><stop offset=".35" stop-color="#b08a3e" stop-opacity=".35"/><stop offset="1" stop-color="#231942" stop-opacity="0"/></radialGradient></defs>
+    <defs><radialGradient id="core"><stop offset="0" stop-color="#d9b062" stop-opacity=".14"/><stop offset="1" stop-color="#d9b062" stop-opacity=".14"/></radialGradient></defs>
     <g class="wheel-spin">
       <circle class="z-ring" cx="${c}" cy="${c}" r="162"/><circle class="z-ring" cx="${c}" cy="${c}" r="128"/>
       <circle class="z-ticks" cx="${c}" cy="${c}" r="166"/>
@@ -508,7 +508,7 @@ function skyWheel(gochara, moonSign) {
 function ring(score) {
   const r = 64; const c = 2 * Math.PI * r;
   return `<div class="ring"><svg width="150" height="150" viewBox="0 0 150 150">
-    <defs><radialGradient id="rubyG" cx=".35" cy=".3"><stop offset="0" stop-color="#ffb3a6"/><stop offset=".5" stop-color="#b3192f"/><stop offset="1" stop-color="#4a0612"/></radialGradient><linearGradient id="rg" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#7a5418"/><stop offset=".45" stop-color="#f6e2a6"/><stop offset=".7" stop-color="#c9993f"/><stop offset="1" stop-color="#f2d58c"/></linearGradient></defs>
+    <defs><radialGradient id="rubyG" cx=".35" cy=".3"><stop offset="0" stop-color="#b3192f" stop-opacity="1"/><stop offset="1" stop-color="#b3192f" stop-opacity="1"/></radialGradient><linearGradient id="rg" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#d9b062" stop-opacity="1"/><stop offset="1" stop-color="#d9b062" stop-opacity="1"/></linearGradient></defs>
     <circle cx="75" cy="75" r="${r}" stroke="rgba(255,255,255,.08)" stroke-width="12" fill="none"/>
     <circle cx="75" cy="75" r="${r}" stroke="url(#rg)" stroke-width="12" fill="none" stroke-linecap="round"
       class="arc" stroke-dasharray="${c}" stroke-dashoffset="${c}" data-target="${c * (1 - score / 100)}"/>
@@ -777,7 +777,7 @@ function tarotFace(t) {
   }
   const top = t.arcana === 'major' ? ROMAN[t.number] : t.number <= 10 ? (t.number === 1 ? 'ACE' : String(t.number)) : t.rank.toUpperCase();
   return `<svg viewBox="0 0 ${W} ${H}" class="tarot-svg" role="img" aria-label="${esc(t.name)}">
-    <defs><radialGradient id="tg${t.id}" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="${bg}"/><stop offset="1" stop-color="#0b1026"/></radialGradient></defs>
+    <defs><radialGradient id="tg${t.id}" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="${bg}" stop-opacity="1"/><stop offset="1" stop-color="${bg}" stop-opacity="1"/></radialGradient></defs>
     <rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="14" fill="url(#tg${t.id})" stroke="${fg}" stroke-width="1.5"/>
     <rect x="9" y="9" width="${W - 18}" height="${H - 18}" rx="9" fill="none" stroke="${fg}" stroke-opacity=".45" stroke-dasharray="1 3"/>
     ${[[20, 20], [180, 20], [20, 310], [180, 310]].map(([x, y]) => `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="10" fill="${fg}">✦</text>`).join('')}
@@ -878,7 +878,7 @@ function constellationSvg(c) {
       <text x="${s.x.toFixed(1)}" y="${(s.y + r + 12).toFixed(1)}" text-anchor="middle" font-size="10" letter-spacing="1.5" fill="#f7f4eb" font-family="Inter, sans-serif">${s.name === 'Lagna' ? 'LAGNA' : `${GLYPH[s.name]}︎ ${s.name.toUpperCase()}`}</text></g>`;
   }).join('');
   return `<svg id="constSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" class="constellation" role="img" aria-label="Your birth constellation">
-    <defs><radialGradient id="cbg" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#1a1538"/><stop offset=".6" stop-color="#0f0b2c"/><stop offset="1" stop-color="#0b1026"/></radialGradient></defs>
+    <defs><radialGradient id="cbg" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#0f1429" stop-opacity="1"/><stop offset="1" stop-color="#0f1429" stop-opacity="1"/></radialGradient></defs>
     <rect width="400" height="400" rx="24" fill="url(#cbg)"/>${dust}
     <circle cx="200" cy="200" r="186" fill="none" stroke="#e6b85c" stroke-opacity=".18" stroke-dasharray="1 5"/>${lines}${nodes}</svg>`;
 }
@@ -1041,7 +1041,7 @@ function drawMatch() {
   <div class="card glow match-result reveal">
     <div class="match-names"><span>${esc(A)}</span><span class="match-heart">✦</span><span>${esc(B)}</span></div>
     <div class="ring match-ring"><svg width="150" height="150" viewBox="0 0 150 150">
-      <defs><radialGradient id="rubyG2" cx=".35" cy=".3"><stop offset="0" stop-color="#ffb3a6"/><stop offset=".5" stop-color="#b3192f"/><stop offset="1" stop-color="#4a0612"/></radialGradient><linearGradient id="mg" x1="0" x2="1"><stop offset="0" stop-color="#8e2a1c"/><stop offset=".55" stop-color="#c8553d"/><stop offset="1" stop-color="#f2d58c"/></linearGradient></defs>
+      <defs><radialGradient id="rubyG2" cx=".35" cy=".3"><stop offset="0" stop-color="#b3192f" stop-opacity="1"/><stop offset="1" stop-color="#b3192f" stop-opacity="1"/></radialGradient><linearGradient id="mg" x1="0" x2="1"><stop offset="0" stop-color="#d9b062" stop-opacity="1"/><stop offset="1" stop-color="#d9b062" stop-opacity="1"/></linearGradient></defs>
       <circle cx="75" cy="75" r="64" stroke="rgba(255,255,255,.08)" stroke-width="12" fill="none"/>
       <circle cx="75" cy="75" r="64" stroke="url(#mg)" stroke-width="12" fill="none" stroke-linecap="round" class="arc" stroke-dasharray="${circ}" stroke-dashoffset="${circ}" data-target="${circ * (1 - r.total / 36)}"/>
       <circle class="track-in" cx="75" cy="75" r="54"/>
@@ -1206,8 +1206,8 @@ function drawReunite() {
   <div class="card glow match-result reveal">
     <div class="eyebrow">You and ${ex}</div>
     <div class="ring match-ring"><svg width="150" height="150" viewBox="0 0 150 150">
-      <defs><radialGradient id="rubyG3" cx=".35" cy=".3"><stop offset="0" stop-color="#ffb3a6"/><stop offset=".5" stop-color="#b3192f"/><stop offset="1" stop-color="#4a0612"/></radialGradient>
-      <linearGradient id="mg3" x1="0" x2="1"><stop offset="0" stop-color="#8e2a1c"/><stop offset=".55" stop-color="#c8553d"/><stop offset="1" stop-color="#f2d58c"/></linearGradient></defs>
+      <defs><radialGradient id="rubyG3" cx=".35" cy=".3"><stop offset="0" stop-color="#b3192f" stop-opacity="1"/><stop offset="1" stop-color="#b3192f" stop-opacity="1"/></radialGradient>
+      <linearGradient id="mg3" x1="0" x2="1"><stop offset="0" stop-color="#d9b062" stop-opacity="1"/><stop offset="1" stop-color="#d9b062" stop-opacity="1"/></linearGradient></defs>
       <circle cx="75" cy="75" r="64" stroke="rgba(255,255,255,.08)" stroke-width="12" fill="none"/>
       <circle cx="75" cy="75" r="64" stroke="url(#mg3)" stroke-width="12" fill="none" stroke-linecap="round" class="arc" stroke-dasharray="${circ}" stroke-dashoffset="${circ}" data-target="${circ * (1 - r.match.total / 36)}"/>
       <circle class="track-in" cx="75" cy="75" r="54"/>
@@ -1711,7 +1711,7 @@ const PLANET_GLYPH = { Sun: '☉', Moon: '☽', Mars: '♂', Mercury: '☿', Jup
 function medallion(glyph, planet) {
   const col = PCOL[planet] || '#f3d999';
   return `<div class="medal" aria-hidden="true"><svg viewBox="0 0 220 220">
-    <defs><radialGradient id="mdG" cx=".5" cy=".42" r=".6"><stop offset="0" stop-color="${col}" stop-opacity=".55"/><stop offset=".55" stop-color="#3a2868" stop-opacity=".9"/><stop offset="1" stop-color="#140f30"/></radialGradient></defs>
+    <defs><radialGradient id="mdG" cx=".5" cy=".42" r=".6"><stop offset="0" stop-color="#151b36" stop-opacity="1"/><stop offset="1" stop-color="#151b36" stop-opacity="1"/></radialGradient></defs>
     <circle cx="110" cy="110" r="104" fill="none" stroke="#e6b85c" stroke-opacity=".35" stroke-dasharray="1 5"/>
     <circle cx="110" cy="110" r="92" fill="none" stroke="#e6b85c" stroke-width="1.4"/>
     <circle cx="110" cy="110" r="78" fill="url(#mdG)" stroke="#f3d999" stroke-opacity=".6"/>
@@ -2265,7 +2265,7 @@ function shrinkImage(file, max = 1280) {
 
 function pRing(score, label = String(score)) {
   const r = 30; const c = 2 * Math.PI * r;
-  return `<div class="p-ring"><svg width="76" height="76" viewBox="0 0 76 76"><defs><linearGradient id="prg" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#7a5418"/><stop offset=".45" stop-color="#f6e2a6"/><stop offset="1" stop-color="#c9993f"/></linearGradient></defs><circle cx="38" cy="38" r="${r}" stroke="rgba(255,255,255,.08)" stroke-width="7" fill="none"/>
+  return `<div class="p-ring"><svg width="76" height="76" viewBox="0 0 76 76"><defs><linearGradient id="prg" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#d9b062" stop-opacity="1"/><stop offset="1" stop-color="#d9b062" stop-opacity="1"/></linearGradient></defs><circle cx="38" cy="38" r="${r}" stroke="rgba(255,255,255,.08)" stroke-width="7" fill="none"/>
     <circle cx="38" cy="38" r="${r}" stroke="url(#prg)" stroke-width="7" fill="none" stroke-linecap="round" class="p-arc" stroke-dasharray="${c}" stroke-dashoffset="${c}" data-target="${c * (1 - Math.max(0, Math.min(100, score)) / 100)}"/></svg><b>${esc(label)}</b></div>`;
 }
 
