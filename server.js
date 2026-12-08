@@ -15,6 +15,7 @@ import * as seo from './lib/seo.js';
 import * as seoPages from './lib/seo-pages.js';
 import * as translate from './lib/translate.js';
 import { securityHeaders } from './lib/security.js';
+import { limited, hits } from './lib/ratelimit.js';
 import { encryptionOn, isSealed, seal as sealRec } from './lib/protect.js';
 import { gunaMilan, personFrom, describe } from './lib/match.js';
 import { reunionReading } from './lib/reunite.js';
@@ -146,16 +147,8 @@ function profileFrom(body) {
   return { chart: null, profile: { moonSign: Math.floor(moonSign), nakshatra: nak === null ? undefined : Math.floor(nak) } };
 }
 
-// Simple in-memory daily quota for AI calls, per IP.
-const quota = new Map();
-function allowAI(req, limit) {
-  const key = `${new Date().toISOString().slice(0, 10)}:${req.ip}`;
-  const used = quota.get(key) || 0;
-  if (quota.size > 50000) quota.clear();
-  if (used >= limit) return false;
-  quota.set(key, used + 1);
-  return true;
-}
+// A daily budget of AI calls per network, kept in shared storage (see lib/ratelimit.js).
+const allowAI = async (req, limit) => !(await limited(req, 'ai', limit));
 
 /** Tester mode: the owner's own device, signed in to the Studio, gets everything free. */
 function isTester(req) {
@@ -245,7 +238,7 @@ app.post('/api/today', async (req, res) => {
     const card = dailyCard(personSeed(req.body), localDateStr(now, place.tz));
     reading.tarot = card;
     let narrative = null;
-    if (req.body.ai && premium && aiEnabled() && allowAI(req, 20)) {
+    if (req.body.ai && premium && aiEnabled() && await allowAI(req, 20)) {
       narrative = await narrate(reading, { name: String(req.body.name || '').slice(0, 40), lang, persona: personaOf(req), about: await aboutOf(req) });
     }
     reading.tarot = publicCard(card, premium);
@@ -313,11 +306,11 @@ async function chargeQuestion(req, res) {
   let paidWith = null;
   const member = pay.paywallEnabled() && isPremium(req) ? memberKey(req) : null;
   if (isTester(req)) {
-    if (!allowAI(req, 300)) { bad(res, 'Tester limit: 300 questions a day.', 429); return null; }
+    if (!(await allowAI(req, 300))) { bad(res, 'Tester limit: 300 questions a day.', 429); return null; }
     paidWith = 'tester';
   } else if (!pay.paywallEnabled()) {
     // No payments configured (development): open to everyone, with a daily safety limit.
-    if (!allowAI(req, 60)) { bad(res, 'You have asked 60 questions today: the stars reset at midnight ✨', 429); return null; }
+    if (!(await allowAI(req, 60))) { bad(res, 'You have asked 60 questions today: the stars reset at midnight ✨', 429); return null; }
     paidWith = 'pass';
   } else if (isPremium(req)) {
     // Members: this month's included questions first, then any they have bought (those never expire).
@@ -325,7 +318,7 @@ async function chargeQuestion(req, res) {
     else if (wallet && ((await credits.spend(wallet)) !== null || (await settleOpenOrders(req) && (await credits.spend(wallet)) !== null))) paidWith = 'wallet';
   } else if (wallet && ((await credits.spend(wallet)) !== null || (await settleOpenOrders(req) && (await credits.spend(wallet)) !== null))) {
     paidWith = 'wallet';
-  } else if (!limited(req, 'ask-free', 3) && await credits.takeFree(deviceId)) {
+  } else if (!(await limited(req, 'ask-free', 3)) && await credits.takeFree(deviceId)) {
     paidWith = 'free';
   }
   if (!paidWith) {
@@ -342,17 +335,13 @@ async function chargeQuestion(req, res) {
 }
 
 // Language switcher: interface strings in Hindi, Kannada or Tamil, translated once and shared.
-const trQuota = new Map();
 app.post('/api/translate', async (req, res) => {
   const lang = String(req.body.lang || '');
   const texts = translate.cleanBatch(req.body.texts);
   if (!translate.UI_LANGS.includes(lang)) return bad(res, 'Unknown language.');
   if (!texts.length) return res.json({ translations: [] });
   // A generous per-IP budget of fresh strings a day keeps this from becoming a free translator.
-  const day = `${new Date().toISOString().slice(0, 10)}:${req.ip}`;
-  if (trQuota.size > 50000) trQuota.clear();
-  if ((trQuota.get(day) || 0) > 4000) return res.json({ translations: texts.map(() => null) });
-  trQuota.set(day, (trQuota.get(day) || 0) + texts.length);
+  if ((await hits(req, 'translate', texts.length)) - texts.length > 4000) return res.json({ translations: texts.map(() => null) });
   res.json({ translations: await translate.translateUi(texts, lang) });
 });
 
@@ -399,8 +388,8 @@ function calendarFor(req) {
 app.get('/api/timing/decisions', (_req, res) => res.json(Object.entries(DECISIONS).map(([key, d]) => ({ key, label: d.label, karakas: d.karakas }))));
 
 // Free: the calendar itself — risk index, GO/CAUTION/AVOID per day, best days, ranges to avoid.
-app.post('/api/timing', (req, res) => {
-  if (limited(req, 'timing', 300)) return bad(res, 'Too many checks today. The stars need a rest 🌙', 429);
+app.post('/api/timing', async (req, res) => {
+  if (await limited(req, 'timing', 300)) return bad(res, 'Too many checks today. The stars need a rest 🌙', 429);
   try {
     const { cal, error } = calendarFor(req);
     if (error) return bad(res, error);
@@ -474,8 +463,8 @@ function reunionInputs(body) {
 }
 
 // Free: the compatibility, today's relationship sky and the coming windows.
-app.post('/api/reunite', (req, res) => {
-  if (limited(req, 'reunite', 200)) return bad(res, 'Too many readings today. The stars need a rest 🌙', 429);
+app.post('/api/reunite', async (req, res) => {
+  if (await limited(req, 'reunite', 200)) return bad(res, 'Too many readings today. The stars need a rest 🌙', 429);
   const inp = reunionInputs(req.body);
   if (!inp) return bad(res, 'Add a birth date (or Rashi and star) for both of you.');
   try { res.json({ ...reunionReading(inp.me, inp.them, { chart: inp.chart }), aiEnabled: aiEnabled() }); } catch (err) { bad(res, err.message); }
@@ -510,7 +499,7 @@ async function attachPass(userId, pass) {
 
 app.post('/api/auth/google', async (req, res) => {
   if (!accounts.loginEnabled()) return bad(res, 'Google sign-in is not set up on this server yet.', 503);
-  if (limited(req, 'login', 60)) return bad(res, 'Too many sign-in attempts. Please try again later.', 429);
+  if (await limited(req, 'login', 60)) return bad(res, 'Too many sign-in attempts. Please try again later.', 429);
   let claims;
   try { claims = await accounts.verifyGoogleToken(req.body?.credential); } catch (err) { return bad(res, `Google sign-in failed: ${err.message}`, 401); }
   const { user: u, isNew } = await accounts.upsertGoogleUser(claims);
@@ -562,7 +551,7 @@ app.delete('/api/me', async (req, res) => {
 // The Gossip chat and the daily mood live only on their phone, so they are not here.
 app.get('/api/me/export', async (req, res) => {
   if (!req.user) return bad(res, 'Please sign in again.', 401);
-  if (limited(req, 'export', 10)) return bad(res, 'Too many downloads today. Please try again tomorrow.', 429);
+  if (await limited(req, 'export', 10)) return bad(res, 'Too many downloads today. Please try again tomorrow.', 429);
   const u = req.user;
   const saved = await people.list(u.id);
   res.set('Content-Disposition', 'attachment; filename="astaara-my-data.json"');
@@ -721,7 +710,7 @@ app.get('/api/gossip/status', async (req, res) => {
 app.post('/api/gossip', async (req, res) => {
   if (!aiEnabled()) return bad(res, 'Your gossip partner is not switched on yet.', 503);
   if (!isPremium(req)) return res.status(402).json({ error: 'Gossiping with Amaayra is part of the Astaara Pass.', needPass: true });
-  if (limited(req, 'gossip', 1500)) return bad(res, 'That is a lot of texting for one day. Come back tomorrow, bestie.', 429);
+  if (await limited(req, 'gossip', 1500)) return bad(res, 'That is a lot of texting for one day. Come back tomorrow, bestie.', 429);
   const text = String(req.body.text || '').trim().slice(0, 700);
   let image = null;
   if (req.body.image) {
@@ -831,18 +820,51 @@ async function completeUpiOrder(order) {
   if (order.product === 'questions') {
     const balance = await credits.creditOrder(order.walletId, order.uroPayOrderId, order.packSize || credits.PACK_SIZE);
     await kvSet('upi:orders', order.uroPayOrderId, done);
+    await unindexOpen(order);
     return { questions: true, walletToken: credits.walletToken(order.walletId), credits: balance };
   }
   if (String(order.product).startsWith('gossip')) {
     // Gossip texts go to the member's own balance, exactly once per paid order. They never expire.
     if (Number(await kvCmd('HSETNX', 'gossip:credited', order.uroPayOrderId, order.gossipWho)) === 1) await kvCmd('HINCRBY', 'gossip:credits', order.gossipWho, order.texts);
     await kvSet('upi:orders', order.uroPayOrderId, done);
+    await unindexOpen(order);
     return { gossip: true, texts: order.texts, bought: Math.max(0, Number(await kvCmd('HGET', 'gossip:credits', order.gossipWho)) || 0) };
   }
   const pass = await pay.recordPass({ orderId: order.uroPayOrderId, paymentId: passKey, email: order.email, contact: null, purchasedAt: order.createdAt || Date.now(), tier: order.product === 'lifetime' ? 'lifetime' : 'pass' });
   await kvSet('upi:orders', order.uroPayOrderId, { ...done, passId: pass.id });
   await attachPass(order.userId, pass);
   return { pass };
+}
+// ---- Order indexes: no request ever loads every order ----
+//   upi:open:<wallet or member>  hash  open question / Gossip orders of that person (expires after 8 days)
+//   upi:mail:<hash of email>     hash  that email's orders, for restoring a payment (expires after 31 days)
+//   upi:day:<YYYY-MM-DD>         hash  every order made that day, for the Studio list
+// Orders made before these existed are still found while there are only a few hundred orders in total.
+const LEGACY_ORDER_SCAN_MAX = Number(process.env.LEGACY_ORDER_SCAN_MAX ?? 300);
+let legacyScan = { at: 0, ok: true };
+async function legacyScanOk() {
+  if (LEGACY_ORDER_SCAN_MAX <= 0) return false;
+  if (Date.now() - legacyScan.at > 600000) legacyScan = { at: Date.now(), ok: Number(await kvCmd('HLEN', 'upi:orders')) <= LEGACY_ORDER_SCAN_MAX };
+  return legacyScan.ok;
+}
+const mailKey = (email) => crypto.createHash('sha256').update(String(email || '').toLowerCase()).digest('hex').slice(0, 24);
+const dayOf = (t) => new Date(t).toISOString().slice(0, 10);
+const ownerKeys = (o) => [...new Set([o.product === 'questions' ? o.walletId : null, String(o.product).startsWith('gossip') ? o.gossipWho : null].filter(Boolean))];
+async function indexOrder(o) {
+  try {
+    const id = o.uroPayOrderId; const t = String(o.createdAt);
+    await kvCmd('HSET', `upi:day:${dayOf(o.createdAt)}`, id, t);
+    await kvCmd('HSET', `upi:mail:${mailKey(o.email)}`, id, t); await kvCmd('EXPIRE', `upi:mail:${mailKey(o.email)}`, 31 * 86400);
+    for (const k of ownerKeys(o)) { await kvCmd('HSET', `upi:open:${k}`, id, t); await kvCmd('EXPIRE', `upi:open:${k}`, 8 * 86400); }
+  } catch (err) { console.error('order index:', err.message); }
+}
+const unindexOpen = (o) => Promise.all(ownerKeys(o).map((k) => kvCmd('HDEL', `upi:open:${k}`, o.uroPayOrderId))).catch(() => null);
+/** The orders listed in an index hash, newest first, loaded one by one (never the whole table). */
+async function ordersFromIndex(hash, max = 6) {
+  const entries = Object.entries(kvObject(await kvCmd('HGETALL', hash))).sort((a, b) => Number(b[1]) - Number(a[1])).slice(0, max);
+  const out = [];
+  for (const [id] of entries) { const o = await kvGet('upi:orders', id); if (o) out.push(o); }
+  return out;
 }
 const UPI_OPEN = (o) => o.status !== 'COMPLETED' && o.status !== 'FAILED' && o.status !== 'CANCELLED';
 /** Asks UroPay about one open order (at most every 8 seconds) and delivers it if it is paid. */
@@ -853,6 +875,7 @@ async function refreshUpiOrder(order) {
     if (status === 'COMPLETED') { await completeUpiOrder(order); return { ...order, status: 'COMPLETED' }; }
     const next = { ...order, status: status || order.status, checkedAt: Date.now() };
     await kvSet('upi:orders', order.uroPayOrderId, next);
+    if (!UPI_OPEN(next)) await unindexOpen(next);
     return next;
   } catch (err) { console.error('uropay status failed:', err.message); return order; }
 }
@@ -865,7 +888,10 @@ async function settleOpenOrders(req) {
   if (pay.provider() !== 'uropay') return false;
   const wallet = walletOf(req); const who = memberKey(req);
   if (!wallet && !who) return false;
-  const mine = (await kvAll('upi:orders')).filter((o) => UPI_OPEN(o) && Date.now() - o.createdAt < 7 * 86400000 && (
+  const found = new Map();
+  for (const k of new Set([wallet, who].filter(Boolean))) for (const o of await ordersFromIndex(`upi:open:${k}`)) found.set(o.uroPayOrderId, o);
+  if (await legacyScanOk()) for (const o of await kvAll('upi:orders')) if (!found.has(o.uroPayOrderId)) found.set(o.uroPayOrderId, o);
+  const mine = [...found.values()].filter((o) => UPI_OPEN(o) && Date.now() - o.createdAt < 7 * 86400000 && (
     (o.product === 'questions' && wallet && (o.walletId === wallet || (req.user && o.userId === req.user.id)))
     || (String(o.product).startsWith('gossip') && who && o.gossipWho === who))).slice(-3);
   let got = false;
@@ -881,7 +907,7 @@ const deliveredBody = (order, got) => (got.gossip
 
 app.post('/api/pass/upi/order', async (req, res) => {
   if (pay.provider() !== 'uropay' || !pay.paywallEnabled()) return bad(res, 'UPI payments are not set up on this server.', 503);
-  if (limited(req, 'upi-order', 20)) return bad(res, 'Too many attempts today. Please try again tomorrow.', 429);
+  if (await limited(req, 'upi-order', 20)) return bad(res, 'Too many attempts today. Please try again tomorrow.', 429);
   const email = String(req.body.email || req.user?.email || '').trim().toLowerCase();
   const name = String(req.body.name || req.user?.profile?.name || '').trim().slice(0, 60) || 'Astaara friend';
   if (!EMAIL_RE.test(email)) return bad(res, 'Enter a valid email: your receipt and restore option use it.');
@@ -901,7 +927,9 @@ app.post('/api/pass/upi/order', async (req, res) => {
   const label = gossipPack ? `Astaara ${gossipPack.texts} Gossip texts` : product === 'questions' ? `Astaara ${packSize} questions` : product === 'lifetime' ? 'Astaara Lifetime' : 'Astaara Pass';
   try {
     const o = await uropay.createOrder({ merchantOrderId, amountPaise, customerName: name, customerEmail: email, transactionNote: `${label} ${merchantOrderId}` });
-    await kvSet('upi:orders', o.uroPayOrderId, { uroPayOrderId: o.uroPayOrderId, merchantOrderId, email, name, product, amountPaise, packSize, texts: gossipPack?.texts || null, gossipWho: gossipPack ? memberKey(req) : null, walletId, userId: req.user?.id || null, status: 'CREATED', createdAt: Date.now() });
+    const record = { uroPayOrderId: o.uroPayOrderId, merchantOrderId, email, name, product, amountPaise, packSize, texts: gossipPack?.texts || null, gossipWho: gossipPack ? memberKey(req) : null, walletId, userId: req.user?.id || null, status: 'CREATED', createdAt: Date.now() };
+    await kvSet('upi:orders', o.uroPayOrderId, record);
+    await indexOrder(record);
     res.json({ orderId: o.uroPayOrderId, claim: claimFor(o.uroPayOrderId), upiString: o.upiString, qrCode: o.qrCode, amount: o.amountInRupees, product, packSize, texts: gossipPack?.texts || null });
   } catch (err) {
     console.error('uropay order failed:', err.message);
@@ -993,7 +1021,7 @@ app.post('/api/pass/verify', async (req, res) => {
 });
 
 app.post('/api/pass/restore', async (req, res) => {
-  if (limited(req, 'restore', 30)) return bad(res, 'Too many attempts today. Please try again tomorrow.', 429);
+  if (await limited(req, 'restore', 30)) return bad(res, 'Too many attempts today. Please try again tomorrow.', 429);
   const pass = await pay.restorePass(req.body.email, req.body.paymentId);
   if (pass) return res.json({ token: pay.issueToken(pass), expiresAt: pass.expiresAt });
   const email = String(req.body.email || '').trim().toLowerCase();
@@ -1008,7 +1036,9 @@ app.post('/api/pass/restore', async (req, res) => {
   // ...else it was never typed in: hand it to UroPay against this customer's recent unpaid orders.
   // UroPay matches it with the bank, so a made-up number unlocks nothing.
   if (!order && pay.provider() === 'uropay') {
-    const open = (await kvAll('upi:orders')).filter((o) => o.email === email && !o.utr && UPI_OPEN(o) && Date.now() - o.createdAt < 30 * 86400000)
+    const known = new Map((await ordersFromIndex(`upi:mail:${mailKey(email)}`)).map((o) => [o.uroPayOrderId, o]));
+    if (await legacyScanOk()) for (const o of await kvAll('upi:orders')) if (o.email === email && !known.has(o.uroPayOrderId)) known.set(o.uroPayOrderId, o);
+    const open = [...known.values()].filter((o) => o.email === email && !o.utr && UPI_OPEN(o) && Date.now() - o.createdAt < 30 * 86400000)
       .sort((x, y) => y.createdAt - x.createdAt).slice(0, 3);
     for (const o of open) {
       if (Number(await kvCmd('HSETNX', 'upi:utr', utr, o.uroPayOrderId)) !== 1) return bad(res, 'This UPI reference number has already been used.', 409);
@@ -1038,18 +1068,9 @@ app.post('/api/pass/restore', async (req, res) => {
   res.json({ pending: true, status: order.status, product: order.product || 'pass', orderId: order.uroPayOrderId, claim: claimFor(order.uroPayOrderId), email });
 });
 
-const hits = new Map();
-function limited(req, name, max) {
-  const key = `${name}:${new Date().toISOString().slice(0, 10)}:${req.ip}`;
-  const n = (hits.get(key) || 0) + 1;
-  if (hits.size > 50000) hits.clear();
-  hits.set(key, n);
-  return n > max;
-}
-
 // ---------- Match (Ashtakoota Guna Milan) ----------
 app.post('/api/match', async (req, res) => {
-  if (limited(req, 'match', 200)) return bad(res, 'Too many matches today. The stars need a rest 🌙', 429);
+  if (await limited(req, 'match', 200)) return bad(res, 'Too many matches today. The stars need a rest 🌙', 429);
   const clean = (p) => p && ({ ...p, name: String(p.name || '').trim().slice(0, 40) || undefined });
   const a = personFrom(clean(req.body.a)); const b = personFrom(clean(req.body.b));
   if (!a || !b) return bad(res, 'Add a birth date, or a Moon sign and birth star, for both people.');
@@ -1059,7 +1080,7 @@ app.post('/api/match', async (req, res) => {
     const da = describe(a), db = describe(b);
     const premium = isPremium(req);
     let narrative = null;
-    if (req.body.ai && premium && aiEnabled() && allowAI(req, 30)) narrative = await matchReading(result, { a: da, b: db, lang, persona: personaOf(req), about: await aboutOf(req) });
+    if (req.body.ai && premium && aiEnabled() && await allowAI(req, 30)) narrative = await matchReading(result, { a: da, b: db, lang, persona: personaOf(req), about: await aboutOf(req) });
     res.json({ a: da, b: db, result, narrative, premium, aiEnabled: aiEnabled() });
   } catch (err) {
     bad(res, err.message);
@@ -1068,7 +1089,7 @@ app.post('/api/match', async (req, res) => {
 
 // ---------- Analytics (first-party, anonymous) ----------
 app.post('/api/e', async (req, res) => {
-  if (!limited(req, 'events', 2000)) {
+  if (!(await limited(req, 'events', 2000, { every: 20 }))) {
     const { aid, e, k, source } = req.body || {};
     // Awaited: on Vercel the function may freeze as soon as the response is sent.
     await analytics.track(aid, e, { k, source }).catch((err) => console.error('analytics:', err.message));
@@ -1146,12 +1167,25 @@ app.post('/api/admin/data-protection/encrypt', requireAdmin, async (_req, res) =
   res.json({ ok: true, encrypted: done, ...(await protectionCounts()) });
 });
 
+/** The newest orders for the Studio: a full list while there are few, otherwise the last days by their day index. */
+async function recentOrders(limit) {
+  if (await legacyScanOk()) return (await kvAll('upi:orders')).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, limit);
+  const entries = [];
+  for (let i = 0; i < 45 && entries.length < limit; i++) {
+    const h = kvObject(await kvCmd('HGETALL', `upi:day:${dayOf(Date.now() - i * 86400000)}`));
+    entries.push(...Object.entries(h).map(([id, t]) => [id, Number(t)]));
+  }
+  entries.sort((a, b) => b[1] - a[1]);
+  const out = [];
+  for (const [id] of entries.slice(0, limit)) { const o = await kvGet('upi:orders', id); if (o) out.push(o); }
+  return out;
+}
 // Studio → UPI payments: every order, newest first; "refresh" asks UroPay about open ones.
 const orderRow = (o) => ({ id: o.uroPayOrderId, ref: o.merchantOrderId, email: o.email, name: o.name, product: o.product || 'pass',
   amount: (o.amountPaise || pay.PRICE_PAISE) / 100, status: o.status, utr: o.utr || null, createdAt: o.createdAt, completedAt: o.completedAt || null,
   account: o.userId ? 'google' : 'phone' });
 app.get('/api/admin/upi-orders', requireAdmin, async (req, res) => {
-  let orders = (await kvAll('upi:orders')).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 60);
+  let orders = await recentOrders(60);
   if (req.query.refresh && pay.provider() === 'uropay') {
     const open = orders.filter((o) => UPI_OPEN(o) && Date.now() - o.createdAt < 14 * 86400000).slice(0, 10);
     for (const o of open) { const n = await refreshUpiOrder({ ...o, checkedAt: 0 }); orders = orders.map((x) => (x.uroPayOrderId === o.uroPayOrderId ? n : x)); }
@@ -1180,10 +1214,10 @@ app.get('/api/admin/analytics', requireAdmin, async (_req, res) => {
 // ---------- Astaara the friend (home-screen push notifications) ----------
 app.post('/api/push/subscribe', async (req, res) => {
   if (!notify.pushEnabled()) return bad(res, 'Notifications are switched off on this server.', 404);
-  if (limited(req, 'push-sub', 60)) return bad(res, 'Too many requests, try again tomorrow.', 429);
+  if (await limited(req, 'push-sub', 60)) return bad(res, 'Too many requests, try again tomorrow.', 429);
   try {
     const sub = await notify.upsert(req.body);
-    if (req.body.welcome && !limited(req, 'push-welcome', 5)) await notify.sendWelcome(sub);
+    if (req.body.welcome && !(await limited(req, 'push-welcome', 5))) await notify.sendWelcome(sub);
     res.json({ ok: true, cadence: sub.cadence });
   } catch (err) {
     bad(res, err.message);
