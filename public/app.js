@@ -524,6 +524,22 @@ function ruleNarrative(r) {
   return parts.join('');
 }
 
+/** What a free member sees of the personal reading: its opening lines are readable, the rest fades out. */
+function glimpseCard(r) {
+  const pick = (v, [hi, mid, lo]) => (v >= 65 ? hi : v >= 40 ? mid : lo);
+  const lines = [
+    ['Love', pick(r.scores.love, [['Love is warm today: say what you have been holding back', ', and let someone see how much they matter to you.'], ['Love asks for patience today: listen more than you speak', ', and the right words will come at the right time.'], ['Love needs gentleness today: keep it light and unhurried', ', and do not read too much into a quiet reply.']])],
+    ['Work', pick(r.scores.career, [['Work rewards a bold first move today: start the thing', ' you have been putting off, before the afternoon slips away.'], ['Work moves steadily today: finish what is open', ' and save the new ideas for a brighter window.'], ['Work asks you to slow down today: protect your energy', ' and leave the big decisions for another day.']])],
+    ['Money', pick(r.scores.money, [['Money flows more easily today: a good day to ask', ' for what you are owed or to plan the next step.'], ['Money wants care today: check the small things', ' before you commit to anything large.'], ['Money asks for restraint today: hold off on spending', ' and let a decision wait until tomorrow.']])],
+  ];
+  const first = esc(String(profile?.name || '').split(' ')[0] || 'friend');
+  return `<div class="glimpse"><div class="gl-head"><span>✦ Your personal reading</span><small>written by Astaara for ${first}</small></div>
+    <p class="gl-open">${first}, here is how today really sits for you.</p>
+    ${lines.map(([k, [seen, hidden]]) => `<p class="gl-line"><b>${k}</b> ${esc(seen.replace(/^(Love|Work|Money) /, ''))}<span class="gl-hide" aria-hidden="true">${esc(hidden)} Astaara goes on to say what to do about it, and when.</span></p>`).join('')}
+    <div class="gl-cta"><p>The full reading is written fresh each day from your chart and your mood, with your best hour for love, work and money.</p>
+      <button class="btn primary" data-paywall>✦ Read it all · Astaara Pass ${rupees(META.pass.price)}</button></div></div>`;
+}
+
 function paragraphs(text) { return text.split(/\n{2,}|\n/).filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join(''); }
 function ordinal(n) { const s = ['th', 'st', 'nd', 'rd']; const v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
 
@@ -598,7 +614,7 @@ function drawToday() {
   <section class="flat prose-block">
     <div class="eyebrow" id="narrativeTag">${lastReading.narrative ? 'Astaara says' : META.aiEnabled ? 'Reading the sky…' : 'Your reading'}</div>
     <div class="narrative prose" id="narrative">${lastReading.narrative ? paragraphs(lastReading.narrative) : ruleNarrative(r)}</div>
-    ${META.aiEnabled && !isPro() ? lockTeaser(`Astaara's personal reading in ${{ hindi: 'हिंदी', hinglish: 'Hinglish', kannada: 'ಕನ್ನಡ', tamil: 'தமிழ்' }[profile.lang] || 'English'}, written for your chart`) : ''}
+    ${META.aiEnabled && !isPro() ? glimpseCard(r) : ''}
   </section>
 
   <section class="flat why">

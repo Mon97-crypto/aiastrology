@@ -24,7 +24,7 @@ const pay = await import('../lib/payments.js');
 const kv = await import('../lib/kv.js');
 test.after(() => { claude.close(); claude.closeAllConnections?.(); });
 
-test('one personal reading per member per day, kept encrypted, and still on the top model', async () => {
+test('one personal reading per member per day, kept encrypted, on the middle model', async () => {
   const server = app.listen(0); const base = `http://localhost:${server.address().port}`;
   const today = (h, extra = {}) => fetch(`${base}/api/today`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...h }, body: JSON.stringify({ ai: true, moonSign: 3, lang: 'english', name: 'Ana', place: { lat: 12.97, lon: 77.59, tz: 330 }, ...extra }) }).then((r) => r.json());
   try {
@@ -34,7 +34,7 @@ test('one personal reading per member per day, kept encrypted, and still on the 
 
     const first = await today(a, { mood: 'good' });
     assert.equal(calls, 1); assert.match(first.narrative, /day number 1/);
-    assert.equal(models[0], 'claude-opus-5-5', 'the daily reading stays on the top model');
+    assert.equal(models[0], 'claude-sonnet-5-5', 'the daily reading runs on the middle model');
     // Opening again, even after the server forgot its memory, is free.
     const again = await today(a, { mood: 'good' });
     assert.equal(calls, 1, 'no second AI call'); assert.equal(again.narrative, first.narrative);
