@@ -16,6 +16,7 @@ import * as seoPages from './lib/seo-pages.js';
 import * as translate from './lib/translate.js';
 import { securityHeaders } from './lib/security.js';
 import { limited, hits } from './lib/ratelimit.js';
+import * as usage from './lib/usage.js';
 import { encryptionOn, isSealed, seal as sealRec, open as openRec } from './lib/protect.js';
 import { gunaMilan, personFrom, describe } from './lib/match.js';
 import { reunionReading } from './lib/reunite.js';
@@ -834,6 +835,7 @@ async function completeUpiOrder(order) {
     const balance = await credits.creditOrder(order.walletId, order.uroPayOrderId, order.packSize || credits.PACK_SIZE);
     await kvSet('upi:orders', order.uroPayOrderId, done);
     await unindexOpen(order);
+    await usage.recordRevenue(order.uroPayOrderId, 'questions', order.amountPaise || credits.PACK_PRICE_PAISE);
     return { questions: true, walletToken: credits.walletToken(order.walletId), credits: balance };
   }
   if (String(order.product).startsWith('gossip')) {
@@ -841,10 +843,12 @@ async function completeUpiOrder(order) {
     if (Number(await kvCmd('HSETNX', 'gossip:credited', order.uroPayOrderId, order.gossipWho)) === 1) await kvCmd('HINCRBY', 'gossip:credits', order.gossipWho, order.texts);
     await kvSet('upi:orders', order.uroPayOrderId, done);
     await unindexOpen(order);
+    await usage.recordRevenue(order.uroPayOrderId, order.product, order.amountPaise);
     return { gossip: true, texts: order.texts, bought: Math.max(0, Number(await kvCmd('HGET', 'gossip:credits', order.gossipWho)) || 0) };
   }
   const pass = await pay.recordPass({ orderId: order.uroPayOrderId, paymentId: passKey, email: order.email, contact: null, purchasedAt: order.createdAt || Date.now(), tier: order.product === 'lifetime' ? 'lifetime' : 'pass' });
   await kvSet('upi:orders', order.uroPayOrderId, { ...done, passId: pass.id });
+  await usage.recordRevenue(order.uroPayOrderId, order.product === 'lifetime' ? 'lifetime' : 'pass', order.amountPaise || (order.product === 'lifetime' ? pay.LIFETIME_PRICE_PAISE : pay.PRICE_PAISE));
   await attachPass(order.userId, pass);
   return { pass };
 }
@@ -1029,6 +1033,7 @@ app.post('/api/pass/verify', async (req, res) => {
     return bad(res, 'Payment could not be verified. If money was debited, message us on Instagram with your payment ID.', 400);
   }
   const pass = await pay.recordPass({ orderId, paymentId, email: email || req.user?.email, contact });
+  await usage.recordRevenue(paymentId, 'pass', pay.PRICE_PAISE);
   await attachPass(req.user?.id, pass);
   res.json({ token: pay.issueToken(pass), expiresAt: pass.expiresAt });
 });
@@ -1138,6 +1143,9 @@ app.get('/rashifal-2027/:sign', (req, res) => {
   seoCache(res); res.type('html').send(seo.yearSignPage(sign, seo.originOf(req)));
 });
 
+
+// Studio → AI usage: what each feature spends, against the share of revenue you allow for AI.
+app.get('/api/admin/ai-usage', requireAdmin, async (_req, res) => res.json(await usage.usageReport()));
 
 // Studio → Data protection: is encryption on, and how much stored data is still plaintext.
 async function protectionCounts() {

@@ -3079,12 +3079,14 @@ async function renderStudio() {
       <p class="small muted">Change the astrologer persona from your profile (☸) to compare voices. Studio sign-in lasts 7 days; after that, sign in here again.</p>` : ''}
   </div>
   <div class="card" id="paymentsBox"><p class="muted">Loading payments…</p></div>
+  <div class="card" id="aiBox"><p class="muted">Loading AI usage…</p></div>
   <div class="card" id="protectBox"><p class="muted">Checking data protection…</p></div>
   <div class="card" id="analyticsBox"><p class="muted">Loading growth numbers…</p></div>
   <div class="btn-row" style="justify-content:center"><button class="btn small" id="logout">Log out</button></div>`;
   renderAnalytics({ Authorization: `Bearer ${token}` });
   renderPayments({ Authorization: `Bearer ${token}` });
   renderProtection({ Authorization: `Bearer ${token}` });
+  renderAiUsage({ Authorization: `Bearer ${token}` });
   $('#logout').onclick = () => { store.set('adminToken', null); setTester(false); renderStudio(); };
   $('#testerSw').onclick = () => { setTester(!store.get('tester')); renderStudio(); };
   $('#testerClear')?.addEventListener('click', () => { store.set('askHistory', []); toast('Test chat cleared'); });
@@ -3102,6 +3104,41 @@ function syncTesterPill() {
   let pill = $('#testerPill');
   if (store.get('tester') && !pill) { $('.topbar-right').insertAdjacentHTML('afterbegin', '<a id="testerPill" class="tester-pill" href="#studio" title="Tester mode is on" aria-label="Tester mode is on">🧪<span class="tp-t"> Tester</span></a>'); }
   else if (!store.get('tester') && pill) pill.remove();
+}
+
+// ---------- STUDIO: AI USAGE ----------
+const inr = (n) => `₹${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: n >= 100 ? 0 : 2 })}`;
+async function renderAiUsage(auth) {
+  const box = $('#aiBox');
+  if (!box) return;
+  let r;
+  try { r = await api('/api/admin/ai-usage', { headers: auth }); } catch (e) { box.innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  const b = r.budget;
+  const state = b.usedPct === null ? 'none' : b.projectedPct > 100 ? 'red' : b.projectedPct > 80 ? 'amber' : 'green';
+  const peak = Math.max(0.01, ...r.days.map((d) => d.inr));
+  box.innerHTML = `
+    <div class="dash-head"><h2>🤖 AI usage</h2><button class="btn small" id="aiRefresh">Refresh</button></div>
+    <p class="small muted">Estimated from the tokens each call used, at current prices (₹${r.usdInr} = $1). Your Anthropic Console is the exact bill.</p>
+    <div class="tiles">
+      <div class="tile"><small>Today</small><b>${inr(r.today)}</b></div>
+      <div class="tile"><small>Last 7 days</small><b>${inr(r.last7)}</b></div>
+      <div class="tile"><small>This month</small><b>${inr(r.month)}</b><span>on track for ${inr(b.projected)}</span></div>
+      <div class="tile"><small>Last 30 days</small><b>${inr(r.last30)}</b></div>
+    </div>
+    <div class="budget ${state}">
+      <div class="budget-h"><b>AI budget: ${b.pct}% of what members' payments earn</b>${state === 'none' ? '' : `<span class="budget-chip">${state === 'green' ? 'On track' : state === 'amber' ? 'Close to the limit' : 'Over budget'}</span>`}</div>
+      ${state === 'none'
+        ? '<p class="small muted">No payments counted yet. Revenue is counted from the day this version went live, so the budget appears after the first payment.</p>'
+        : `<div class="budget-bar"><i style="width:${Math.min(100, b.usedPct)}%"></i><u style="left:${Math.min(100, b.projectedPct)}%"></u></div>
+           <p class="small">This month's budget is <b>${inr(b.monthlyInr)}</b> (${b.pct}% of ${inr(r.revenue.recognisedNet)} earned this month${r.gstPercent ? `, after ${r.gstPercent}% GST` : ''}). So far <b>${Math.round(b.usedPct)}%</b> of it is used, and at this pace the month ends at <b>${Math.round(b.projectedPct)}%</b>: AI would take about <b>${Math.round(b.aiShareOfRevenue)}%</b> of this month's revenue${b.aiShareOfRevenue > b.pct ? `, above your ${b.pct}% goal` : `, within your ${b.pct}% goal`}.</p>`}
+      <p class="small muted">Revenue is spread the way you deliver it: a 3-year Pass over 36 months, Lifetime over 60, top-ups when bought. You have collected ${inr(r.revenue.collected)} in total.</p>
+    </div>
+    <h3>Per day, last 14 days</h3>
+    <div class="ai-bars" role="img" aria-label="AI cost per day, last 14 days">${r.days.map((d) => `<div title="${d.date}: ${inr(d.inr)}"><i style="height:${Math.round((d.inr / peak) * 100)}%"></i><small>${Number(d.date.slice(8))}</small></div>`).join('')}</div>
+    <h3>By feature, last 30 days</h3>
+    ${r.features.length ? `<div class="table-wrap"><table class="dtable"><thead><tr><th>Feature</th><th>Calls</th><th>Per call</th><th>Total</th><th>Share</th></tr></thead><tbody>
+      ${r.features.map((f) => `<tr><td>${esc(f.label)}</td><td>${fmtN(f.calls)}</td><td>${inr(f.perCall)}</td><td><b>${inr(f.inr)}</b></td><td>${Math.round(f.share * 100)}%</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">No AI calls recorded yet. They are counted from the day this version went live.</p>'}`;
+  $('#aiRefresh').onclick = () => { $('#aiRefresh').textContent = 'Loading…'; renderAiUsage(auth); };
 }
 
 // ---------- STUDIO: DATA PROTECTION ----------

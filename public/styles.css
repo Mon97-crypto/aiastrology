@@ -1752,3 +1752,20 @@ html { scroll-behavior: smooth; }
 .gl-hide { filter: blur(4px); opacity: .55; user-select: none; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, #000 30%, transparent 100%); mask-image: linear-gradient(90deg, #000 30%, transparent 100%); }
 .gl-cta { margin-top: 12px; text-align: center; }
 .gl-cta p { margin: 0 0 10px; font-size: .9rem; color: var(--muted); }
+
+
+/* ---------- Studio: AI usage and budget ---------- */
+.budget { margin: 14px 0; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(247, 244, 235, .03); }
+.budget-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 10px; }
+.budget-chip { padding: 3px 10px; border-radius: 99px; font: 600 .75rem var(--sans); background: rgba(247, 244, 235, .1); }
+.budget.green { border-color: rgba(92, 194, 168, .6); } .budget.green .budget-chip { background: rgba(92, 194, 168, .2); color: #9fe6d6; }
+.budget.amber { border-color: rgba(230, 184, 92, .7); } .budget.amber .budget-chip { background: rgba(230, 184, 92, .2); color: var(--gold-light); }
+.budget.red { border-color: rgba(224, 122, 99, .8); } .budget.red .budget-chip { background: rgba(224, 122, 99, .25); color: #f3b5a6; }
+.budget-bar { position: relative; height: 12px; border-radius: 99px; background: rgba(255, 255, 255, .1); margin: 6px 0 10px; }
+.budget-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--gold); }
+.budget.green .budget-bar i { background: #5cc2a8; } .budget.red .budget-bar i { background: #e07a63; }
+.budget-bar u { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ivory); opacity: .8; }
+.ai-bars { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; align-items: end; height: 90px; margin: 6px 0 4px; }
+.ai-bars div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+.ai-bars i { display: block; width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--gold); }
+.ai-bars small { font-size: .62rem; color: var(--mist); margin-top: 3px; }
