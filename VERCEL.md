@@ -83,3 +83,12 @@ Settings → Domains → add `astaara.in` (or yours) and follow the DNS steps. H
 - **Neon free tier:** 0.5 GB storage, which is plenty for passes, subscribers and analytics for a long time. Neon pauses when idle, so the first request after a quiet spell takes about a second longer.
 - **Upstash free tier:** 500k commands a month. Each app open or analytics event uses a handful. Around 2–3k daily users, move to pay-as-you-go (about $0.20 per 100k commands).
 - **Local runs and Render** still work unchanged. Without a database URL, everything is stored in `DATA_DIR/kv.json`.
+
+## Custom domain (www.astaaraastro.store)
+
+1. Vercel → your project → Settings → Domains: add `www.astaaraastro.store` and `astaaraastro.store`. Copy the DNS records Vercel shows into your registrar's DNS page, exactly as shown.
+2. In the same page, set `astaaraastro.store` to redirect to `www.astaaraastro.store`.
+3. Environment variables: add `CANONICAL_HOST` = `www.astaaraastro.store`, then redeploy. Every page request on any other address (apex, the vercel.app address) is then sent there permanently, and canonical links, the sitemap and share images all use it.
+4. Google Cloud Console → Credentials → your OAuth client → Authorized JavaScript origins: add `https://www.astaaraastro.store`.
+5. UroPay dashboard → Webhooks: `https://www.astaaraastro.store/api/pass/upi/webhook`.
+6. Google Search Console: add the `https://www.astaaraastro.store/` property and submit `/sitemap.xml`.

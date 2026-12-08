@@ -31,6 +31,16 @@ import * as notify from './lib/notify.js';
 
 const app = express();
 app.disable('x-powered-by');
+// One address for everything: with CANONICAL_HOST set (for example www.astaaraastro.store), page requests that
+// arrive on any other host (the apex domain, the vercel.app address) are sent there permanently, so search engines
+// see a single site. API calls are left alone so older installed copies keep working.
+const CANONICAL_HOST = String(process.env.CANONICAL_HOST || '').trim().toLowerCase();
+app.use((req, res, next) => {
+  if (!CANONICAL_HOST || (req.method !== 'GET' && req.method !== 'HEAD') || req.path.startsWith('/api/') || req.path.startsWith('/.well-known/')) return next();
+  const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim().toLowerCase().replace(/:\d+$/, '');
+  if (!host || host === CANONICAL_HOST || host === 'localhost' || host === '127.0.0.1') return next();
+  res.redirect(301, `https://${CANONICAL_HOST}${req.originalUrl}`);
+});
 app.use(securityHeaders);
 app.set('trust proxy', 1); // behind Render/Railway/Cloudflare: use the real client IP for rate limits
 // Small JSON bodies everywhere, except the People Vault chat, which may carry one shrunken
