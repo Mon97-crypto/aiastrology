@@ -1697,3 +1697,26 @@ html { scroll-behavior: smooth; }
 #gsClear { display: inline-block; padding: 8px 4px; margin: -8px -4px; }
 .date-link { display: inline-block; padding: 8px 4px; margin: -8px -4px; }
 .brand { min-height: 36px; }
+
+/* ---------- Phone top bar: calm, even controls in one row ---------- */
+.acct-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 14px 0 4px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(247, 244, 235, .03); }
+.acct-row span { display: grid; gap: 2px; }
+.acct-row small { font-size: .8rem; }
+@media (max-width: 1023px) {
+  .topbar { padding: 10px 12px; gap: 8px; align-items: center; }
+  .topbar-right { gap: 6px; align-items: center; min-width: 0; }
+  .topbar .icon-btn, .topbar .gossip-btn, .topbar .tester-pill, .topbar .streak, .topbar .pass-btn, .topbar .lang-btn { height: 36px; box-sizing: border-box; }
+  .topbar .icon-btn, .topbar .gossip-btn { width: 36px; padding: 0; justify-content: center; }
+  .topbar .gossip-btn b { display: none; }
+  .topbar .streak { padding: 0 10px; font-size: .82rem; }
+  .topbar .tester-pill { width: 36px; padding: 0; display: inline-grid; place-items: center; }
+  .topbar .tester-pill .tp-t { display: none; }
+  /* the music switch moves into the account menu (☸) */
+  #soundBtn { display: none; }
+  html.no-google #soundBtn { display: inline-grid; place-items: center; }
+}
+@media (max-width: 520px) {
+  .topbar .pass-btn { padding: 0 12px; font-size: .8rem; }
+  .topbar .pass-btn .pb-x { display: none; }
+}
+@media (max-width: 340px) { #streak { display: none !important; } .brand-name { display: none; } }

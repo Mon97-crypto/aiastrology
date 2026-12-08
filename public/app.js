@@ -1415,6 +1415,8 @@ function openAccount() {
   dlg.innerHTML = `
     <div class="acct-head">${ME.picture ? `<img src="${esc(ME.picture)}" alt="" width="56" height="56" referrerpolicy="no-referrer">` : ''}<div><h2>${esc(profile?.name || ME.googleName || 'You')}</h2><p class="small muted">${esc(ME.email)}</p></div></div>
     ${ME.passUntil ? `<p class="pill gold">✦ Astaara Pass · ${isLifetimeExpiry(ME.passUntil) ? 'yours for life' : `until ${fmtDate(ME.passUntil)}`}</p>` : ''}
+    <div class="acct-row"><span><b>🎶 Background music</b><small class="muted">Bansuri, in the raga of the hour</small></span>
+      <button type="button" class="switch ${musicOn() ? 'on' : ''}" id="acMusic" role="switch" aria-checked="${musicOn()}" aria-label="Background music"><i></i></button></div>
     <h3>Your astrologer</h3>
     <div class="persona-grid compact">${Object.entries(PERSONA_INFO).map(([k, v]) => `<button class="persona-card ${k === ME.persona ? 'on' : ''}" data-persona="${k}"><span class="pc-icon">${v.icon}</span><span><b>${v.name}</b></span></button>`).join('')}</div>
     <p class="small muted">${esc(info.line)}</p>
@@ -1430,6 +1432,11 @@ function openAccount() {
     };
   });
   $('#acEdit').onclick = async () => { dlg.close(); await runWizard(); route(); };
+  $('#acMusic').onclick = () => {
+    if (musicOn()) { stopMusic(); store.set('sound', false); } else { startMusic(); store.set('sound', true); toast(`🎶 Bansuri in Raga ${currentRaga()}, the raga of this hour`); }
+    syncSoundBtn();
+    $('#acMusic').classList.toggle('on', musicOn()); $('#acMusic').setAttribute('aria-checked', String(musicOn()));
+  };
   $('#acExport')?.addEventListener('click', async () => {
     try {
       const data = await api('/api/me/export');
@@ -2275,7 +2282,7 @@ function updatePassBadge() {
   if (!META?.pass?.enabled) { b.hidden = true; return; }
   b.hidden = false;
   b.classList.toggle('pro', PREMIUM);
-  b.textContent = PREMIUM ? '✦ Pro' : '✦ Astaara Pass';
+  b.innerHTML = PREMIUM ? '✦ Pro' : '✦ <span class="pb-x">Astaara </span>Pass';
 }
 
 function loadRazorpay() {
@@ -3013,7 +3020,7 @@ function setTester(on) {
 }
 function syncTesterPill() {
   let pill = $('#testerPill');
-  if (store.get('tester') && !pill) { $('.topbar-right').insertAdjacentHTML('afterbegin', '<a id="testerPill" class="tester-pill" href="#studio" title="Tester mode is on">🧪 Tester</a>'); }
+  if (store.get('tester') && !pill) { $('.topbar-right').insertAdjacentHTML('afterbegin', '<a id="testerPill" class="tester-pill" href="#studio" title="Tester mode is on" aria-label="Tester mode is on">🧪<span class="tp-t"> Tester</span></a>'); }
   else if (!store.get('tester') && pill) pill.remove();
 }
 
@@ -3231,6 +3238,7 @@ async function boot() {
     return;
   }
   fillSelects();
+  document.documentElement.classList.toggle('no-google', !META.auth?.google);
   // Without an AI key there is no Ask tab (the rest of Astaara is computed, not AI).
   if (!META.aiEnabled) { $('a[data-tab="ask"]')?.remove(); $('.tabbar').style.gridTemplateColumns = 'repeat(4, 1fr)'; }
   track('app_open', isInstalled() ? 'installed' : 'browser');
