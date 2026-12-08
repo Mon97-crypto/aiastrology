@@ -90,23 +90,28 @@ test('Razorpay signature check and pass tokens', async () => {
   const token = issueToken({ id: 'abc', expiresAt: Date.now() + 60000 });
   assert.equal(verifyToken(token).id, 'abc');
   assert.equal(verifyToken(token.replace(/.$/, (c) => (c === '0' ? '1' : '0'))), null);
-  // Launch offer: anything bought before the deadline is lifetime, including old 30-day tokens
-  const { OFFER_ENDS, PASS_DAYS } = await import('../lib/payments.js');
+  // Older 30-day passes were sold as lifetime offers and stay lifetime
+  const { PASS_DAYS, PRICE_PAISE, LIFETIME_PRICE_PAISE } = await import('../lib/payments.js');
   const day = 86400000;
-  const early = verifyToken(issueToken({ id: 'early', expiresAt: Date.now() - day }));
-  assert.equal(early.id, 'early'); assert.equal(early.expiresAt, LIFETIME_UNTIL);
-  // A 30-day pass bought after the deadline expires normally
-  const later = OFFER_ENDS + 10 * day;
-  assert.equal(verifyToken(issueToken({ id: 'late', expiresAt: later + PASS_DAYS * day })).expiresAt, later + PASS_DAYS * day);
+  const legacy = verifyToken(issueToken({ id: 'early', expiresAt: Date.now() - day }));
+  assert.equal(legacy.id, 'early'); assert.equal(legacy.expiresAt, LIFETIME_UNTIL);
+  // A 3-year pass expires normally
+  assert.equal(PASS_DAYS, 1095);
+  const future = Date.now() + PASS_DAYS * day;
+  assert.equal(verifyToken(issueToken({ id: 'new', expiresAt: future })).expiresAt, future);
 
-  // Passes are stored and restorable by email + payment ID.
-  const first = await recordPass({ orderId: 'o1', paymentId: 'pay_A', email: 'Meera@Example.com', purchasedAt: OFFER_ENDS - 60000 });
-  assert.equal(first.expiresAt, LIFETIME_UNTIL); assert.equal(first.lifetime, true);
+  // The Pass: three years, stored and restorable by email + payment ID.
+  const first = await recordPass({ orderId: 'o1', paymentId: 'pay_A', email: 'Meera@Example.com' });
+  assert.ok(Math.abs(first.expiresAt - (Date.now() + PASS_DAYS * day)) < 5000);
+  assert.equal(first.lifetime, false); assert.equal(first.tier, 'pass'); assert.equal(first.amount, PRICE_PAISE);
   assert.equal(await recordPass({ orderId: 'o1', paymentId: 'pay_A', email: 'meera@example.com' }).then((p) => p.id), first.id);
   assert.equal((await restorePass('meera@example.com', 'pay_A')).id, first.id);
   assert.equal(await restorePass('someone@else.com', 'pay_A'), null);
-  // Paid one minute after the deadline: a 30-day pass
-  const after = await recordPass({ orderId: 'o2', paymentId: 'pay_B', email: 'ravi@example.com', purchasedAt: OFFER_ENDS + 60000 });
-  assert.equal(after.lifetime, false);
-  assert.ok(Math.abs(after.expiresAt - (Date.now() + PASS_DAYS * day)) < 5000);
+  // Renewing early adds three more years on top
+  const again = await recordPass({ orderId: 'o3', paymentId: 'pay_A2', email: 'meera@example.com' });
+  assert.ok(Math.abs(again.expiresAt - (first.expiresAt + PASS_DAYS * day)) < 5000);
+  // Lifetime: one payment, no expiry
+  const life = await recordPass({ orderId: 'o2', paymentId: 'pay_L', email: 'ravi@example.com', tier: 'lifetime' });
+  assert.equal(life.expiresAt, LIFETIME_UNTIL); assert.equal(life.lifetime, true); assert.equal(life.amount, LIFETIME_PRICE_PAISE);
+  assert.equal((await restorePass('ravi@example.com', 'pay_L')).expiresAt, LIFETIME_UNTIL);
 });

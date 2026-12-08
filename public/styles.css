@@ -1720,3 +1720,22 @@ html { scroll-behavior: smooth; }
   .topbar .pass-btn .pb-x { display: none; }
 }
 @media (max-width: 340px) { #streak { display: none !important; } .brand-name { display: none; } }
+
+
+/* ---------- Plans, packs and the Gossip shop ---------- */
+.plan-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 6px; }
+.plan { position: relative; display: grid; gap: 3px; justify-items: center; padding: 16px 10px 14px; border-radius: 16px; border: 1px solid var(--line); background: rgba(247, 244, 235, .03); color: var(--ivory); font: inherit; cursor: pointer; }
+.plan b { font-weight: 600; color: var(--mist); letter-spacing: .06em; text-transform: uppercase; font-size: .78rem; }
+.plan strong { font: 700 1.9rem/1.1 var(--serif); color: var(--gold-light); }
+.plan small { color: var(--muted); font-size: .8rem; }
+.plan.on { border-color: var(--gold); background: rgba(230, 184, 92, .12); box-shadow: 0 0 0 1px var(--gold); }
+.plan-tag { position: absolute; top: -9px; right: 10px; padding: 2px 9px; border-radius: 99px; background: var(--gold); color: #1a1033; font: 700 .68rem var(--sans); font-style: normal; letter-spacing: .06em; text-transform: uppercase; }
+.plan-note { text-align: center; margin: 6px 4px 12px; color: var(--gold-light); font-size: .92rem; }
+.pack-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; }
+.pack { display: grid; gap: 4px; justify-items: center; padding: 14px 6px; border-radius: 14px; border: 1px solid var(--line); background: rgba(247, 244, 235, .03); color: var(--ivory); font: inherit; cursor: pointer; }
+.pack strong { font-size: .95rem; }
+.pack b { font: 700 1.35rem var(--serif); color: var(--gold-light); }
+.pack small { color: var(--muted); font-size: .74rem; }
+.pack.on { border-color: var(--gold); background: rgba(230, 184, 92, .12); box-shadow: 0 0 0 1px var(--gold); }
+.gs-side { display: grid; gap: 6px; justify-items: end; }
+.gs-more { background: none; border: 0; color: var(--gold); font: 600 .82rem var(--sans); cursor: pointer; padding: 6px 0; min-height: 36px; }

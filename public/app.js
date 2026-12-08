@@ -1200,7 +1200,7 @@ function drawReunite() {
   const circ = 2 * Math.PI * 64;
   const win = (w) => `<li data-icon="✦"><div><b class="re-date">${fmtDay(w.from)} to ${fmtDay(w.to)}</b>Venus in your ${ordinal(w.house)} house: ${esc(w.meaning)}</div></li>`;
   const canRead = META.aiEnabled;
-  const cost = askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free: your first question' : `1 question · ₹${META.ask.packPrice} for ${META.ask.packSize}`;
+  const cost = askState.premium ? askMemberCost() : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free: your first question' : `1 question · ₹${META.ask.packPrice} for ${META.ask.packSize}`;
   const box = $('#reResult');
   box.innerHTML = `
   <div class="card glow match-result reveal">
@@ -1234,7 +1234,7 @@ function drawReunite() {
     const gem = $('.gem-orbit', box); gem.style.transform = `rotate(${gem.dataset.rot}deg)`;
   });
   box.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  refreshAskBalance().then(() => { const c = $('#reCost'); if (c) c.textContent = askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free: your first question' : `1 question · ₹${META.ask.packPrice} for ${META.ask.packSize}`; });
+  refreshAskBalance().then(() => { const c = $('#reCost'); if (c) c.textContent = askState.premium ? askMemberCost() : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free: your first question' : `1 question · ₹${META.ask.packPrice} for ${META.ask.packSize}`; });
   $('#reReadBtn')?.addEventListener('click', revealReunionStory);
 }
 
@@ -1243,7 +1243,7 @@ async function revealReunionStory() {
   try {
     const s = await api('/api/reunite/reading', { method: 'POST', body: { ...reunionLast.body, deviceId: deviceId() } });
     track('reunite_reading', s.paidWith);
-    askState = { premium: s.premium, credits: s.credits, free: s.free };
+    askState = { premium: s.premium, credits: s.credits, free: s.free, monthLeft: s.monthLeft, monthTotal: s.monthTotal, lifetime: s.lifetime };
     $('#reStory').innerHTML = `<div class="narrative" translate="no">${paragraphs(s.answer)}</div>
       ${s.followUps?.length ? `<p class="small muted" style="margin-top:12px">Ask Astaara next:</p><div class="chips">${s.followUps.map((f) => `<button class="chip next" translate="no" data-follow="${esc(f)}">${esc(f)} →</button>`).join('')}</div>` : ''}`;
     btn.remove(); $('#reCost')?.remove();
@@ -1515,7 +1515,7 @@ function drawTiming() {
     ? { risk: c.planned.risk, verdict: c.planned.verdict, title: `Your day: ${dLabel(c.planned.date)}`, sub: `${VERDICT_LABEL[c.planned.verdict]} for “${c.label.toLowerCase()}”` }
     : { risk: c.riskIndex, verdict: c.riskIndex <= 35 ? 'GO' : c.riskIndex <= 55 ? 'CAUTION' : 'AVOID', title: 'The next 14 days', sub: `Average risk for “${c.label.toLowerCase()}”` };
   const first = new Date(`${c.days[0].date}T12:00:00Z`).getUTCDay(); // 0 = Sunday
-  const cost = askState.premium ? 'included in your Astaara Pass' : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free: your first question' : `1 question · ₹${META.ask?.packPrice} for ${META.ask?.packSize}`;
+  const cost = askState.premium ? askMemberCost() : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free: your first question' : `1 question · ₹${META.ask?.packPrice} for ${META.ask?.packSize}`;
   box.innerHTML = `
   <div class="card glow risk-card">
     ${riskGauge(head.risk, head.verdict)}
@@ -1553,7 +1553,7 @@ async function getTimingBrief() {
   try {
     const r = await api('/api/timing/brief', { method: 'POST', body: requestBody({ decision: timingState.decision, plannedDate: timingState.plannedDate || undefined, question: $('#tmQ').value.trim(), deviceId: deviceId() }) });
     track('timing_brief', r.paidWith);
-    askState = { premium: r.premium, credits: r.credits, free: r.free };
+    askState = { premium: r.premium, credits: r.credits, free: r.free, monthLeft: r.monthLeft, monthTotal: r.monthTotal, lifetime: r.lifetime };
     $('#tmBrief').innerHTML = `<div class="narrative" translate="no" style="text-align:left">${paragraphs(r.answer)}</div>
       ${r.followUps?.length ? `<div class="chips" style="flex-wrap:wrap;overflow:visible">${r.followUps.map((f) => `<button class="chip next" translate="no" data-follow="${esc(f)}">${esc(f)} →</button>`).join('')}</div>` : ''}`;
     btn.remove(); $('#tmCost')?.remove();
@@ -2196,7 +2196,7 @@ async function renderPerson(p, index) {
     try { shot = await shrinkImage(file); $('#pvShotPrev').innerHTML = `<img src="${shot}" alt="Screenshot to send" class="shot-thumb"><button class="chip" id="pvShotX">✕</button>`; $('#pvShotX').onclick = () => { shot = null; $('#pvShotPrev').innerHTML = ''; $('#pvShot').value = ''; }; }
     catch { toast('That image could not be opened.'); }
   };
-  const cost = () => { const el = $('#pvCost'); if (el) el.textContent = askState.premium ? 'Included in your Astaara Pass' : askState.credits > 0 ? `Uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'Free: your first question' : `1 question · ₹${META.ask?.packPrice} for ${META.ask?.packSize}`; };
+  const cost = () => { const el = $('#pvCost'); if (el) el.textContent = askState.premium ? capFirst(askMemberCost()) : askState.credits > 0 ? `Uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'Free: your first question' : `1 question · ₹${META.ask?.packPrice} for ${META.ask?.packSize}`; };
   refreshAskBalance().then(cost);
   const wireChips = () => $$('[data-pq]', view).forEach((b) => { b.onclick = () => { $('#pvQ').value = b.textContent.replace(/\s*→$/, '').trim() || b.dataset.pq; $('#pvQ').focus(); }; });
   wireChips();
@@ -2211,7 +2211,7 @@ async function renderPerson(p, index) {
       track('people_ask', shot ? 'image' : p.relation);
       $('#pvPending').textContent = r.answer; $('#pvPending').removeAttribute('id');
       peopleChats[p.id] = [...hist, { q, a: r.answer, followUps: r.followUps }].slice(-10);
-      askState = { premium: r.premium, credits: r.credits, free: r.free }; cost();
+      askState = { premium: r.premium, credits: r.credits, free: r.free, monthLeft: r.monthLeft, monthTotal: r.monthTotal, lifetime: r.lifetime }; cost();
       if (r.followUps?.length) { $('#pvChips').innerHTML = r.followUps.map((f) => `<button class="chip next" translate="no" data-pq="${esc(f)}">${esc(f)} →</button>`).join(''); wireChips(); }
       $('#pvQ').value = ''; shot = null; $('#pvShotPrev').innerHTML = ''; $('#pvShot').value = '';
       if (!r.premium && r.credits === 0 && r.free === 0 && META.ask?.packs) setTimeout(() => toast(`There's more to ${p.name}'s story. ${META.ask.packSize} questions are ₹${META.ask.packPrice}.`), 1500);
@@ -2306,27 +2306,36 @@ function activatePass({ token, expiresAt }) {
   route();
 }
 
-// ---- Launch offer: passes bought by 31 December 2026 are lifetime; after that, 30 days ----
+// ---- Plans: the Pass (₹599, 3 years) and Lifetime (₹7,999, forever) ----
 const LIFETIME_MS = Date.UTC(2100, 0, 1);
 const isLifetimeExpiry = (t) => Number(t) >= LIFETIME_MS;
-const offerOpen = () => Boolean(META.pass?.lifetimeOffer) && Date.now() < META.pass.offerEndsAt;
-const offerDaysLeft = () => Math.max(1, Math.ceil((META.pass.offerEndsAt - Date.now()) / 86400000));
-const offerEndDay = () => new Date(META.pass.offerEndsAt - 1).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' });
-const passName = () => (offerOpen() ? 'Astaara Pass · lifetime' : `Astaara Pass · ${META.pass.days} days`);
+const rupees = (n) => `₹${Number(n).toLocaleString('en-IN')}`;
+const passName = () => `Astaara Pass · ${META.pass.years} years`;
+let planChoice = 'pass';
+const planNote = (plan) => (plan === 'lifetime'
+  ? `${META.ask?.lifetimeMonthly || 200} questions every month · ${META.gossip?.lifetimeDaily || 500} Gossip texts every day · pay once, yours for life`
+  : `${META.ask?.monthly || 20} questions every month · ${META.gossip?.monthly || 500} Gossip texts every month · valid ${META.pass.years} years`);
+/** What a signed-in member's questions cost, in words. */
+const askMemberCost = () => (askState.monthLeft > 0 ? `uses 1 of your ${askState.monthLeft} questions this month`
+  : askState.credits > 0 ? `uses 1 of your ${askState.credits} extra questions`
+    : askState.monthTotal ? `${META.ask?.proPackSize || 20} more questions · ${rupees(META.ask?.packPrice || 109)}` : 'included in your Astaara Pass');
+const capFirst = (t) => t[0].toUpperCase() + t.slice(1);
 
-function openPaywall() {
+function openPaywall(plan) {
   if (!META.pass.enabled) return;
+  if (typeof plan === 'string') planChoice = plan;
   if (!PREMIUM) track('paywall_open', currentView || 'app');
   const dlg = $('#paywall');
   const pass = store.get('pass');
   if (PREMIUM && pass) {
     const life = isLifetimeExpiry(pass.expiresAt) || isLifetimeExpiry(ME?.passUntil);
-    dlg.innerHTML = `<div class="pw-head"><div class="pw-orb"></div><h2 class="shimmer">Astaara Pass active</h2>
+    dlg.innerHTML = `<div class="pw-head"><div class="pw-orb"></div><h2 class="shimmer">${life ? 'Astaara Lifetime' : 'Astaara Pass'} active</h2>
       <p>${life ? 'Your cosmos is fully unlocked, <b>for life</b>.' : `Your cosmos is fully unlocked until <b>${fmtDate(pass.expiresAt)}</b>.`}</p></div>
-      <p class="small muted" style="text-align:center">${life ? 'You bought during the launch offer, so there is nothing to renew, ever.' : 'Renewing early adds 30 days on top, so you never lose a day.'}</p>
-      <div class="btn-row" style="justify-content:center">${life ? '' : `<button class="btn primary" id="pwRenew">Extend ${META.pass.days} days · ₹${META.pass.price}</button>`}<button class="btn" id="pwClose">Close</button></div>`;
+      <p class="small muted" style="text-align:center">${life ? `Every month: ${META.ask?.lifetimeMonthly || 200} questions. Every day: ${META.gossip?.lifetimeDaily || 500} Gossip texts. Nothing to renew, ever.` : `Every month: ${META.ask?.monthly || 20} questions and ${META.gossip?.monthly || 500} Gossip texts. Renewing early adds ${META.pass.years} more years on top, so you never lose a day.`}</p>
+      <div class="btn-row" style="justify-content:center">${life || META.pass.provider !== 'uropay' ? '' : `<button class="btn primary" id="pwUpgrade">Go Lifetime · ${rupees(META.pass.lifetimePrice)}</button>`}${life ? '' : `<button class="btn" id="pwRenew">Extend ${META.pass.years} years · ${rupees(META.pass.price)}</button>`}<button class="btn" id="pwClose">Close</button></div>`;
     $('#pwClose').onclick = () => dlg.close();
-    $('#pwRenew')?.addEventListener('click', () => { PREMIUM = false; openPaywall(); PREMIUM = true; });
+    $('#pwRenew')?.addEventListener('click', () => { PREMIUM = false; openPaywall('pass'); PREMIUM = true; });
+    $('#pwUpgrade')?.addEventListener('click', () => { PREMIUM = false; openPaywall('lifetime'); PREMIUM = true; });
     dlg.showModal();
     return;
   }
@@ -2334,21 +2343,25 @@ function openPaywall() {
   const upi = META.pass.provider === 'uropay';
   dlg.innerHTML = `
     <div class="pw-head"><div class="pw-orb"></div><p class="eyebrow">Astaara</p><h2 class="shimmer">Astaara Pass</h2><p class="rooted">Rooted in classical Vedic astrology</p>
-      ${offerOpen() ? `<p class="pw-offer">Launch offer · ends ${offerEndDay()} · ${offerDaysLeft()} day${offerDaysLeft() === 1 ? '' : 's'} left</p><p>Pay once. The entire cosmos is yours for life.</p>` : `<p>Unlock the entire cosmos for ${META.pass.days} days</p>`}</div>
-    <div class="pw-price"><b>₹${META.pass.price}</b><span>${offerOpen() ? `once · lifetime access if you buy by ${offerEndDay()}` : `for ${META.pass.days} days · about ₹${Math.round(META.pass.price / META.pass.days)} a day`}</span></div>
+      <p>Pay once. No subscription, no auto-debit.</p></div>
+    <div class="plan-pick" role="radiogroup" aria-label="Choose a plan">
+      <button type="button" class="plan ${planChoice === 'pass' || !upi ? 'on' : ''}" data-plan="pass" role="radio" aria-checked="${planChoice === 'pass' || !upi}"><b>Pass</b><strong>${rupees(META.pass.price)}</strong><small>once · valid ${META.pass.years} years</small></button>
+      ${upi ? `<button type="button" class="plan ${planChoice === 'lifetime' ? 'on' : ''}" data-plan="lifetime" role="radio" aria-checked="${planChoice === 'lifetime'}"><i class="plan-tag">Forever</i><b>Lifetime</b><strong>${rupees(META.pass.lifetimePrice)}</strong><small>once · yours for life</small></button>` : ''}
+    </div>
+    <p class="plan-note" id="planNote">${planNote(upi ? planChoice : 'pass')}</p>
     <ul class="pw-list">
-      ${META.aiEnabled ? `<li><span>🔮</span><div><b>Unlimited Ask Astaara</b><small>Answers from your real Kundli, Dasha and today's sky (fair use: 30 questions a day)</small></div></li><li><span>📜</span><div><b>Your personal daily reading</b><small>Written for your chart in English, Hinglish or हिंदी</small></div></li>` : ''}
+      ${META.aiEnabled ? `<li><span>🔮</span><div><b>Ask Astaara every month</b><small>Today Ask, Timing briefs, Reunion readings and People Vault questions from your real Kundli. Need more? ${rupees(META.ask?.packPrice || 109)} for ${META.ask?.proPackSize || 20}, and they never expire</small></div></li><li><span>☕</span><div><b>Amaayra, your gossip partner</b><small>A best friend to text, in your language, with chat screenshots too. More texts from ₹109, they never expire</small></div></li><li><span>📜</span><div><b>Your personal daily reading</b><small>Written for your chart in English, Hinglish or हिंदी</small></div></li>` : ''}
       <li><span>🪐</span><div><b>Your premium birth chart</b><small>Your soul planet, Navamsa (D9), the yogas you were born with and all twelve houses</small></div></li>
       <li><span>✨</span><div><b>Your 2027, month by month</b><small>Best months for love, career and money and every date that matters for your sign</small></div></li>
       <li><span>🗝️</span><div><b>The Secret: 90 affirmations</b><small>Neville Goddard's method and the 21-day 3·6·9 ritual for money, love, luck, beauty, fame, a new job and more</small></div></li>
       <li><span>🃏</span><div><b>Full tarot of the day</b><small>Love, career and advice for your card, every morning</small></div></li>
       <li><span>🪐</span><div><b>Dasha timeline, Manglik & Sade Sati</b><small>The periods shaping your life, decade by decade</small></div></li>
     </ul>
-    <p class="pw-compare">${offerOpen() ? `A single sitting with an astrologer often costs more than ₹${META.pass.price}. Buy by ${offerEndDay()} and your astrologer is with you every day, for life.` : 'A single sitting with an astrologer typically costs more than a month of Astaara Pass, and here your astrologer is with you every single day.'}</p>
+    <p class="pw-compare">A single sitting with an astrologer often costs more than the whole Pass, and here your astrologer is with you every single day.</p>
     ${upi ? `<label>Your name<input id="pwName" autocomplete="name" value="${esc(profile?.name || '')}" placeholder="Ananya"></label>` : ''}
     <label>Email <small class="muted">(for your receipt and to restore access on a new phone)</small><input type="email" id="pwEmail" autocomplete="email" placeholder="you@example.com"></label>
     <p class="error" id="pwErr" hidden></p>
-    <button class="btn primary pw-pay" id="pwPay">${upi ? `Pay ₹${META.pass.price} with UPI` : `Unlock for ₹${META.pass.price} · UPI / Card`}</button>
+    <button class="btn primary pw-pay" id="pwPay">${upi ? `Pay ${rupees(planChoice === 'lifetime' ? META.pass.lifetimePrice : META.pass.price)} with UPI` : `Unlock for ₹${META.pass.price} · UPI / Card`}</button>
     <p class="small muted" style="text-align:center">One-time payment · no auto-debit · ${upi ? 'GPay, PhonePe, Paytm or any UPI app' : 'secured by Razorpay'}<br><a href="/legal.html#terms" target="_blank">Terms</a> · <a href="/legal.html#refund" target="_blank">Refunds</a><br>For reflection and guidance: not a substitute for medical, legal or financial advice.</p>
     <details class="pw-restore"><summary>Already paid? Restore your pass</summary>
       <label>Email used at payment<input type="email" id="rsEmail" autocomplete="email"></label>
@@ -2358,7 +2371,15 @@ function openPaywall() {
     <div class="btn-row" style="justify-content:center;margin-top:8px"><button class="btn small" id="pwClose">Maybe later</button></div>`;
   const err = (m) => { $('#pwErr').textContent = m; $('#pwErr').hidden = false; };
   $('#pwClose').onclick = () => dlg.close();
-  if (upi) $('#pwPay').onclick = () => startUpiCheckout(dlg, err);
+  $$('.plan', dlg).forEach((b) => {
+    b.onclick = () => {
+      planChoice = b.dataset.plan;
+      $$('.plan', dlg).forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', String(x === b)); });
+      $('#planNote').textContent = planNote(planChoice);
+      $('#pwPay').textContent = `Pay ${rupees(planChoice === 'lifetime' ? META.pass.lifetimePrice : META.pass.price)} with UPI`;
+    };
+  });
+  if (upi) $('#pwPay').onclick = () => startUpiCheckout(dlg, err, planChoice);
   else $('#pwPay').onclick = async () => {
     const email = $('#pwEmail').value.trim();
     if (!/^\S+@\S+\.\S{2,}$/.test(email)) { err('Please enter a valid email.'); return; }
@@ -2392,6 +2413,7 @@ function openPaywall() {
         // Found the payment; the bank confirmation is on its way. Wait for it like a fresh payment.
         store.set('upiPending', { orderId: r.orderId, claim: r.claim, email: r.email, product: r.product, startedAt: Date.now(), utr: $('#rsPay').value.replace(/\s+/g, '') });
         showUpiWaiting(dlg, r);
+      } else if (r.product === 'gossip') { dlg.close(); toast(`✦ ${r.texts} Gossip texts were added`); if (currentView === 'gossip') renderGossip();
       } else if (r.walletToken) { store.set('wallet', r.walletToken); dlg.close(); toast(`✦ Restored: ${r.credits} questions left`); refreshAskBalance(); }
       else activatePass(r);
     } catch (e) { err(e.message); }
@@ -2416,14 +2438,14 @@ async function startUpiCheckout(dlg, err, product = 'pass') {
 function showUpiPay(dlg, order) {
   dlg.innerHTML = `
     <div class="pw-head"><div class="pw-orb"></div><h2 class="shimmer">Pay ₹${esc(order.amount || META.pass.price)}</h2>
-      <p class="small muted">${order.product === 'questions' ? `${META.ask.packSize} questions for Ask Astaara` : passName()} · paid by UPI</p></div>
+      <p class="small muted">${order.product === 'questions' ? `${order.packSize || META.ask.packSize} questions for Ask Astaara` : String(order.product).startsWith('gossip') ? `${order.texts} Gossip texts with Amaayra` : order.product === 'lifetime' ? 'Astaara Lifetime' : passName()} · paid by UPI</p></div>
     <ol class="upi-steps">
       <li><b>Pay</b> ${isPhone() ? 'in your UPI app' : 'by scanning this QR with any UPI app'}
         ${isPhone() ? `<a class="btn primary upi-open" href="${esc(order.upiString)}">Open GPay / PhonePe / Paytm</a>` : ''}
         <img class="upi-qr" src="${esc(order.qrCode)}" alt="UPI QR code for ₹${esc(order.amount)}" width="200" height="200">
         ${isPhone() ? '<small class="muted">Paying from another phone? Scan the QR instead.</small>' : ''}</li>
       <li><b>Copy the UPI reference number</b> <small class="muted">(UTR, 12 digits). In GPay: tap the payment → “UPI transaction ID”. In PhonePe: “UTR”. In Paytm: “UPI Ref No.”</small></li>
-      <li><b>Paste it here</b> to ${order.product === 'questions' ? 'add your questions' : 'unlock your pass'}
+      <li><b>Paste it here</b> to ${order.product === 'questions' ? 'add your questions' : String(order.product).startsWith('gossip') ? 'add your texts' : 'unlock your pass'}
         <input id="upiUtr" inputmode="numeric" maxlength="16" placeholder="e.g. 412345678901" autocomplete="off"></li>
     </ol>
     <p class="error" id="upiErr" hidden></p>
@@ -2471,7 +2493,15 @@ async function checkUpiPending() {
   if (!pending?.orderId) return null;
   if (Date.now() - pending.startedAt > 7 * 86400000) { store.set('upiPending', null); return null; }
   const r = await api(`/api/pass/upi/status/${encodeURIComponent(pending.orderId)}?claim=${encodeURIComponent(pending.claim)}`);
-  if (r.status === 'COMPLETED' && r.walletToken) {
+  if (r.status === 'COMPLETED' && r.product === 'gossip') {
+    store.set('upiPending', null);
+    $('#paywall').close?.();
+    track('pay_success', 'gossip');
+    for (let k = 0; k < 4; k++) setTimeout(() => burst(innerWidth * Math.random(), innerHeight * (0.25 + Math.random() * 0.4), { count: 50, power: 6 }), k * 160);
+    toast(`✦ ${r.texts} texts added. They never expire.`);
+    gossipState = { ...gossipState, bought: r.bought, left: (gossipState.included || 0) + r.bought };
+    if (currentView === 'gossip') renderGossip();
+  } else if (r.status === 'COMPLETED' && r.walletToken) {
     store.set('upiPending', null);
     store.set('wallet', r.walletToken);
     $('#paywall').close?.();
@@ -2681,7 +2711,12 @@ const SUGGESTED = [
 let askState = { premium: false, credits: 0, free: 0 };
 function askPill() {
   if (store.get('tester')) return '<span class="tester-pill">🧪 Tester mode: every question is free on this device</span>';
-  if (askState.premium) return '<span class="pill gold">✦ Unlimited with your Astaara Pass</span>';
+  if (askState.premium && askState.monthTotal) {
+    const extra = askState.credits > 0 ? ` + ${askState.credits} extra` : '';
+    const low = askState.monthLeft + (askState.credits || 0) <= 5;
+    return `<span class="pill gold">✦ ${askState.monthLeft} of ${askState.monthTotal} questions left this month${extra}</span>${low ? ` <a href="#" data-questions>Get ${META.ask.proPackSize} more · ${rupees(META.ask.packPrice)}</a>` : ''}`;
+  }
+  if (askState.premium) return '<span class="pill gold">✦ Included with your Astaara Pass</span>';
   if (askState.credits > 0) return `<span class="pill gold">${askState.credits} question${askState.credits === 1 ? '' : 's'} left</span> <a href="#" data-questions>Get ${META.ask.packSize} more · ₹${META.ask.packPrice}</a>`;
   if (askState.free > 0) return '<span class="pill gold">Your first question is free ✨</span>';
   return `<span class="pill">No questions left</span> <a href="#" data-questions>Get ${META.ask.packSize} questions · ₹${META.ask.packPrice}</a>`;
@@ -2714,7 +2749,7 @@ function renderGossip() {
       <div class="bubble a">wait. a MEME? after three hours? okay, that is not nothing, but it is not nothing good either. did he at least react to what you said before?</div>
       <div class="bubble q">he said "haha" 💀</div>
       <div class="bubble a">girl. no. we are not doing this. tell me everything from the start</div></div><div class="cr-fade"></div></div>
-    <div class="card cr-pitch"><ul class="cr-list"><li>Text with Amaayra like a close friend, in English, हिंदी, ಕನ್ನಡ or தமிழ், in your own script or English letters</li><li>Share your personal stories, even the heavy ones, and she listens first and then helps you think it through</li><li>Upload a chat screenshot and get a friend's honest read</li><li>Up to ${gossipState.total} texts a day</li></ul>
+    <div class="card cr-pitch"><ul class="cr-list"><li>Text with Amaayra like a close friend, in English, हिंदी, ಕನ್ನಡ or தமிழ், in your own script or English letters</li><li>Share your personal stories, even the heavy ones, and she listens first and then helps you think it through</li><li>Upload a chat screenshot and get a friend's honest read</li><li>${META.gossip?.monthly || 500} texts a month with the Pass, ${META.gossip?.lifetimeDaily || 500} a day with Lifetime. More from ₹109, and they never expire</li></ul>
       <button class="btn primary pw-pay" data-paywall id="gsUnlock">✦ Unlock your gossip partner with the Astaara Pass</button>
       <p class="small muted" style="text-align:center">Amaayra is an AI friend, not a therapist or a person, and your chats stay on your phone.</p></div>`;
     $('#gsUnlock').addEventListener('click', () => track('gossip_unlock_click'));
@@ -2723,7 +2758,7 @@ function renderGossip() {
   const first = (profile?.name || '').split(' ')[0];
   const hello = (GOSSIP_HELLO[uiLang()] || GOSSIP_HELLO.english)(first);
   view.innerHTML = `
-  <div class="gs-head"><div><p class="eyebrow">☕ Gossip · your AI gossip partner</p><h1>Amaayra</h1></div><div class="gs-count" id="gsCount" title="Texts left today"></div></div>
+  <div class="gs-head"><div><p class="eyebrow">☕ Gossip · your AI gossip partner</p><h1>Amaayra</h1></div><div class="gs-side"><div class="gs-count" id="gsCount" title="Texts left"></div>${META.gossip?.packs?.length ? '<button type="button" class="gs-more" id="gsMore">＋ Get more texts</button>' : ''}</div></div>
   <div class="qa gs-thread" id="gsThread" aria-live="polite"></div>
   <div class="chips" id="gsChips">${GOSSIP_STARTERS.map((q) => `<button class="chip" data-gs="${esc(q)}">${esc(q)}</button>`).join('')}</div>
   <form class="gs-compose" id="gsForm">
@@ -2743,12 +2778,13 @@ function renderGossip() {
     thread.innerHTML = `<div class="bubble a">${esc(hello)}</div>${msgs.map(bubble).join('')}`;
     $('#gsChips').hidden = msgs.length > 0;
   };
-  const counter = () => { $('#gsCount').innerHTML = gossipState.left == null ? '' : `<b>${gossipState.left}</b><small>texts left today</small>`; };
+  const counter = () => { $('#gsCount').innerHTML = gossipState.left == null ? '' : `<b>${gossipState.left}</b><small>texts left ${gossipState.period === 'day' ? 'today' : 'this month'}</small>`; };
   const bottom = () => requestAnimationFrame(() => $('#gsForm').scrollIntoView({ block: 'end', behavior: 'smooth' }));
   draw(); counter();
   api('/api/gossip/status').then((st) => { gossipState = st; counter(); }).catch(() => {});
   const err = (m) => { $('#gsErr').textContent = m || ''; $('#gsErr').hidden = !m; };
   const fit = () => { const t = $('#gsText'); t.style.height = 'auto'; t.style.height = `${Math.min(140, t.scrollHeight)}px`; };
+  $('#gsMore')?.addEventListener('click', () => openTextsShop());
   $('#gsText').addEventListener('input', fit);
   $('#gsText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && innerWidth >= 700) { e.preventDefault(); $('#gsForm').requestSubmit(); } });
   $$('[data-gs]', view).forEach((b) => { b.onclick = () => { $('#gsText').value = b.dataset.gs; $('#gsText').focus(); fit(); }; });
@@ -2773,17 +2809,43 @@ function renderGossip() {
     track('gossip_msg', shot ? 'shot' : 'text');
     try {
       const r = await api('/api/gossip', { method: 'POST', body: { text, image: shot, history, lang: profile.lang, name: profile.name, deviceId: deviceId(), mood: todayMood() || undefined, relationship: profile.relationship, work: profile.work, focus: profile.focus, gender: profile.gender } });
-      gossipState = { ...gossipState, left: r.left, total: r.total, resets: r.resets };
+      gossipState = { ...gossipState, left: r.left, included: r.included, bought: r.bought, total: r.total, period: r.period, resets: r.resets, packs: r.packs, lifetime: r.lifetime };
       store.set('gossip', [...gossipThread(), { r: 'her', t: r.reply }].slice(-80));
     } catch (ex) {
       const msgs = gossipThread(); store.set('gossip', msgs.slice(0, -1)); // the text did not go through
       $('#gsText').value = text; fit();
       if (ex.status === 402) { err(ex.message); openPaywall(); }
-      else if (ex.status === 429 && ex.data?.left === 0) { gossipState = { ...gossipState, left: 0 }; err(ex.message); }
+      else if (ex.status === 429 && ex.data?.needTexts) { gossipState = { ...gossipState, left: 0, included: 0, bought: 0, period: ex.data.period, packs: ex.data.packs }; err(ex.message); openTextsShop(); }
       else err(ex.message);
     }
     $('#gsTyping')?.remove(); draw(); counter(); $('#gsSend').disabled = false; bottom();
   };
+}
+
+/** More Gossip texts: three packs by UPI. They never expire and are used after the included texts. */
+function openTextsShop() {
+  const packs = gossipState.packs?.length ? gossipState.packs : META.gossip?.packs || [];
+  if (!packs.length) { toast('Gossip text packs are not available yet.'); return; }
+  track('paywall_open', 'gossip');
+  const dlg = $('#paywall');
+  let pick = (packs[1] || packs[0]).id;
+  const pack = () => packs.find((p) => p.id === pick);
+  dlg.innerHTML = `
+    <div class="pw-head"><div class="pw-orb"></div><h2 class="shimmer">More texts with Amaayra</h2>
+      <p>They never expire, and are used after your included texts.</p></div>
+    <div class="pack-pick" role="radiogroup" aria-label="Choose a pack">${packs.map((p) => `<button type="button" class="pack ${p.id === pick ? 'on' : ''}" data-pack="${p.id}" role="radio" aria-checked="${p.id === pick}"><strong>${p.texts} texts</strong><b>${rupees(p.price)}</b><small>${rupees((p.price / p.texts).toFixed(2))} a text</small></button>`).join('')}</div>
+    <label>Your name<input id="pwName" autocomplete="name" value="${esc(profile?.name || '')}"></label>
+    <label>Email <small class="muted">(for your receipt)</small><input type="email" id="pwEmail" autocomplete="email" value="${esc(ME?.email || '')}" placeholder="you@example.com"></label>
+    <p class="error" id="pwErr" hidden></p>
+    <button class="btn primary pw-pay" id="pwPay">Pay ${rupees(pack().price)} with UPI</button>
+    <div class="btn-row" style="justify-content:center;margin-top:8px"><button class="btn small" id="pwClose">Maybe later</button></div>`;
+  const err = (m) => { $('#pwErr').textContent = m; $('#pwErr').hidden = false; };
+  $('#pwClose').onclick = () => dlg.close();
+  $$('.pack', dlg).forEach((b) => {
+    b.onclick = () => { pick = b.dataset.pack; $$('.pack', dlg).forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', String(x === b)); }); $('#pwPay').textContent = `Pay ${rupees(pack().price)} with UPI`; };
+  });
+  $('#pwPay').onclick = () => startUpiCheckout(dlg, err, pick);
+  if (!dlg.open) dlg.showModal();
 }
 
 // ---------- CHAT READER: is it love, or a gossip partner? (Astaara Pass) ----------
@@ -2929,7 +2991,7 @@ function renderAsk() {
       const r = await api('/api/ask', { method: 'POST', body: requestBody({ question: q, deviceId: deviceId(), history: hist.slice(-3).map(({ q: qq, a }) => ({ q: qq, a })) }) });
       $('#pending').textContent = r.answer; $('#pending').removeAttribute('id');
       store.set('askHistory', [...hist, { q, a: r.answer, followUps: r.followUps }].slice(-20));
-      askState = { premium: r.premium, credits: r.credits, free: r.free };
+      askState = { premium: r.premium, credits: r.credits, free: r.free, monthLeft: r.monthLeft, monthTotal: r.monthTotal, lifetime: r.lifetime };
       $('#askPill').innerHTML = askPill();
       if (r.followUps?.length) {
         $('#askChips').innerHTML = r.followUps.map((f) => `<button class="chip next" translate="no" data-q="${esc(f)}">${esc(f)} →</button>`).join('');
@@ -2951,11 +3013,13 @@ function openQuestionPack() {
   if (!META.ask?.packs) { openPaywall(); return; }
   track('paywall_open', 'questions');
   const dlg = $('#paywall');
-  const each = Math.round(META.ask.packPrice / META.ask.packSize);
+  const member = PREMIUM || Boolean(askState.monthTotal);
+  const size = member ? META.ask.proPackSize : META.ask.packSize;
+  const each = (META.ask.packPrice / size).toFixed(2).replace(/\.00$/, '');
   dlg.innerHTML = `
     <div class="pw-head"><div class="pw-orb"></div><h2 class="shimmer">Keep asking Astaara</h2>
-      <p>Your chart has more to say.</p></div>
-    <div class="pw-price"><b>₹${META.ask.packPrice}</b><span>${META.ask.packSize} questions · about ₹${each} each · never expire</span></div>
+      <p>${member ? 'Your questions for this month are used. Your chart still has more to say.' : 'Your chart has more to say.'}</p></div>
+    <div class="pw-price"><b>₹${META.ask.packPrice}</b><span>${size} questions · about ₹${each} each · never expire</span></div>
     <ul class="pw-list">
       <li><span>🔮</span><div><b>Answers from your own chart</b><small>Your Dasha, transits and houses, not a generic horoscope</small></div></li>
       <li><span>💬</span><div><b>Follow-up questions remember the conversation</b><small>Go deeper on love, career, timing and remedies</small></div></li>
@@ -2964,7 +3028,7 @@ function openQuestionPack() {
     <label>Email <small class="muted">(for your receipt and to restore your questions)</small><input type="email" id="pwEmail" autocomplete="email" placeholder="you@example.com"></label>
     <p class="error" id="pwErr" hidden></p>
     <button class="btn primary pw-pay" id="pwPay">Pay ₹${META.ask.packPrice} with UPI</button>
-    ${META.pass.enabled ? `<p class="small" style="text-align:center;margin-top:10px">Or <a href="#" id="pwToPass">${offerOpen() ? `get everything for life with the Astaara Pass · ₹${META.pass.price} once, until ${offerEndDay()}` : `ask without limits with the Astaara Pass · ₹${META.pass.price}/${META.pass.days} days`}</a></p>` : ''}
+    ${META.pass.enabled && !member ? `<p class="small" style="text-align:center;margin-top:10px">Or <a href="#" id="pwToPass">get ${META.ask.monthly} questions every month, Gossip and more with the Astaara Pass · ${rupees(META.pass.price)} for ${META.pass.years} years</a></p>` : ''}
     <div class="btn-row" style="justify-content:center;margin-top:8px"><button class="btn small" id="pwClose">Maybe later</button></div>`;
   const err = (m) => { $('#pwErr').textContent = m; $('#pwErr').hidden = false; };
   $('#pwClose').onclick = () => dlg.close();
@@ -3065,7 +3129,7 @@ async function renderPayments(auth, refresh = false) {
     <div class="dash-head"><h2>💳 UPI payments</h2><button class="btn small" id="payRefresh">Check with UroPay</button></div>
     <p class="small muted">Approved a payment in the UroPay app but the customer is still locked? First check the money is in your bank, then tap <b>Deliver</b>. It unlocks on their phone the next time they open Astaara.</p>
     ${r.orders.length ? `<div class="pay-list">${r.orders.map((o) => `<div class="pay-row ${o.status === 'COMPLETED' ? 'done' : ''}">
-        <div class="pay-main"><b>₹${o.amount} · ${o.product === 'questions' ? 'question pack' : 'Astaara Pass'}</b><span class="pay-st">${label[o.status] || esc(o.status || '')}</span></div>
+        <div class="pay-main"><b>₹${o.amount} · ${o.product === 'questions' ? 'question pack' : o.product === 'lifetime' ? 'Astaara Lifetime' : String(o.product).startsWith('gossip') ? `${String(o.product).replace('gossip', '')} Gossip texts` : 'Astaara Pass'}</b><span class="pay-st">${label[o.status] || esc(o.status || '')}</span></div>
         <div class="pay-who">${esc(o.name || '')} · ${esc(o.email || '')}</div>
         <div class="pay-meta">${when(o.createdAt)} · ${o.utr ? `UTR ${esc(o.utr)}` : esc(o.ref || '')}</div>
         ${o.status === 'COMPLETED' ? '' : `<button class="btn small primary" data-deliver="${esc(o.id)}" data-what="₹${o.amount} for ${esc(o.email || o.name || 'this customer')}">Deliver</button>`}</div>`).join('')}</div>` : '<p class="muted small">No UPI payments yet.</p>'}`;

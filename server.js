@@ -174,6 +174,22 @@ async function aboutOf(req) {
   return aboutFrom(req.body, req.user, saved);
 }
 const walletOf = (req) => (req.user ? `u_${req.user.id}` : credits.walletFrom(req.get('x-astaara-wallet')));
+/** Who an allowance belongs to: the owner testing, a signed-in account, or a Pass without an account. */
+const memberKey = (req) => {
+  if (isTester(req)) return 'tester';
+  if (req.user) return `u_${req.user.id}`;
+  const t = pay.verifyToken(req.get('x-astaara-pass'));
+  return t ? `p_${t.id}` : null;
+};
+/** Lifetime members (and the owner testing) get the bigger allowances. */
+const isLifetimeMember = (req) => {
+  if (isTester(req)) return true;
+  const exp = Math.max(pay.verifyToken(req.get('x-astaara-pass'))?.expiresAt || 0, req.user?.passUntil || 0);
+  return exp > 0 && pay.isLifetimePass(exp);
+};
+const askLimit = (req) => (isLifetimeMember(req) ? credits.ASK_MONTHLY_LIFETIME : credits.ASK_MONTHLY);
+const monthNow = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 7);
+const nextMonthFirst = () => { const d = new Date(Date.now() + 330 * 60000); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toISOString().slice(0, 10); };
 const freeKeyOf = (req) => (req.user ? crypto.createHash('sha256').update(`acct:${req.user.id}`).digest('hex').slice(0, 24) : String(req.body?.deviceId || req.query?.deviceId || ''));
 
 function personSeed(body) {
@@ -192,8 +208,9 @@ app.get('/api/meta', (_req, res) => {
   res.json({
     aiEnabled: aiEnabled(),
     auth: { google: accounts.loginEnabled() ? accounts.googleClientId() : null },
-    pass: { enabled: pay.paywallEnabled(), price: pay.PRICE_PAISE / 100, days: pay.PASS_DAYS, lifetimeOffer: pay.offerOpen(), offerEndsAt: pay.OFFER_ENDS, provider: pay.provider() },
-    ask: { packs: aiEnabled() && pay.provider() === 'uropay' && pay.paywallEnabled(), packPrice: credits.PACK_PRICE_PAISE / 100, packSize: credits.PACK_SIZE, freeQuestions: credits.FREE_QUESTIONS },
+    pass: { enabled: pay.paywallEnabled(), price: pay.PRICE_PAISE / 100, days: pay.PASS_DAYS, years: Math.round(pay.PASS_DAYS / 365), lifetimePrice: pay.LIFETIME_PRICE_PAISE / 100, provider: pay.provider() },
+    ask: { packs: aiEnabled() && pay.provider() === 'uropay' && pay.paywallEnabled(), packPrice: credits.PACK_PRICE_PAISE / 100, packSize: credits.PACK_SIZE, proPackSize: credits.PRO_PACK_SIZE, monthly: credits.ASK_MONTHLY, lifetimeMonthly: credits.ASK_MONTHLY_LIFETIME, freeQuestions: credits.FREE_QUESTIONS },
+    gossip: { monthly: credits.GOSSIP_MONTHLY, lifetimeDaily: credits.GOSSIP_DAILY_LIFETIME, packs: aiEnabled() && pay.provider() === 'uropay' && pay.paywallEnabled() ? credits.GOSSIP_PACKS.map((p) => ({ id: p.id, texts: p.texts, price: p.paise / 100 })) : [] },
     people: { freeLimit: people.MAX_FREE_PEOPLE, relations: people.RELATIONS },
     push: { enabled: notify.pushEnabled(), key: notify.pushEnabled() ? notify.publicKey() : null },
     rashis: RASHIS, nakshatras: NAKSHATRAS.map((n) => ({ name: n.name, lord: n.lord })),
@@ -257,11 +274,29 @@ app.get('/api/rashifal', (req, res) => {
 
 // Ask Astaara. Who pays for a question, in order: an Astaara Pass (30 a day), a question pack
 // (x-astaara-wallet token), or this phone's one free question. A failed answer is refunded.
-const askStatus = async (req, wallet) => ({
-  premium: pay.paywallEnabled() ? isPremium(req) : true,
-  credits: await credits.balance(wallet),
-  free: await credits.freeLeft(freeKeyOf(req)),
-});
+const askMonthKey = () => `ask:m:${monthNow()}`;
+const askMonthUsed = async (who) => Number(await kvCmd('HGET', askMonthKey(), who)) || 0;
+/** Takes one of this month's included questions. */
+async function askMonthTake(who, limit) {
+  const key = askMonthKey();
+  const n = Number(await kvCmd('HINCRBY', key, who, 1));
+  if (n === 1) await kvCmd('EXPIRE', key, 40 * 86400);
+  if (n <= limit) return true;
+  await kvCmd('HINCRBY', key, who, -1);
+  return false;
+}
+const askStatus = async (req, wallet) => {
+  const member = pay.paywallEnabled() && isPremium(req);
+  const who = member ? memberKey(req) : null;
+  const limit = askLimit(req);
+  const monthLeft = who && who !== 'tester' ? Math.max(0, limit - await askMonthUsed(who)) : null;
+  return {
+    premium: pay.paywallEnabled() ? isPremium(req) : true,
+    credits: await credits.balance(wallet),
+    free: await credits.freeLeft(freeKeyOf(req)),
+    ...(monthLeft !== null ? { monthLeft, monthTotal: limit, lifetime: isLifetimeMember(req) } : {}),
+  };
+};
 app.get('/api/ask/balance', async (req, res) => {
   const wallet = walletOf(req);
   await settleOpenOrders(req);
@@ -276,12 +311,18 @@ async function chargeQuestion(req, res) {
   const wallet = walletOf(req);
   const deviceId = freeKeyOf(req);
   let paidWith = null;
+  const member = pay.paywallEnabled() && isPremium(req) ? memberKey(req) : null;
   if (isTester(req)) {
     if (!allowAI(req, 300)) { bad(res, 'Tester limit: 300 questions a day.', 429); return null; }
     paidWith = 'tester';
-  } else if (!pay.paywallEnabled() || isPremium(req)) {
-    if (!allowAI(req, 30)) { bad(res, 'You have asked 30 questions today: the stars reset at midnight ✨', 429); return null; }
+  } else if (!pay.paywallEnabled()) {
+    // No payments configured (development): open to everyone, with a daily safety limit.
+    if (!allowAI(req, 60)) { bad(res, 'You have asked 60 questions today: the stars reset at midnight ✨', 429); return null; }
     paidWith = 'pass';
+  } else if (isPremium(req)) {
+    // Members: this month's included questions first, then any they have bought (those never expire).
+    if (member && await askMonthTake(member, askLimit(req))) paidWith = 'month';
+    else if (wallet && ((await credits.spend(wallet)) !== null || (await settleOpenOrders(req) && (await credits.spend(wallet)) !== null))) paidWith = 'wallet';
   } else if (wallet && ((await credits.spend(wallet)) !== null || (await settleOpenOrders(req) && (await credits.spend(wallet)) !== null))) {
     paidWith = 'wallet';
   } else if (!limited(req, 'ask-free', 3) && await credits.takeFree(deviceId)) {
@@ -289,12 +330,14 @@ async function chargeQuestion(req, res) {
   }
   if (!paidWith) {
     res.status(402).json({
-      error: `Get ${credits.PACK_SIZE} more questions for ₹${credits.PACK_PRICE_PAISE / 100}, or ask without limits with the Astaara Pass.`,
-      needQuestions: true,
+      error: member
+        ? `You have used your ${askLimit(req)} questions for this month. Get ${credits.PRO_PACK_SIZE} more for ₹${credits.PACK_PRICE_PAISE / 100}: they never expire.`
+        : `Get ${credits.PACK_SIZE} more questions for ₹${credits.PACK_PRICE_PAISE / 100}, or ask with the Astaara Pass.`,
+      needQuestions: true, pro: Boolean(member),
     });
     return null;
   }
-  const refund = () => (paidWith === 'wallet' ? credits.refund(wallet) : paidWith === 'free' ? credits.giveBackFree(deviceId) : null);
+  const refund = () => (paidWith === 'wallet' ? credits.refund(wallet) : paidWith === 'free' ? credits.giveBackFree(deviceId) : paidWith === 'month' ? kvCmd('HINCRBY', askMonthKey(), member, -1) : null);
   return { paidWith, refund, wallet };
 }
 
@@ -633,48 +676,52 @@ app.post('/api/people/:id/ask', async (req, res) => {
   } catch (err) { await charge.refund(); bad(res, err.message); }
 });
 
-// Gossip partner (Astaara Pass only): a friend to text with, on the cheapest model. Each person gets
-// GOSSIP_TEXTS texts a day (default 200, India time), counted per account (or Pass) in hash "gossip:<day>".
-const GOSSIP_TEXTS = Number(process.env.GOSSIP_TEXTS || 200); // a day
-const GOSSIP_MONTHLY = Number(process.env.GOSSIP_MONTHLY || 2500); // a month: a ceiling normal users never reach
-const gossipDay = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
-const gossipMonth = () => gossipDay().slice(0, 7);
-const gossipWho = (req) => {
-  if (isTester(req)) return 'tester';
-  if (req.user) return `u_${req.user.id}`;
-  const t = pay.verifyToken(req.get('x-astaara-pass'));
-  return t ? `p_${t.id}` : null;
+// Gossip partner (Astaara Pass only): a friend to text with, on the cheapest model. Every member gets
+// GOSSIP_MONTHLY texts a month (500, India time). More come in packs (100, 200 or 400 texts) that never
+// expire and are used after the month's texts. Counted per account (or Pass) in "gossip:<month>" and "gossip:credits".
+const GOSSIP_LIMIT = (lifetime) => (lifetime ? credits.GOSSIP_DAILY_LIFETIME : credits.GOSSIP_MONTHLY);
+const dayNow = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+const nextDay = () => new Date(Date.now() + 330 * 60000 + 86400000).toISOString().slice(0, 10);
+/** The counter a member's included texts come out of: today for Lifetime, this month for the Pass. */
+const gossipKey = (lifetime) => (lifetime ? `gossip:d:${dayNow()}` : `gossip:${monthNow()}`);
+const gossipBought = async (who) => Math.max(0, Number(await kvCmd('HGET', 'gossip:credits', who)) || 0);
+/** Takes one text: the included ones first, then a bought one. Returns { src } on success or { stop: true }. */
+async function gossipTake(who, lifetime) {
+  if (who === 'tester') return { src: 'tester' };
+  const key = gossipKey(lifetime);
+  const n = Number(await kvCmd('HINCRBY', key, who, 1));
+  if (n === 1) await kvCmd('EXPIRE', key, (lifetime ? 3 : 40) * 86400);
+  if (n <= GOSSIP_LIMIT(lifetime)) return { src: 'included', key };
+  await kvCmd('HINCRBY', key, who, -1);
+  if (Number(await kvCmd('HINCRBY', 'gossip:credits', who, -1)) >= 0) return { src: 'bought' };
+  await kvCmd('HINCRBY', 'gossip:credits', who, 1);
+  return { stop: true };
+}
+const gossipGiveBack = async (who, taken) => {
+  if (taken?.src === 'included') await kvCmd('HINCRBY', taken.key, who, -1);
+  else if (taken?.src === 'bought') await kvCmd('HINCRBY', 'gossip:credits', who, 1);
 };
-const gossipUsed = async (who, key) => Number(await kvCmd('HGET', key, who)) || 0;
-const gossipGiveBack = async (who, keys) => { if (who !== 'tester') for (const k of keys) await kvCmd('HINCRBY', k, who, -1); };
-/** Takes one text from today's and this month's allowance. Returns { keys } on success or { stop: 'day' | 'month' }. */
-async function gossipTake(who) {
-  if (who === 'tester') return { keys: [] };
-  const dayKey = `gossip:${gossipDay()}`; const monthKey = `gossip:${gossipMonth()}`;
-  const d = Number(await kvCmd('HINCRBY', dayKey, who, 1));
-  if (d === 1) await kvCmd('EXPIRE', dayKey, 3 * 86400);
-  if (d > GOSSIP_TEXTS) { await kvCmd('HINCRBY', dayKey, who, -1); return { stop: 'day' }; }
-  const m = Number(await kvCmd('HINCRBY', monthKey, who, 1));
-  if (m === 1) await kvCmd('EXPIRE', monthKey, 40 * 86400);
-  if (m > GOSSIP_MONTHLY) { await kvCmd('HINCRBY', monthKey, who, -1); await kvCmd('HINCRBY', dayKey, who, -1); return { stop: 'month' }; }
-  return { keys: [dayKey, monthKey] };
+async function gossipState(who, lifetime) {
+  const total = GOSSIP_LIMIT(lifetime);
+  if (who === 'tester') return { included: total, bought: 0, left: total };
+  if (!who) return { included: 0, bought: 0, left: 0 };
+  const included = Math.max(0, total - (Number(await kvCmd('HGET', gossipKey(lifetime), who)) || 0));
+  const bought = await gossipBought(who);
+  return { included, bought, left: included + bought };
 }
-/** Texts left right now: the smaller of what is left today and this month. */
-async function gossipLeft(who) {
-  if (who === 'tester') return GOSSIP_TEXTS;
-  if (!who) return 0;
-  const day = GOSSIP_TEXTS - await gossipUsed(who, `gossip:${gossipDay()}`);
-  const month = GOSSIP_MONTHLY - await gossipUsed(who, `gossip:${gossipMonth()}`);
-  return Math.max(0, Math.min(day, month));
-}
-const gossipNextReset = () => new Date(Date.now() + 330 * 60000 + 86400000).toISOString().slice(0, 10);
+const gossipInfo = async (who, lifetime) => ({
+  ...(await gossipState(who, lifetime)), total: GOSSIP_LIMIT(lifetime), period: lifetime ? 'day' : 'month', lifetime,
+  resets: lifetime ? nextDay() : nextMonthFirst(), packs: credits.GOSSIP_PACKS.map((p) => ({ id: p.id, texts: p.texts, price: p.paise / 100 })),
+});
 app.get('/api/gossip/status', async (req, res) => {
-  res.json({ premium: isPremium(req), left: isPremium(req) ? await gossipLeft(gossipWho(req)) : 0, total: GOSSIP_TEXTS, resets: gossipNextReset() });
+  const premium = isPremium(req);
+  if (premium) await settleOpenOrders(req);
+  res.json({ premium, ...(premium ? await gossipInfo(memberKey(req), isLifetimeMember(req)) : { left: 0, included: 0, bought: 0, total: GOSSIP_LIMIT(false), period: 'month', resets: nextMonthFirst(), packs: [] }) });
 });
 app.post('/api/gossip', async (req, res) => {
   if (!aiEnabled()) return bad(res, 'Your gossip partner is not switched on yet.', 503);
-  if (!isPremium(req)) return res.status(402).json({ error: 'Gossiping with Astaara is part of the Astaara Pass.', needPass: true });
-  if (limited(req, 'gossip', 600)) return bad(res, 'That is a lot of texting for one day. Come back tomorrow, bestie.', 429);
+  if (!isPremium(req)) return res.status(402).json({ error: 'Gossiping with Amaayra is part of the Astaara Pass.', needPass: true });
+  if (limited(req, 'gossip', 1500)) return bad(res, 'That is a lot of texting for one day. Come back tomorrow, bestie.', 429);
   const text = String(req.body.text || '').trim().slice(0, 700);
   let image = null;
   if (req.body.image) {
@@ -684,21 +731,20 @@ app.post('/api/gossip', async (req, res) => {
   }
   if (!text && !image) return bad(res, 'Type something first.');
   // Counted per account, or per Pass when there is no account.
-  const who = gossipWho(req) || (req.user ? `u_${req.user.id}` : null) || `d_${String(req.body.deviceId || req.ip).slice(0, 40)}`;
-  const taken = await gossipTake(who);
+  const who = memberKey(req) || `d_${String(req.body.deviceId || req.ip).slice(0, 40)}`;
+  const lifetime = isLifetimeMember(req);
+  let taken = await gossipTake(who, lifetime);
+  if (taken.stop && (await settleOpenOrders(req))) taken = await gossipTake(who, lifetime); // a pack approved in UroPay a moment ago
   if (taken.stop) {
-    const error = taken.stop === 'month'
-      ? `You have used all ${GOSSIP_MONTHLY} texts for this month. They refresh on the 1st, India time.`
-      : `You have used your ${GOSSIP_TEXTS} texts for today. They refresh at midnight, India time.`;
-    return res.status(429).json({ error, left: 0, total: GOSSIP_TEXTS, resets: gossipNextReset() });
+    return res.status(429).json({ error: `You have used your ${GOSSIP_LIMIT(lifetime)} texts for ${lifetime ? 'today' : 'this month'}. Get more texts any time: they never expire.`, needTexts: true, ...(await gossipInfo(who, lifetime)) });
   }
   const history = (Array.isArray(req.body.history) ? req.body.history : []).slice(-8)
     .map((h) => ({ r: h?.r === 'me' ? 'me' : 'her', t: String(h?.t || '').slice(0, 600) })).filter((h) => h.t);
   try {
     const reply = await gossipChat(text, { history, image, lang: LANGS.includes(req.body.lang) ? req.body.lang : 'english', name: String(req.body.name || '').slice(0, 40), about: await aboutOf(req) });
-    if (!reply) { await gossipGiveBack(who, taken.keys); return bad(res, 'Astaara could not reply just now. That text was not counted. Try again in a moment.', 502); }
-    res.json({ reply, left: await gossipLeft(who), total: GOSSIP_TEXTS, resets: gossipNextReset() });
-  } catch (err) { await gossipGiveBack(who, taken.keys); bad(res, err.message); }
+    if (!reply) { await gossipGiveBack(who, taken); return bad(res, 'Astaara could not reply just now. That text was not counted. Try again in a moment.', 502); }
+    res.json({ reply, ...(await gossipInfo(who, lifetime)) });
+  } catch (err) { await gossipGiveBack(who, taken); bad(res, err.message); }
 });
 
 // Chat Reader (Astaara Pass only): is it love, or a gossip partner? Screenshots are read once and never stored.
@@ -783,11 +829,17 @@ async function completeUpiOrder(order) {
   if (utr) await kvCmd('HSETNX', 'upi:utr', utr, order.uroPayOrderId);
   const done = { ...stored, ...order, utr, passKey, status: 'COMPLETED', completedAt: stored.completedAt || order.completedAt || Date.now() };
   if (order.product === 'questions') {
-    const balance = await credits.creditOrder(order.walletId, order.uroPayOrderId);
+    const balance = await credits.creditOrder(order.walletId, order.uroPayOrderId, order.packSize || credits.PACK_SIZE);
     await kvSet('upi:orders', order.uroPayOrderId, done);
     return { questions: true, walletToken: credits.walletToken(order.walletId), credits: balance };
   }
-  const pass = await pay.recordPass({ orderId: order.uroPayOrderId, paymentId: passKey, email: order.email, contact: null, purchasedAt: order.createdAt || Date.now() });
+  if (String(order.product).startsWith('gossip')) {
+    // Gossip texts go to the member's own balance, exactly once per paid order. They never expire.
+    if (Number(await kvCmd('HSETNX', 'gossip:credited', order.uroPayOrderId, order.gossipWho)) === 1) await kvCmd('HINCRBY', 'gossip:credits', order.gossipWho, order.texts);
+    await kvSet('upi:orders', order.uroPayOrderId, done);
+    return { gossip: true, texts: order.texts, bought: Math.max(0, Number(await kvCmd('HGET', 'gossip:credits', order.gossipWho)) || 0) };
+  }
+  const pass = await pay.recordPass({ orderId: order.uroPayOrderId, paymentId: passKey, email: order.email, contact: null, purchasedAt: order.createdAt || Date.now(), tier: order.product === 'lifetime' ? 'lifetime' : 'pass' });
   await kvSet('upi:orders', order.uroPayOrderId, { ...done, passId: pass.id });
   await attachPass(order.userId, pass);
   return { pass };
@@ -811,16 +863,19 @@ async function refreshUpiOrder(order) {
  */
 async function settleOpenOrders(req) {
   if (pay.provider() !== 'uropay') return false;
-  const wallet = walletOf(req);
-  if (!wallet) return false;
-  const mine = (await kvAll('upi:orders')).filter((o) => o.product === 'questions' && UPI_OPEN(o)
-    && (o.walletId === wallet || (req.user && o.userId === req.user.id)) && Date.now() - o.createdAt < 7 * 86400000).slice(-3);
+  const wallet = walletOf(req); const who = memberKey(req);
+  if (!wallet && !who) return false;
+  const mine = (await kvAll('upi:orders')).filter((o) => UPI_OPEN(o) && Date.now() - o.createdAt < 7 * 86400000 && (
+    (o.product === 'questions' && wallet && (o.walletId === wallet || (req.user && o.userId === req.user.id)))
+    || (String(o.product).startsWith('gossip') && who && o.gossipWho === who))).slice(-3);
   let got = false;
   for (const o of mine) if ((await refreshUpiOrder(o)).status === 'COMPLETED') got = true;
   return got;
 }
 /** What the phone needs after a completed order. */
-const deliveredBody = (order, got) => (got.questions
+const deliveredBody = (order, got) => (got.gossip
+  ? { status: 'COMPLETED', product: 'gossip', texts: got.texts, bought: got.bought, paymentId: order.utr || order.uroPayOrderId }
+  : got.questions
   ? { status: 'COMPLETED', product: 'questions', walletToken: got.walletToken, credits: got.credits, paymentId: order.utr || order.uroPayOrderId }
   : { status: 'COMPLETED', product: 'pass', token: pay.issueToken(got.pass), expiresAt: got.pass.expiresAt, paymentId: order.utr || order.uroPayOrderId });
 
@@ -830,16 +885,24 @@ app.post('/api/pass/upi/order', async (req, res) => {
   const email = String(req.body.email || req.user?.email || '').trim().toLowerCase();
   const name = String(req.body.name || req.user?.profile?.name || '').trim().slice(0, 60) || 'Astaara friend';
   if (!EMAIL_RE.test(email)) return bad(res, 'Enter a valid email: your receipt and restore option use it.');
-  const product = req.body.product === 'questions' ? 'questions' : 'pass';
-  const amountPaise = product === 'questions' ? credits.PACK_PRICE_PAISE : pay.PRICE_PAISE;
+  const gossipPack = credits.GOSSIP_PACKS.find((p) => p.id === req.body.product);
+  const product = gossipPack ? gossipPack.id : req.body.product === 'questions' ? 'questions' : req.body.product === 'lifetime' ? 'lifetime' : 'pass';
+  if (gossipPack) {
+    if (!isPremium(req)) return res.status(402).json({ error: 'Gossip texts are for Astaara Pass members.', needPass: true });
+    const who = memberKey(req);
+    if (!who || who === 'tester') return bad(res, 'Sign in, or restore your Pass, to buy Gossip texts.');
+  }
+  // Pass members get bigger question packs for the same price.
+  const packSize = product === 'questions' ? (pay.paywallEnabled() && isPremium(req) ? credits.PRO_PACK_SIZE : credits.PACK_SIZE) : null;
+  const amountPaise = gossipPack ? gossipPack.paise : product === 'questions' ? credits.PACK_PRICE_PAISE : product === 'lifetime' ? pay.LIFETIME_PRICE_PAISE : pay.PRICE_PAISE;
   // Question packs top up the phone's existing wallet if it has one.
   const walletId = product === 'questions' ? (req.user ? `u_${req.user.id}` : credits.walletFrom(req.body.walletToken) || credits.newWalletId()) : null;
   const merchantOrderId = `AST${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
-  const label = product === 'questions' ? `Astaara ${credits.PACK_SIZE} questions` : 'Astaara Pass';
+  const label = gossipPack ? `Astaara ${gossipPack.texts} Gossip texts` : product === 'questions' ? `Astaara ${packSize} questions` : product === 'lifetime' ? 'Astaara Lifetime' : 'Astaara Pass';
   try {
     const o = await uropay.createOrder({ merchantOrderId, amountPaise, customerName: name, customerEmail: email, transactionNote: `${label} ${merchantOrderId}` });
-    await kvSet('upi:orders', o.uroPayOrderId, { uroPayOrderId: o.uroPayOrderId, merchantOrderId, email, name, product, amountPaise, walletId, userId: req.user?.id || null, status: 'CREATED', createdAt: Date.now() });
-    res.json({ orderId: o.uroPayOrderId, claim: claimFor(o.uroPayOrderId), upiString: o.upiString, qrCode: o.qrCode, amount: o.amountInRupees, product });
+    await kvSet('upi:orders', o.uroPayOrderId, { uroPayOrderId: o.uroPayOrderId, merchantOrderId, email, name, product, amountPaise, packSize, texts: gossipPack?.texts || null, gossipWho: gossipPack ? memberKey(req) : null, walletId, userId: req.user?.id || null, status: 'CREATED', createdAt: Date.now() });
+    res.json({ orderId: o.uroPayOrderId, claim: claimFor(o.uroPayOrderId), upiString: o.upiString, qrCode: o.qrCode, amount: o.amountInRupees, product, packSize, texts: gossipPack?.texts || null });
   } catch (err) {
     console.error('uropay order failed:', err.message);
     bad(res, 'Could not start the UPI payment. Please try again in a minute.', 502);
@@ -903,7 +966,7 @@ app.post('/api/pass/upi/webhook', async (req, res) => {
 
 app.get('/api/pass/status', (req, res) => {
   const t = pay.verifyToken(req.get('x-astaara-pass'));
-  res.json({ enabled: pay.paywallEnabled(), premium: isPremium(req), tester: isTester(req), expiresAt: t?.expiresAt ?? null });
+  res.json({ enabled: pay.paywallEnabled(), premium: isPremium(req), tester: isTester(req), expiresAt: t?.expiresAt ?? null, lifetime: isLifetimeMember(req) });
 });
 
 app.post('/api/pass/order', async (req, res) => {
@@ -964,6 +1027,7 @@ app.post('/api/pass/restore', async (req, res) => {
   if (order.status !== 'COMPLETED') order = await refreshUpiOrder({ ...order, checkedAt: 0 });
   if (order.status === 'COMPLETED') {
     const got = await completeUpiOrder(order);
+    if (got.gossip) return res.json({ product: 'gossip', texts: got.texts, bought: got.bought });
     if (got.questions) return res.json({ product: 'questions', walletToken: got.walletToken, credits: got.credits });
     if (!pay.passActive(got.pass.expiresAt)) return bad(res, 'That pass has ended. You can buy a new one above.', 404);
     const p = pay.isLifetimePass(got.pass.expiresAt) ? { ...got.pass, expiresAt: pay.LIFETIME_UNTIL } : got.pass;
@@ -1163,7 +1227,7 @@ if (!process.env.VERCEL) {
     console.log(`   Studio: ${ADMIN_PASSWORD ? 'enabled at /#studio' : 'disabled (set ADMIN_PASSWORD to enable)'}`);
     notify.startScheduler();
     console.log(`   Friend notifications: ${notify.pushEnabled() ? `on (${(await notify.stats()).subscribers} subscribed)` : 'off (PUSH=off)'}`);
-    console.log(`   Astaara Pass paywall: ${pay.paywallEnabled() ? `on (₹${pay.PRICE_PAISE / 100}, ${pay.offerOpen() ? 'lifetime launch offer' : `${pay.PASS_DAYS} days`})` : 'off: everything unlocked (set RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET)'}`);
+    console.log(`   Astaara Pass paywall: ${pay.paywallEnabled() ? `on (₹${pay.PRICE_PAISE / 100} for ${Math.round(pay.PASS_DAYS / 365)} years, ₹${pay.LIFETIME_PRICE_PAISE / 100} lifetime)` : 'off: everything unlocked (set RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET)'}`);
   });
   process.once('SIGTERM', () => { flushLocal(); process.exit(0); });
   process.once('SIGINT', () => { flushLocal(); process.exit(0); });
