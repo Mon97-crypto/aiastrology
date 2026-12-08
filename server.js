@@ -16,7 +16,7 @@ import * as seoPages from './lib/seo-pages.js';
 import * as translate from './lib/translate.js';
 import { securityHeaders } from './lib/security.js';
 import { limited, hits } from './lib/ratelimit.js';
-import { encryptionOn, isSealed, seal as sealRec } from './lib/protect.js';
+import { encryptionOn, isSealed, seal as sealRec, open as openRec } from './lib/protect.js';
 import { gunaMilan, personFrom, describe } from './lib/match.js';
 import { reunionReading } from './lib/reunite.js';
 import { cosmicCalendar, DECISIONS } from './lib/timing.js';
@@ -238,8 +238,21 @@ app.post('/api/today', async (req, res) => {
     const card = dailyCard(personSeed(req.body), localDateStr(now, place.tz));
     reading.tarot = card;
     let narrative = null;
-    if (req.body.ai && premium && aiEnabled() && await allowAI(req, 20)) {
-      narrative = await narrate(reading, { name: String(req.body.name || '').slice(0, 40), lang, persona: personaOf(req), about: await aboutOf(req) });
+    if (req.body.ai && premium && aiEnabled()) {
+      // The personal reading is written once a day per member (per language, astrologer and mood) and kept for 3 days,
+      // so opening the app again, on another phone or another server, never pays for a second one.
+      const who = memberKey(req) || `d_${String(req.body.deviceId || req.ip).slice(0, 40)}`;
+      const field = `${who}|${lang}|${personaOf(req)}|${String(req.body.mood || '').slice(0, 12)}`;
+      const hash = `nar:${reading.date}`; const aad = `${hash}:${field}`;
+      const kept = await kvCmd('HGET', hash, field).catch(() => null);
+      if (kept) { try { narrative = openRec(JSON.parse(kept), aad)?.t || null; } catch { narrative = null; } }
+      if (!narrative && await allowAI(req, 20)) {
+        narrative = await narrate(reading, { name: String(req.body.name || '').slice(0, 40), lang, persona: personaOf(req), about: await aboutOf(req) });
+        if (narrative) {
+          await kvCmd('HSET', hash, field, JSON.stringify(sealRec({ t: narrative }, aad))).catch(() => null);
+          await kvCmd('EXPIRE', hash, 3 * 86400).catch(() => null);
+        }
+      }
     }
     reading.tarot = publicCard(card, premium);
     reading.natal = { moonSign: p.profile.moonSign, nakshatra: p.profile.nakshatra ?? null };
