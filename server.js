@@ -73,6 +73,14 @@ app.use(async (req, res, next) => {
     next(err);
   }
 });
+// Everyone signs in. Every feature route needs a signed-in account; only the routes the sign-in screen,
+// the language bar, payment webhooks, the cron job and the Studio's own login need stay open.
+// (If Google sign-in is not configured at all, nobody could sign in, so the app stays open for development.)
+const OPEN_API = [/^\/api\/(meta|health|auth\/google|translate|e)$/, /^\/api\/admin\//, /^\/api\/cron\//, /^\/api\/pass\/upi\/webhook$/];
+app.use((req, res, next) => {
+  if (!req.path.startsWith('/api/') || req.user || !accounts.loginEnabled() || OPEN_API.some((re) => re.test(req.path))) return next();
+  res.status(401).json({ error: 'Please sign in to continue.', signIn: true });
+});
 // Digital Asset Links: lets the Google Play (TWA) app open astaara full-screen with no browser bar.
 app.get('/.well-known/assetlinks.json', (_req, res) => {
   const pkg = process.env.ANDROID_PACKAGE;

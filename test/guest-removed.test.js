@@ -12,9 +12,9 @@ test('guest login no longer exists, and old guest sessions are not accepted', as
   const server = app.listen(0); const base = `http://localhost:${server.address().port}`;
   const json = (path, opts = {}) => fetch(base + path, { ...opts, headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) } }).then(async (r) => ({ status: r.status, data: await r.json().catch(() => null) }));
   try {
-    assert.equal((await json('/api/auth/guest', { method: 'POST', body: '{}' })).status, 404);
+    assert.ok([401, 404].includes((await json('/api/auth/guest', { method: 'POST', body: '{}' })).status), 'no guest route (anonymous callers now just get sign-in)');
     assert.equal('guest' in (await json('/api/meta')).data.auth, false, 'the app is no longer told to show a guest button');
-    assert.equal((await json('/api/ping')).status, 404);
+    assert.ok([401, 404].includes((await json('/api/ping')).status));
     // A guest account created before removal: its saved session must not sign anyone in.
     await kv.setJSON('users', 'guest_old1', { id: 'guest_old1', guest: true, email: '', googleName: 'Guest', profile: { name: 'Old Guest' } });
     const session = accounts.issueSession('guest_old1');

@@ -61,7 +61,10 @@ async function api(path, opts = {}) {
   const data = await res.json().catch(() => null);
   if (!res.ok || data === null) {
     const e = new Error(data?.error || (data === null && res.ok ? 'The server sent something that is not Astaara data.' : `Request failed (${res.status})`));
-    e.status = res.status; e.data = data; throw e;
+    e.status = res.status; e.data = data;
+    // The session ended (or was never there): go back to the sign-in screen, once.
+    if (res.status === 401 && data?.signIn && !sessionStorage.getItem('reSignIn')) { sessionStorage.setItem('reSignIn', '1'); store.set('session', null); location.reload(); }
+    throw e;
   }
   return data;
 }
@@ -1323,7 +1326,7 @@ function showLogin() {
     dlg.innerHTML = `
       <div class="login-inner">
         <img class="login-logo" src="/brand/logo.webp" alt="Astaara" width="360" height="360">
-        <p class="login-sub">Your chart, your timing, your people.<br>Sign in to keep your readings on every phone.</p>
+        <p class="login-sub">Your chart, your timing, your people.<br>Sign in with Google to enter. Your readings stay with you on every phone.</p>
         ${inApp ? insGuide()
         : '<div id="gBtn" class="g-btn"></div>'}
         <p class="error" id="loginErr" hidden></p>
@@ -3414,7 +3417,13 @@ async function boot() {
   navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'open') location.href = e.data.url; });
   await gate;
   if (META.auth?.google) {
-    try { await ensureSignedIn(); } catch (e) { toast(e.message); }
+    // Nobody gets past this point without an account. If sign-in fails, say so and stop here.
+    try { await ensureSignedIn(); } catch (e) {
+      document.querySelector('main').insertAdjacentHTML('afterbegin', `<div class="card" style="text-align:center"><h2>Please sign in</h2><p class="error">${esc(e.message)}</p><p class="small muted">Check your connection and try again.</p><button class="btn primary" data-reload>Try again</button></div>`);
+      $('[data-reload]')?.addEventListener('click', () => location.reload());
+      return;
+    }
+    sessionStorage.removeItem('reSignIn');
     if (ME) { updatePassBadge(); if (ME.passUntil > Date.now()) { PREMIUM = true; updatePassBadge(); } }
   }
   if (store.get('tester')) {
