@@ -1293,6 +1293,28 @@ function loadGoogle() {
   });
 }
 
+/**
+ * People who tap the Instagram link land in Instagram's own browser, where Google refuses to sign anyone in and no
+ * website can open another browser for them. So show, plainly, the two taps that do it, with an arrow at the button.
+ */
+function insGuide() {
+  const where = /Instagram/i.test(navigator.userAgent) ? 'Instagram' : 'this app';
+  const android = isAndroid();
+  return `<div class="ins-guide">
+    <p class="ins-title">One quick step to sign in</p>
+    <p class="small muted">Google does not allow sign-in inside ${where}'s browser, so open Astaara in your phone's browser. It takes two taps.</p>
+    <div class="ins-mock" aria-hidden="true"><span class="im-x">✕</span><span class="im-url">${esc(location.host)}</span><span class="im-dots">⋯<em>Tap</em></span></div>
+    <ol class="ins-big">
+      <li><b>Tap ⋯</b> at the top right <small>(on some phones it is at the bottom right)</small></li>
+      <li>Choose <b>${android ? 'Open in Chrome' : 'Open in Safari'}</b> <small>(or “Open in external browser” / “Open in browser”)</small></li>
+      <li>Sign in with Google there ✨</li>
+    </ol>
+    ${android ? `<a class="btn primary" href="intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(location.origin)};end">Or tap here to open in Chrome</a>` : ''}
+    <button class="btn" id="loginCopy">Copy link instead</button>
+  </div>
+  <div class="ins-arrow" aria-hidden="true"><i>↑</i><span>Tap ⋯ here</span></div>`;
+}
+
 /** Full-screen sign-in. Resolves once the person is signed in. */
 function showLogin() {
   return new Promise((resolve) => {
@@ -1302,9 +1324,7 @@ function showLogin() {
       <div class="login-inner">
         <img class="login-logo" src="/brand/logo.webp" alt="Astaara" width="360" height="360">
         <p class="login-sub">Your chart, your timing, your people.<br>Sign in to keep your readings on every phone.</p>
-        ${inApp ? `<div class="ins-warn">Google sign-in doesn't work inside ${/Instagram/i.test(navigator.userAgent) ? 'Instagram' : 'this app'}'s browser.</div>
-          <div class="btn-row" style="justify-content:center">${isAndroid() ? `<a class="btn primary" href="intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(location.origin)};end">Open in Chrome</a>` : ''}<button class="btn" id="loginCopy">Copy link</button></div>
-          ${isAndroid() ? '' : '<p class="small muted">Tap ••• at the top → “Open in external browser”.</p>'}`
+        ${inApp ? insGuide()
         : '<div id="gBtn" class="g-btn"></div>'}
         <p class="error" id="loginErr" hidden></p>
         <p class="small muted login-legal">By continuing you agree to our <a href="/legal.html#terms" target="_blank">Terms</a> and <a href="/legal.html#privacy" target="_blank">Privacy Policy</a>. We only use your name and email from Google.</p>
