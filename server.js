@@ -402,11 +402,24 @@ function calendarFor(req) {
 app.get('/api/timing/decisions', (_req, res) => res.json(Object.entries(DECISIONS).map(([key, d]) => ({ key, label: d.label, karakas: d.karakas }))));
 
 // Free: the calendar itself — risk index, GO/CAUTION/AVOID per day, best days, ranges to avoid.
+// Free members get ONE timing check for good (the decision they pick first; changing the planned
+// day on that same decision is still the same check). Pass and Lifetime members check as often as they like.
+async function timingCheckAllowed(req) {
+  if (isTester(req) || !pay.paywallEnabled() || isPremium(req)) return true;
+  const who = freeKeyOf(req);
+  const decision = String(req.body?.decision || '');
+  if (!who || !decision) return false;
+  await kvCmd('HSETNX', 'timing:free', who, decision);
+  return (await kvCmd('HGET', 'timing:free', who)) === decision;
+}
 app.post('/api/timing', async (req, res) => {
   if (await limited(req, 'timing', 300)) return bad(res, 'Too many checks today. The stars need a rest 🌙', 429);
   try {
     const { cal, error } = calendarFor(req);
     if (error) return bad(res, error);
+    if (!(await timingCheckAllowed(req))) {
+      return res.status(402).json({ error: 'You have used your free timing check. The Astaara Pass gives you as many as you like.', needPass: true });
+    }
     res.json(cal);
   } catch (err) { bad(res, err.message); }
 });

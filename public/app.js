@@ -1525,7 +1525,17 @@ async function loadTiming() {
     timingState.cal = await api('/api/timing', { method: 'POST', body: requestBody({ decision: timingState.decision, plannedDate: timingState.plannedDate || undefined }) });
     track('timing_view', timingState.decision);
     drawTiming();
-  } catch (e) { box.innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p></div>`; }
+  } catch (e) {
+    if (e.status === 402 && e.data?.needPass) {
+      box.innerHTML = `<div class="card re-locked"><div class="eyebrow">Your free timing check is used</div>
+        <h3>Check any decision, any day</h3>
+        <p class="muted">Free members get one timing check. The Astaara Pass opens the full Cosmic Calendar for every decision, as often as you like.</p>
+        <button class="btn primary pw-pay" id="tmUnlock">Unlock unlimited timing · Astaara Pass</button></div>`;
+      $('#tmUnlock').onclick = () => { track('timing_unlock_click'); openPaywall(); };
+      return;
+    }
+    box.innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p></div>`;
+  }
 }
 
 function riskGauge(risk, verdict) {
