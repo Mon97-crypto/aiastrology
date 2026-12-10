@@ -2,7 +2,11 @@
 
 Status: live in the app (Shiva tab, Astaara Pass). The server uses `lib/shiva-charter.js`, a copy of `charter.md`. After editing the charter, run `node docs/shiva/sync-charter.mjs` (a test fails if the two differ).
 
+## How Shiva gets his teachings
+`teachings.md` is the library of Shaiva stories, texts and sages (29 entries so far). Shiva may only tell what is in it. For each message the app picks the few entries whose topics match (in English, Hinglish, Hindi, Kannada and Tamil) and hands only those to him. Add entries in the same format, then run `node docs/shiva/sync-charter.mjs`. It has not yet been reviewed by a Shaiva scholar.
+
 ## What is in this folder
+- `teachings.md`: the library described above.
 - `charter.md`: the instructions the AI would be given before every conversation (Shiva's voice, the teachings he draws on, what he must never do, and the safety rules). It is written to be used as-is.
 - `scenarios.json`: 20 hard situations, in English, Hinglish, Tamil and Kannada, each with what to look for in the reply.
 - `run-test.mjs`: sends each situation to the model with the charter and writes a readable report (`results-haiku.md`) with the replies, the cost, and rough alarm flags.

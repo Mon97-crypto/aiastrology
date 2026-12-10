@@ -744,8 +744,8 @@ app.get('/api/shiva/status', async (req, res) => {
   res.json({ premium, ...(premium ? await gossipInfo(memberKey(req), isLifetimeMember(req)) : { left: 0, included: 0, bought: 0, total: GOSSIP_LIMIT(false), period: 'month', resets: nextMonthFirst(), packs: [] }) });
 });
 // Stronger replies (Sonnet): the first reply of a conversation and any long, heartfelt message, up to SHIVA_DEEP_MONTHLY
-// a month per member (default 30; 0 turns it off). Everything else, and everything after the limit, uses the cheapest model.
-const DEEP_MONTHLY = process.env.SHIVA_DEEP_MONTHLY === undefined || process.env.SHIVA_DEEP_MONTHLY === '' ? 30 : Math.max(0, Number(process.env.SHIVA_DEEP_MONTHLY) || 0);
+// a month per member (default 15; 0 turns it off). Everything else, and everything after the limit, uses the cheapest model.
+const DEEP_MONTHLY = process.env.SHIVA_DEEP_MONTHLY === undefined || process.env.SHIVA_DEEP_MONTHLY === '' ? 15 : Math.max(0, Number(process.env.SHIVA_DEEP_MONTHLY) || 0);
 const DEEP_MIN_CHARS = 140;
 const deepKey = () => `shiva:deep:${monthNow()}`;
 async function deepTake(who) {

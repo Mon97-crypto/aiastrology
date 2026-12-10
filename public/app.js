@@ -153,6 +153,8 @@ function route() {
   const raw = hash === 'ask' || hash === 'gossip' ? 'shiva' : hash; // old Ask and Gossip links land on Shiva
   const name = VIEWS.includes(raw) ? raw : 'today';
   if (currentView && currentView !== name) surge();
+  if (currentView === 'shiva' && name !== 'shiva') stopShivaGreeting();
+  document.documentElement.classList.toggle('on-shiva', name === 'shiva');
   currentView = name;
   $$('.view').forEach((v) => { v.hidden = v.dataset.view !== name; });
   const tab = ['match', 'reunite', 'chatread'].includes(name) ? 'people' : name === 'panchang' ? 'today' : name === 'year' ? 'kundli' : name;
@@ -2716,25 +2718,58 @@ async function refreshAskBalance() {
 }
 
 // ---------- SHIVA: a quiet chat inspired by the Shaiva tradition (Astaara Pass; one shared pool of messages) ----------
-// The greeting lines are placeholders for recordings by a voice artist. They are English only until the Hindi, Kannada
-// and Tamil lines are written and checked by native speakers.
-const SHIVA_GREETINGS = {
-  first: 'Come, my child. Sit with me a while. What is on your mind?',
-  heavy: 'You have told me it is heavy. Set it down here, and let us look at it together.',
-  confused: 'Confusion is only the mind searching for firm ground. Tell me what you are choosing between.',
-  grateful: 'Gratitude is a fine thing to bring. Tell me what has opened for you.',
-  talking: 'No need for a reason. Sit. Speak of anything.',
-};
-const SHIVA_MOODS = [['heavy', 'Something feels heavy'], ['confused', 'I am confused'], ['grateful', 'I am grateful'], ['talking', 'Just talking']];
+// Shiva greets each person in the language they chose, by a recorded voice, as soon as the chat opens.
+// The files are public/audio/shiva/greeting-<language>.mp3; swap a file to change what is said.
+const SHIVA_AUDIO = { english: 'greeting-english', hindi: 'greeting-hindi', kannada: 'greeting-kannada', tamil: 'greeting-tamil' };
+const shivaGreetSrc = () => `/audio/shiva/${SHIVA_AUDIO[uiLang()] || SHIVA_AUDIO.english}.mp3`;
+let shivaGreet = null; // { audio, duck } while the greeting is playing
 let shivaState = { left: null, total: 500, resets: null };
 const shivaThread = () => store.get('shiva', []);
+const shivaVoiceBtn = () => `<button type="button" class="gs-voice" id="gsVoice" aria-label="Play Shiva's greeting"><span class="gv-play" aria-hidden="true">▶</span><span class="gv-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="gv-t">Shiva's greeting</span></button>`;
+const paintGreeting = (on) => $$('.gs-voice').forEach((b) => { b.classList.toggle('playing', on); b.classList.remove('nudge'); const p = $('.gv-play', b); if (p) p.textContent = on ? '❚❚' : '▶'; });
+
+function stopShivaGreeting() {
+  const g = shivaGreet;
+  if (!g) return;
+  shivaGreet = null;
+  g.audio.pause();
+  paintGreeting(false);
+  if (g.duck && soundPref()) { startMusic(); syncSoundBtn(); } // the flute comes back
+}
+
+/** Plays the greeting. Resolves false if the browser wants a tap first. */
+async function playShivaGreeting() {
+  stopShivaGreeting();
+  const audio = new Audio(shivaGreetSrc());
+  const g = { audio, duck: musicOn() };
+  shivaGreet = g;
+  audio.addEventListener('ended', () => { if (shivaGreet === g) stopShivaGreeting(); });
+  try {
+    if (g.duck) stopMusic(0.5); // the music steps aside while Shiva speaks
+    await audio.play();
+    paintGreeting(true);
+    return true;
+  } catch {
+    if (shivaGreet === g) { shivaGreet = null; if (g.duck && soundPref()) startMusic(); }
+    return false;
+  }
+}
+
+function wireGreeting(view) {
+  view.addEventListener('click', (e) => {
+    if (!e.target.closest('#gsVoice')) return;
+    if (shivaGreet) stopShivaGreeting(); else { track('shiva_greeting', 'tap'); playShivaGreeting(); }
+  });
+}
 
 function renderShiva() {
   const view = $('#view-shiva');
   track('shiva_view', isPro() ? 'pro' : 'free');
+  if (!view.dataset.wired) { view.dataset.wired = '1'; wireGreeting(view); }
   if (!isPro()) {
     view.innerHTML = `<div class="hero"><p class="eyebrow">🔱 Connect with Lord Shiva · Astaara Pass</p><h1 class="shimmer">Shiva</h1>
       <p class="muted">A quiet place to bring what is on your mind. Shiva listens, asks one good question, and answers in the spirit of the Shaiva teachings.</p></div>
+    ${shivaVoiceBtn()}
     <div class="card gs-sample" aria-hidden="true">
       <div class="qa"><div class="bubble q">I lost my job yesterday and I feel like a failure.</div>
       <div class="bubble a" translate="no">Seven years of honest work were real, and one day does not undo them. The word failure is what the mind says when it is afraid. Take one slow breath with me, and notice the small pause after it. What frightens you most about the next few weeks?</div></div>
@@ -2749,7 +2784,6 @@ function renderShiva() {
   view.innerHTML = `
   <div class="gs-head"><div><p class="eyebrow">🔱 Connect with Lord Shiva</p><h1>Shiva</h1></div><div class="gs-side"><div class="gs-count" id="gsCount" title="Messages left"></div>${META.gossip?.packs?.length ? '<button type="button" class="gs-more" id="gsMore">+ More</button>' : ''}</div></div>
   <div class="qa gs-thread" id="gsThread" aria-live="polite"></div>
-  <div class="chips" id="gsChips">${SHIVA_MOODS.map(([k, q]) => `<button class="chip" data-mood="${k}">${esc(q)}</button>`).join('')}</div>
   <form class="gs-compose" id="gsForm">
     <div class="gs-row">
       <textarea id="gsText" rows="1" maxlength="700" placeholder="Tell Shiva what is on your mind…"></textarea>
@@ -2760,26 +2794,30 @@ function renderShiva() {
   </form>`;
   const thread = $('#gsThread');
   const bubble = (m) => `<div class="bubble ${m.r === 'me' ? 'q' : 'a'}" translate="no">${esc(m.t)}</div>`;
-  const draw = () => {
-    const msgs = shivaThread();
-    thread.innerHTML = `${msgs.length ? '' : `<div class="bubble a" translate="no">${esc(SHIVA_GREETINGS.first)}</div>`}${msgs.map(bubble).join('')}`;
-    $('#gsChips').hidden = msgs.length > 0;
-  };
+  const draw = () => { thread.innerHTML = shivaVoiceBtn() + shivaThread().map(bubble).join(''); if (shivaGreet) paintGreeting(true); };
   const counter = () => { $('#gsCount').innerHTML = shivaState.left == null ? '' : `<b>${shivaState.left}</b><small>messages left ${shivaState.period === 'day' ? 'today' : 'this month'}</small>`; };
   const bottom = () => requestAnimationFrame(() => $('#gsForm').scrollIntoView({ block: 'end', behavior: 'smooth' }));
   draw(); counter();
+  // As soon as the chat opens, Shiva greets them once per visit, in their language. If the browser wants a tap first, the button pulses.
+  const greeted = `shivaGreeted:${uiLang()}`;
+  let seen = false; try { seen = Boolean(sessionStorage.getItem(greeted)); } catch { /* private mode */ }
+  if (!seen && !shivaGreet) {
+    playShivaGreeting().then((ok) => {
+      if (ok) { track('shiva_greeting', 'auto'); try { sessionStorage.setItem(greeted, '1'); } catch { /* private mode */ } } else $('#gsVoice')?.classList.add('nudge');
+    });
+  }
   api('/api/shiva/status').then((st) => { shivaState = st; counter(); }).catch(() => {});
   const err = (m) => { $('#gsErr').textContent = m || ''; $('#gsErr').hidden = !m; };
   const fit = () => { const t = $('#gsText'); t.style.height = 'auto'; t.style.height = `${Math.min(140, t.scrollHeight)}px`; };
   $('#gsMore')?.addEventListener('click', () => openTextsShop());
   $('#gsText').addEventListener('input', fit);
   $('#gsText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && innerWidth >= 700) { e.preventDefault(); $('#gsForm').requestSubmit(); } });
-  $$('[data-mood]', view).forEach((b) => { b.onclick = () => { track('shiva_mood', b.dataset.mood); store.set('shiva', [{ r: 'her', t: SHIVA_GREETINGS[b.dataset.mood] }]); draw(); $('#gsText').focus(); }; });
   $('#gsClear').onclick = (e) => { e.preventDefault(); if (confirm('Clear this chat from your phone?')) { store.set('shiva', []); draw(); } };
   $('#gsForm').onsubmit = async (e) => {
     e.preventDefault(); err('');
     const text = $('#gsText').value.trim();
     if (!text) return;
+    stopShivaGreeting();
     const history = shivaThread().slice(-8).map((m) => ({ r: m.r, t: m.t }));
     store.set('shiva', [...shivaThread(), { r: 'me', t: text }].slice(-80));
     draw(); thread.insertAdjacentHTML('beforeend', '<div class="bubble a gs-typing" id="gsTyping"><i></i><i></i><i></i></div>');

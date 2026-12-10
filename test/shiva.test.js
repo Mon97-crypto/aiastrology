@@ -115,3 +115,19 @@ test('the stronger model answers the first reply and long heartfelt messages, wi
     assert.equal((await post({ text: 'hello' }, h2)).status, 200); assert.equal(model(), 'claude-sonnet-5-5', 'the failed try gave its stronger reply back');
   } finally { server.close(); server.closeAllConnections?.(); }
 });
+
+test('each message carries only the library entries that fit it, after the cached charter', async () => {
+  const server = app.listen(0); const base = `http://localhost:${server.address().port}`;
+  const post = (body, headers) => fetch(`${base}/api/shiva`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, data: await r.json() }));
+  try {
+    const token = pay.issueToken(await pay.recordPass({ orderId: 'o', paymentId: 'shiva-lib-1', email: 'f@b.co' }));
+    const h = { 'x-astaara-pass': token };
+    await kv.cmd('HINCRBY', 'gossip:credits', `p_${pay.verifyToken(token).id}`, 20);
+    await post({ text: 'My neighbour says Vishnu is greater than Shiva and laughed at me' }, h);
+    const sys = calls.at(-1).system;
+    assert.equal(sys.length, 3); assert.ok(sys[0].cache_control && !sys[1].cache_control, 'only the charter is cached; the entries change per message');
+    assert.match(sys[1].text, /The endless pillar of light/); assert.match(sys[1].text, /Harihara/);
+    assert.doesNotMatch(sys[1].text, /Ganga held in the matted hair/, 'unrelated entries are left out');
+    assert.ok(sys[1].text.length < 7000, 'a handful of entries, not the whole library');
+  } finally { server.close(); server.closeAllConnections?.(); }
+});

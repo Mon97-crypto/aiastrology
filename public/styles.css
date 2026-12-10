@@ -1794,3 +1794,30 @@ html { scroll-behavior: smooth; }
 .shiva-om { font: 400 3.4rem/1 'Rozha One', serif; color: var(--gold); margin-bottom: 8px; text-shadow: 0 0 18px rgba(230, 184, 92, .35); }
 .shiva-soon h3 { margin: 6px 0 8px; }
 .shiva-soon .btn { margin-top: 10px; }
+
+
+/* ---------- Shiva chat: the portrait behind the conversation, and the greeting voice ---------- */
+#shivaBg { position: fixed; inset: 0; z-index: -4; pointer-events: none; opacity: 0; transition: opacity .9s ease; background: #0b1026 url('/brand/shiva-bg.webp') center top / cover no-repeat; transform-origin: 50% 25%; }
+#shivaBg::after { content: ''; position: absolute; inset: 0; background: rgba(11, 16, 38, .38); }
+html.on-shiva #shivaBg { opacity: 1; animation: shivaDrift 48s ease-in-out infinite alternate; }
+html.on-shiva .nebula { opacity: .18; }
+@keyframes shivaDrift { from { transform: scale(1); } to { transform: scale(1.07); } }
+@media (min-width: 900px) { #shivaBg { background-position: center 16%; } }
+@media (prefers-reduced-motion: reduce) { html.on-shiva #shivaBg { animation: none; } }
+html.on-shiva .gs-thread .bubble { background: rgba(11, 16, 38, .68); border-color: rgba(230, 184, 92, .3); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+html.on-shiva .gs-thread .bubble.q { background: rgba(35, 25, 66, .8); }
+html.on-shiva .gs-compose { background: rgba(11, 16, 38, .84); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+html.on-shiva .gs-head h1, html.on-shiva .hero h1 { text-shadow: 0 2px 14px rgba(11, 16, 38, .9); }
+html.on-shiva .hero p, html.on-shiva .gs-head .eyebrow { text-shadow: 0 1px 10px rgba(11, 16, 38, .9); }
+
+.gs-voice { display: inline-flex; align-items: center; gap: 10px; width: fit-content; max-width: 100%; padding: 8px 16px 8px 8px; margin: 0 0 10px; border-radius: 999px; border: 1px solid rgba(230, 184, 92, .5); background: rgba(11, 16, 38, .72); color: var(--ivory); font: inherit; font-size: .95rem; cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.gs-voice .gv-play { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--gold); color: var(--midnight); font-size: .85rem; padding-left: 2px; flex: none; }
+.gs-voice.playing .gv-play { padding-left: 0; }
+.gs-voice .gv-wave { display: inline-flex; align-items: center; gap: 3px; height: 22px; }
+.gs-voice .gv-wave i { width: 3px; height: 8px; border-radius: 2px; background: var(--gold-light); opacity: .7; }
+.gs-voice.playing .gv-wave i { animation: gvBar 1s ease-in-out infinite; }
+.gs-voice.playing .gv-wave i:nth-child(2) { animation-delay: .15s; } .gs-voice.playing .gv-wave i:nth-child(3) { animation-delay: .3s; } .gs-voice.playing .gv-wave i:nth-child(4) { animation-delay: .45s; } .gs-voice.playing .gv-wave i:nth-child(5) { animation-delay: .6s; }
+@keyframes gvBar { 0%, 100% { height: 6px; } 50% { height: 20px; } }
+.gs-voice.nudge { box-shadow: 0 0 0 0 rgba(230, 184, 92, .6); animation: gvNudge 1.8s ease-out infinite; }
+@keyframes gvNudge { 70% { box-shadow: 0 0 0 14px rgba(230, 184, 92, 0); } 100% { box-shadow: 0 0 0 0 rgba(230, 184, 92, 0); } }
+@media (prefers-reduced-motion: reduce) { .gs-voice.playing .gv-wave i, .gs-voice.nudge { animation: none; } }
