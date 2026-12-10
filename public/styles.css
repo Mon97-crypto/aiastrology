@@ -1112,7 +1112,7 @@ dialog.login { max-width: 440px; text-align: center; }
   #view-people:has(#pvBond) > :not(.back, .hero, #pvBond) { grid-column: 2; }
 
   /* Reading-heavy screens stay a comfortable single column */
-  #view-ask, #view-match, #view-reunite, #view-kundli, #view-panchang { max-width: 820px; margin: 0 auto; }
+  #view-shiva, #view-match, #view-reunite, #view-kundli, #view-panchang { max-width: 820px; margin: 0 auto; }
   .bubble { max-width: 80%; }
   .decision-grid { grid-template-columns: 1fr 1fr; }
 }
@@ -1788,3 +1788,9 @@ html { scroll-behavior: smooth; }
 @keyframes ins-pulse { 0% { box-shadow: 0 0 0 0 rgba(230, 184, 92, .7); } 100% { box-shadow: 0 0 0 14px rgba(230, 184, 92, 0); } }
 @keyframes ins-bob { 50% { transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .im-dots, .ins-arrow { animation: none; } }
+
+/* ---------- Connect with Lord Shiva (opening soon) ---------- */
+.shiva-soon { text-align: center; padding: 28px 22px; }
+.shiva-om { font: 400 3.4rem/1 'Rozha One', serif; color: var(--gold); margin-bottom: 8px; text-shadow: 0 0 18px rgba(230, 184, 92, .35); }
+.shiva-soon h3 { margin: 6px 0 8px; }
+.shiva-soon .btn { margin-top: 10px; }

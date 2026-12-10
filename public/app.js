@@ -146,11 +146,12 @@ function updateStreak() {
 }
 
 // ---------- router ----------
-const VIEWS = ['today', 'timing', 'people', 'match', 'reunite', 'chatread', 'gossip', 'kundli', 'panchang', 'ask', 'secret', 'year', 'studio'];
+const VIEWS = ['today', 'timing', 'people', 'match', 'reunite', 'chatread', 'gossip', 'kundli', 'panchang', 'shiva', 'secret', 'year', 'studio'];
 let currentView = null;
 function route() {
-  const raw = location.hash.slice(1).split('?')[0];
-  const name = VIEWS.includes(raw) && !(raw === 'ask' && !META?.aiEnabled) ? raw : 'today';
+  const hash = location.hash.slice(1).split('?')[0];
+  const raw = hash === 'ask' ? 'shiva' : hash; // old Ask links land on Shiva
+  const name = VIEWS.includes(raw) ? raw : 'today';
   if (currentView && currentView !== name) surge();
   currentView = name;
   $$('.view').forEach((v) => { v.hidden = v.dataset.view !== name; });
@@ -159,7 +160,7 @@ function route() {
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo({ top: 0 });
   if (!profile && !['studio', 'match'].includes(name)) { if (META?.auth?.google) runWizard().then(route); else openOnboarding(); return; }
-  ({ today: renderToday, timing: renderTiming, people: renderPeople, secret: renderSecret, year: renderYear, match: renderMatch, reunite: renderReunite, chatread: renderChatRead, gossip: renderGossip, kundli: renderKundli, panchang: renderPanchang, ask: renderAsk, studio: renderStudio })[name]();
+  ({ today: renderToday, timing: renderTiming, people: renderPeople, secret: renderSecret, year: renderYear, match: renderMatch, reunite: renderReunite, chatread: renderChatRead, gossip: renderGossip, kundli: renderKundli, panchang: renderPanchang, shiva: renderShiva, studio: renderStudio })[name]();
 }
 
 // ---------- scroll polish: gold progress line, calmer top bar, the sky drifting away ----------
@@ -658,55 +659,10 @@ function drawToday() {
 
   <section class="flat timings">
     <div class="timewin now"><span>Right now: <b>${p.currentHora.lord} hora</b> · ${esc(p.currentHora.use)}</span><span class="countdown" data-until="${p.currentHora.end}">${countdown(p.currentHora.end)}</span></div>
-    <div class="time-chips">${Object.entries(r.bestTimes).map(([g, w]) => `<div class="time-chip"><small>${goalLabel[g]}</small><b>${fmtTime(w.start)}</b></div>`).join('')}
-      <div class="time-chip auspicious"><small>Abhijit${p.abhijit.avoid ? ' (not Wed)' : ''}</small><b>${fmtTime(p.abhijit.start)}</b></div></div>
-    <div class="avoid-line"><span>Rahu Kaal <b>${fmtTime(p.rahuKaal.start)} to ${fmtTime(p.rahuKaal.end)}</b></span><span>Yamaganda <b>${fmtTime(p.yamaganda.start)} to ${fmtTime(p.yamaganda.end)}</b></span></div>
-    ${r.festivals.length ? `<div class="festival">${r.festivals.map((f) => `<p>✦ ${esc(f)}</p>`).join('')}</div>` : ''}
   </section>
-
-  <div class="invites" role="list">
-    <a class="invite timing-invite" role="listitem" href="#timing"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/></svg><b>Planning something big?</b><small>Go / no-go dates for jobs, deals, dates and travel</small><span class="inv-go">Open calendar →</span></a>
-    <a class="invite reunite-invite" role="listitem" href="#reunite"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.5" cy="12" r="5.5"/><circle cx="15.5" cy="12" r="5.5" stroke-dasharray="3 2"/></svg><b>Will my ex come back?</b><small>An honest reading from both charts</small><span class="inv-go">Read it →</span></a>
-    <a class="invite year-invite" role="listitem" href="#year"><span class="yi-num" aria-hidden="true">2027</span><b>Your year ahead</b><small>Your best months for love, career and money</small><span class="inv-go">See my 2027</span></a>
-    <a class="invite secret-invite" role="listitem" href="#secret"><span class="mt-icon sx-inv-icon" aria-hidden="true">🗝️</span><b>The Secret</b><small>90 affirmations · the 21-day 3·6·9 ritual</small><span class="inv-go">Open →</span></a>
-    <a class="invite match-invite" role="listitem" href="#match"><svg class="mt-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg><b>Check your match</b><small>Guna Milan with anyone, out of 36</small><span class="inv-go">Check now →</span></a>
-  </div>
 
   ${friendCard()}
 
-  ${chapter('IV', 'Chapter four', 'The wider sky')}
-
-  <details class="sky-more">
-    <summary><span>Life season, lucky signs, every sign's day and today's planets</span><i aria-hidden="true"></i></summary>
-    <section class="flat">
-      <p class="flat-kicker">Your life season</p>
-      ${r.dasha ? `<p><b>${r.dasha.maha} Mahadasha</b> / ${r.dasha.antar} Antardasha (until ${fmtDate(r.dasha.antarEnds)}): a period of ${esc(r.dasha.theme)}.</p>` : ''}
-      ${s.sadeSati.active ? `<p><span class="soft-tag soft-gold">Sade Sati · ${s.sadeSati.phase}</span></p>` : ''}
-      <p>♃ ${esc(s.jupiter)}</p><p>♄ ${esc(s.saturn)}</p><p class="muted">☊ ${esc(s.rahuKetu)}</p>
-    </section>
-    <section class="flat">
-      <p class="flat-kicker">Lucky for you</p>
-      <div class="lucky-line">
-        <span><span class="swatch" style="background:${colourHex}"></span>${r.lucky.colour}</span>
-        <span><span class="swatch" style="background:${powerHex}"></span>${r.lucky.powerColour} <small>power</small></span>
-        <span>No. <b>${r.lucky.number}</b></span><span>Ally <b>${r.lucky.planet}</b></span>
-        <span>Avoid <b>${p.dishaShool}</b></span><span><b>${esc(r.lucky.gem.split(' (')[0])}</b></span>
-      </div>
-    </section>
-    <section class="flat">
-      <p class="flat-kicker">Everyone's day</p>
-      <p class="small muted">Tap a sign to check on friends and family.</p>
-      <div class="rashi-grid" id="rashiGrid"><div class="skeleton" style="grid-column:1/-1"></div></div>
-    </section>
-    <section class="flat">
-      <p class="flat-kicker">The sky right now</p>
-      <div class="scroll-x"><table class="planets"><tr><th>Graha</th><th>Rashi</th><th>From your Moon</th><th>Gochara</th></tr>
-      ${Object.entries(r.gochara).map(([k, g]) => `<tr><td>${k}${g.retrograde && k !== 'Rahu' && k !== 'Ketu' ? ' ℞' : ''}</td><td>${g.sign}</td><td>${ordinal(g.house)}</td>
-        <td>${g.favourable ? '<span class="soft-tag soft-good">supportive</span>' : g.blockedBy ? `<span class="soft-tag soft-gold">blocked by ${g.blockedBy}</span>` : '<span class="soft-tag">testing</span>'}</td></tr>`).join('')}
-      </table></div>
-      <p class="small muted">Sidereal positions (Lahiri ayanamsa ${p.ayanamsa.toFixed(2)}°), computed live. Results per Phaladeepika's Gochara rules with Vedha.</p>
-    </section>
-  </details>
   <p class="today-end">✦ That's your sky for today. See you tomorrow, ${esc(firstName() || 'friend')}. ✦</p>`;
 
   const view = $('#view-today');
@@ -735,21 +691,9 @@ function drawToday() {
     if (j.count % 108 === 0) toast('📿 One mala complete: 108 chants!');
   };
   $('#shareBtn').onclick = () => share(r);
-  loadRashiGrid();
 }
 
 const nextSign = (name) => { const i = META.rashis.findIndex((r) => r.name === name); return META.rashis[(i + 1) % 12].name; };
-
-async function loadRashiGrid() {
-  try {
-    const p = profile.place;
-    const list = await api(`/api/rashifal?lat=${p.lat}&lon=${p.lon}&tz=${p.tz}`);
-    const mine = lastReading.reading.moonSign.name;
-    $('#rashiGrid').innerHTML = list.map((x) => `<button class="rashi-cell ${x.name === mine ? 'me' : ''}" data-i="${x.index}" title="${esc(x.headline)}">
-      <div class="sym">${x.symbol}\uFE0E</div><div class="nm">${x.name}</div><div class="sc">${x.score}</div></button>`).join('');
-    $$('#rashiGrid .rashi-cell').forEach((b) => { b.onclick = () => toast(`${list[b.dataset.i].name}: ${list[b.dataset.i].headline}`); });
-  } catch { $('#rashiGrid').innerHTML = ''; }
-}
 
 async function share(r) {
   track('share', 'score');
@@ -1264,12 +1208,11 @@ async function revealReunionStory() {
     track('reunite_reading', s.paidWith);
     askState = { premium: s.premium, credits: s.credits, free: s.free, monthLeft: s.monthLeft, monthTotal: s.monthTotal, lifetime: s.lifetime };
     $('#reStory').innerHTML = `<div class="narrative" translate="no">${paragraphs(s.answer)}</div>
-      ${s.followUps?.length ? `<p class="small muted" style="margin-top:12px">Ask Astaara next:</p><div class="chips">${s.followUps.map((f) => `<button class="chip next" translate="no" data-follow="${esc(f)}">${esc(f)} →</button>`).join('')}</div>` : ''}`;
+`;
     btn.remove(); $('#reCost')?.remove();
     // Carry the reading into Ask, so follow-ups continue the same conversation.
     const exName = reunionLast.r.them.name || 'my ex';
     store.set('askHistory', [...store.get('askHistory', []), { q: `Will ${exName} and I get back together?`, a: s.answer, followUps: s.followUps }].slice(-20));
-    $$('[data-follow]').forEach((c) => { c.onclick = () => { location.hash = '#ask'; setTimeout(() => { const q = $('#askQ'); if (q) { q.value = c.dataset.follow; q.focus(); } }, 400); }; });
   } catch (e) {
     btn.disabled = false; btn.textContent = 'Reveal my full reading';
     if (e.status === 402) openQuestionPack(); else toast(e.message);
@@ -1604,10 +1547,9 @@ async function getTimingBrief() {
     track('timing_brief', r.paidWith);
     askState = { premium: r.premium, credits: r.credits, free: r.free, monthLeft: r.monthLeft, monthTotal: r.monthTotal, lifetime: r.lifetime };
     $('#tmBrief').innerHTML = `<div class="narrative" translate="no" style="text-align:left">${paragraphs(r.answer)}</div>
-      ${r.followUps?.length ? `<div class="chips" style="flex-wrap:wrap;overflow:visible">${r.followUps.map((f) => `<button class="chip next" translate="no" data-follow="${esc(f)}">${esc(f)} →</button>`).join('')}</div>` : ''}`;
+`;
     btn.remove(); $('#tmCost')?.remove();
     store.set('askHistory', [...store.get('askHistory', []), { q: `${timingState.cal.label}: when should I act?`, a: r.answer, followUps: r.followUps }].slice(-20));
-    $$('[data-follow]').forEach((c) => { c.onclick = () => { location.hash = '#ask'; setTimeout(() => { const q = $('#askQ'); if (q) { q.value = c.dataset.follow; q.focus(); } }, 400); }; });
   } catch (e) {
     btn.disabled = false; btn.textContent = 'Get my timing brief';
     if (e.status === 402) openQuestionPack(); else toast(e.message);
@@ -2557,12 +2499,11 @@ async function checkUpiPending() {
     track('pay_success', 'questions');
     for (let k = 0; k < 4; k++) setTimeout(() => burst(innerWidth * Math.random(), innerHeight * (0.25 + Math.random() * 0.4), { count: 50, power: 6 }), k * 160);
     toast(`✦ ${r.credits} questions ready. Keep your UPI reference ${r.paymentId} to restore them on another phone.`);
-    if (currentView === 'ask') { refreshAskBalance(); $('#askQ')?.focus(); }
-    else if (currentView === 'reunite' && $('#reReadBtn')) { refreshAskBalance(); $('#reReadBtn').scrollIntoView({ block: 'center' }); }
+    if (currentView === 'reunite' && $('#reReadBtn')) { refreshAskBalance(); $('#reReadBtn').scrollIntoView({ block: 'center' }); }
     else if (currentView === 'secret') renderSecret();
     else if (currentView === 'year') renderYear();
     else if (currentView === 'timing' && $('#tmBriefBtn')) { refreshAskBalance(); $('#tmBriefBtn').scrollIntoView({ block: 'center' }); }
-    else location.hash = '#ask';
+    else refreshAskBalance();
   } else if (r.status === 'COMPLETED' && r.token) {
     store.set('upiPending', null);
     activatePass(r);
@@ -2991,10 +2932,8 @@ function showChatResult(r, them) {
     <p class="cr-who">⚖️ ${who}</p>
     ${r.signals.length ? `<h3>What the chat shows</h3>${r.signals.map((s) => `<div class="cr-signal ${s.kind}" translate="no"><b>${esc(s.title)}</b><span>${esc(s.detail)}</span></div>`).join('')}` : ''}
     ${r.next ? `<h3>Your next step</h3><p class="cr-next" translate="no">${esc(r.next)}</p>` : ''}
-    ${r.followUps?.length ? `<div class="chips" style="flex-wrap:wrap;overflow:visible">${r.followUps.map((f) => `<button class="chip next" translate="no" data-follow="${esc(f)}">${esc(f)} →</button>`).join('')}</div>` : ''}
     <p class="small muted">This is a read of the messages you shared, not a certainty about anyone's heart. People change, and a few screenshots are only a slice of the story.</p>
   </div>`;
-  $$('[data-follow]', $('#crResult')).forEach((c) => { c.onclick = () => { location.hash = '#ask'; setTimeout(() => { const q = $('#askQ'); if (q) { q.value = c.dataset.follow; q.focus(); } }, 400); }; });
   store.set('askHistory', [...store.get('askHistory', []), { q: `Chat read${them ? ` (${them})` : ''}: ${title}`, a: `${r.headline}${r.next ? ` ${r.next}` : ''}`, followUps: r.followUps }].slice(-20));
   $('#crOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -3005,56 +2944,19 @@ const askPlaceholder = () => ({
   tamil: 'காதல், வேலை, நல்ல நேரம்… எதுவும் கேளுங்கள், உதா: "en kalyanam eppo?"',
 }[uiLang()] || 'Ask about love, career, timing, remedies… in any language');
 
-function renderAsk() {
-  const view = $('#view-ask');
-  const history = store.get('askHistory', []);
-  const last = history[history.length - 1];
+function renderShiva() {
+  const view = $('#view-shiva');
   view.innerHTML = `
-  <div class="hero"><h1>Ask Astaara</h1><p class="muted">Answers from your real Kundli, Dasha and today's sky.</p></div>
-  <div class="lang-hint"><b>Chat in any language</b><span>Type in हिंदी, ಕನ್ನಡ, தமிழ் or English, in its own script or in English letters. Astaara replies the same way.</span></div>
-  ${profile.mode !== 'birth' ? '<div class="card small muted">Tip: add your birth details for answers based on your full Kundli and Dasha.</div>' : ''}
-  <div class="card small" id="askPill">${askPill()}</div>
-  <div class="qa" id="qa">${history.map((h) => `<div class="bubble q">${esc(h.q)}</div><div class="bubble a">${esc(h.a)}</div>`).join('')}</div>
-  <div class="chips" id="askChips">${(last?.followUps?.length ? last.followUps : [...personalSuggestions(), ...SUGGESTED].slice(0, 6)).map((q) => `<button class="chip" ${last?.followUps?.length ? 'translate="no" ' : ''}data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
-  <div class="card">
-    <label>Your question<textarea id="askQ" maxlength="800" placeholder="${esc(askPlaceholder())}"></textarea></label>
-    <button class="btn primary" id="askBtn">Ask ✦</button>
-    ${history.length ? '<button class="btn small" id="askNew" style="margin-left:8px">New conversation</button>' : ''}
+  <div class="hero"><h1 class="shimmer">Connect with Lord Shiva</h1>
+    <p class="muted">A quiet place to bring what is on your mind.</p></div>
+  <div class="card glow shiva-soon">
+    <div class="shiva-om" aria-hidden="true">ॐ</div>
+    <div class="eyebrow">Opening soon</div>
+    <h3>Shiva is preparing to meet you</h3>
+    <p class="muted">Soon you will be able to bring him whatever is troubling you and hear the teachings of the Shaiva tradition, spoken to your situation, beginning with a greeting in his voice.</p>
+    <a class="btn" href="#today">Back to today</a>
   </div>`;
   reveal(view);
-  refreshAskBalance();
-  const wireChips = () => $$('[data-q]', view).forEach((b) => { b.onclick = () => { $('#askQ').value = b.textContent.replace(/\s*→$/, '').trim() || b.dataset.q; $('#askQ').focus(); }; });
-  view.querySelector('.chips')?.insertAdjacentHTML('afterbegin', '<a class="chip next" href="#reunite">Will my ex come back? →</a>');
-  wireChips();
-  $('#askNew')?.addEventListener('click', () => { store.set('askHistory', []); renderAsk(); });
-  $('#askBtn').onclick = async () => {
-    const q = $('#askQ').value.trim();
-    if (q.length < 3) return;
-    const btn = $('#askBtn'); btn.disabled = true; btn.textContent = 'Consulting the stars…';
-    const qa = $('#qa');
-    qa.insertAdjacentHTML('beforeend', `<div class="bubble q">${esc(q)}</div><div class="bubble a" id="pending">✦ ✦ ✦</div>`);
-    $('#pending').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    const hist = store.get('askHistory', []);
-    try {
-      track('ask', askState.premium ? 'pro' : askState.credits > 0 ? 'pack' : 'free');
-      const r = await api('/api/ask', { method: 'POST', body: requestBody({ question: q, deviceId: deviceId(), history: hist.slice(-3).map(({ q: qq, a }) => ({ q: qq, a })) }) });
-      $('#pending').textContent = r.answer; $('#pending').removeAttribute('id');
-      store.set('askHistory', [...hist, { q, a: r.answer, followUps: r.followUps }].slice(-20));
-      askState = { premium: r.premium, credits: r.credits, free: r.free, monthLeft: r.monthLeft, monthTotal: r.monthTotal, lifetime: r.lifetime };
-      $('#askPill').innerHTML = askPill();
-      if (r.followUps?.length) {
-        $('#askChips').innerHTML = r.followUps.map((f) => `<button class="chip next" translate="no" data-q="${esc(f)}">${esc(f)} →</button>`).join('');
-        wireChips();
-      }
-      $('#askQ').value = '';
-      // The moment of highest curiosity: right after an answer, with nothing left to ask with.
-      if (!r.premium && r.credits === 0 && r.free === 0 && META.ask.packs) setTimeout(() => toast(`Want to go deeper? ${META.ask.packSize} more questions are ₹${META.ask.packPrice}.`), 1500);
-    } catch (e) {
-      $('#pending').textContent = e.message; $('#pending').removeAttribute('id');
-      if (e.status === 402) { qa.lastElementChild.remove(); qa.lastElementChild.remove(); $('#askQ').value = q; openQuestionPack(); }
-    }
-    btn.disabled = false; btn.textContent = 'Ask ✦';
-  };
 }
 
 /** "5 questions for ₹109": the small, impulse-sized purchase. */
@@ -3106,9 +3008,9 @@ async function renderStudio() {
   const on = Boolean(store.get('tester'));
   view.innerHTML = `
   <div class="card tester-card ${on ? 'on' : ''}">
-    <div class="tester-row"><div><h3>🧪 Tester mode</h3><p class="small muted">Everything free and unlocked on <b>this device only</b>: Ask, timing briefs, reunion readings, unlimited People. Your taps are left out of the analytics.</p></div>
+    <div class="tester-row"><div><h3>🧪 Tester mode</h3><p class="small muted">Everything free and unlocked on <b>this device only</b>: timing briefs, reunion readings, unlimited People. Your taps are left out of the analytics.</p></div>
       <button class="switch ${on ? 'on' : ''}" id="testerSw" role="switch" aria-checked="${on}" aria-label="Tester mode"><i></i></button></div>
-    ${on ? `<div class="btn-row"><a class="btn small primary" href="#ask">Ask a test question →</a><a class="btn small" href="#people">People →</a><a class="btn small" href="#timing">Timing →</a><button class="btn small" id="testerClear">Clear test chat</button></div>
+    ${on ? `<div class="btn-row"><a class="btn small primary" href="#shiva">Shiva →</a><a class="btn small" href="#people">People →</a><a class="btn small" href="#timing">Timing →</a><button class="btn small" id="testerClear">Clear test chat</button></div>
       <p class="small muted">Change the astrologer persona from your profile (☸) to compare voices. Studio sign-in lasts 7 days; after that, sign in here again.</p>` : ''}
   </div>
   <div class="card" id="paymentsBox"><p class="muted">Loading payments…</p></div>
@@ -3390,7 +3292,6 @@ async function boot() {
   fillSelects();
   document.documentElement.classList.toggle('no-google', !META.auth?.google);
   // Without an AI key there is no Ask tab (the rest of Astaara is computed, not AI).
-  if (!META.aiEnabled) { $('a[data-tab="ask"]')?.remove(); $('.tabbar').style.gridTemplateColumns = 'repeat(4, 1fr)'; }
   track('app_open', isInstalled() ? 'installed' : 'browser');
   syncInstallBar();
   $('#installBar .x').onclick = () => { sessionStorage.setItem('installBarClosed', '1'); syncInstallBar(); };

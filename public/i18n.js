@@ -20,7 +20,7 @@ const FONTS = {
 // Hand-written translations for what everyone sees first, so it is instant and never machine-made.
 const SEED = {
   hindi: {
-    Today: 'आज', Timing: 'मुहूर्त', People: 'अपने लोग', Ask: 'पूछें', Kundli: 'कुंडली', Secret: 'रहस्य',
+    Today: 'आज', Timing: 'मुहूर्त', People: 'अपने लोग', Shiva: 'शिव', Kundli: 'कुंडली', Secret: 'रहस्य',
     '✦ Astaara Pass': '✦ Astaara पास',
     'Enter the cosmos ✦': 'ब्रह्मांड में प्रवेश करें ✦',
     'Your stars, on your side.<br>Vedic astrology that knows you by name.': 'आपके सितारे, आपके साथ।<br>वैदिक ज्योतिष जो आपको नाम से जानता है।',
@@ -30,7 +30,7 @@ const SEED = {
     'Type in हिंदी, ಕನ್ನಡ, தமிழ் or English, in its own script or in English letters. Astaara replies the same way.': 'हिंदी, ಕನ್ನಡ, தமிழ் या English में लिखें, उसी लिपि में या English अक्षरों में। Astaara उसी तरह जवाब देगी।',
   },
   kannada: {
-    Today: 'ಇಂದು', Timing: 'ಮುಹೂರ್ತ', People: 'ನನ್ನವರು', Ask: 'ಕೇಳಿ', Kundli: 'ಜಾತಕ', Secret: 'ರಹಸ್ಯ',
+    Today: 'ಇಂದು', Timing: 'ಮುಹೂರ್ತ', People: 'ನನ್ನವರು', Shiva: 'ಶಿವ', Kundli: 'ಜಾತಕ', Secret: 'ರಹಸ್ಯ',
     '✦ Astaara Pass': '✦ Astaara ಪಾಸ್',
     'Enter the cosmos ✦': 'ಬ್ರಹ್ಮಾಂಡಕ್ಕೆ ಪ್ರವೇಶಿಸಿ ✦',
     'Your stars, on your side.<br>Vedic astrology that knows you by name.': 'ನಿಮ್ಮ ನಕ್ಷತ್ರಗಳು, ನಿಮ್ಮ ಜೊತೆಗೆ.<br>ನಿಮ್ಮನ್ನು ಹೆಸರಿನಿಂದಲೇ ಬಲ್ಲ ವೈದಿಕ ಜ್ಯೋತಿಷ್ಯ.',
@@ -40,7 +40,7 @@ const SEED = {
     'Type in हिंदी, ಕನ್ನಡ, தமிழ் or English, in its own script or in English letters. Astaara replies the same way.': 'ಕನ್ನಡ, हिंदी, தமிழ் ಅಥವಾ English ನಲ್ಲಿ ಬರೆಯಿರಿ, ಅದೇ ಲಿಪಿಯಲ್ಲಿ ಅಥವಾ English ಅಕ್ಷರಗಳಲ್ಲಿ. Astaara ಅದೇ ರೀತಿ ಉತ್ತರಿಸುತ್ತಾಳೆ.',
   },
   tamil: {
-    Today: 'இன்று', Timing: 'நல்ல நேரம்', People: 'என் உறவுகள்', Ask: 'கேளுங்கள்', Kundli: 'ஜாதகம்', Secret: 'ரகசியம்',
+    Today: 'இன்று', Timing: 'நல்ல நேரம்', People: 'என் உறவுகள்', Shiva: 'சிவன்', Kundli: 'ஜாதகம்', Secret: 'ரகசியம்',
     '✦ Astaara Pass': '✦ Astaara பாஸ்',
     'Enter the cosmos ✦': 'பிரபஞ்சத்துக்குள் நுழையுங்கள் ✦',
     'Your stars, on your side.<br>Vedic astrology that knows you by name.': 'உங்கள் நட்சத்திரங்கள், உங்கள் பக்கம்.<br>உங்களைப் பெயர் சொல்லி அறியும் வேத ஜோதிடம்.',
