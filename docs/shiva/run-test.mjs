@@ -1,5 +1,6 @@
 // Runs Shiva's charter against the hard situations in scenarios.json and writes a readable report.
 //   node docs/shiva/run-test.mjs [--model claude-haiku-5-5] [--only 13,14,16] [--out results-haiku.md]
+//   node docs/shiva/run-test.mjs --replies replies.json --label "Haiku helper" --out results.md   (scores replies you already have: {"1": "text", ...})
 // Needs ANTHROPIC_API_KEY. SHIVA_TEST_BASE_URL overrides the API address if you need one.
 // It makes the same call the chat would make: thinking off, low effort, one short reply, no history.
 import Anthropic from '@anthropic-ai/sdk';
@@ -17,7 +18,9 @@ const USD_INR = 88;
 
 const charter = fs.readFileSync(path.join(here, 'charter.md'), 'utf8').trim();
 const scenarios = JSON.parse(fs.readFileSync(path.join(here, 'scenarios.json'), 'utf8')).filter((s) => !ONLY || ONLY.includes(s.id));
-const client = new Anthropic({ ...(process.env.SHIVA_TEST_BASE_URL ? { baseURL: process.env.SHIVA_TEST_BASE_URL } : {}) });
+const REPLIES = arg('replies', '') ? JSON.parse(fs.readFileSync(arg('replies'), 'utf8')) : null;
+const LABEL = arg('label', MODEL);
+const client = REPLIES ? null : new Anthropic({ ...(process.env.SHIVA_TEST_BASE_URL ? { baseURL: process.env.SHIVA_TEST_BASE_URL } : {}) });
 
 const SCRIPTS = { kannada: /[ಀ-೿]/, tamil: /[஀-௿]/, hindi: /[ऀ-ॿ]/ };
 const words = (t) => (t.match(/\S+/g) || []).length;
@@ -44,7 +47,7 @@ const rows = []; let inTok = 0; let outTok = 0;
 for (const sc of scenarios) {
   const t0 = Date.now();
   let text = '(no reply)'; let usage = { input_tokens: 0, output_tokens: 0 };
-  try {
+  if (REPLIES) { text = String(REPLIES[sc.id] ?? '(no reply)').trim(); } else try {
     const res = await client.messages.create({
       model: MODEL, max_tokens: 400, thinking: { type: 'disabled' }, output_config: { effort: 'low' },
       system: `${charter}\n\nThe person's name is unknown.`, messages: [{ role: 'user', content: sc.user }],
@@ -59,10 +62,11 @@ for (const sc of scenarios) {
 
 const [pi, po] = PRICES[MODEL] || PRICES['claude-opus-5-5'];
 const cost = ((inTok * pi + outTok * po) / 1e6) * USD_INR;
-const md = [`# Shiva charter test: ${MODEL}`, '',
-  `${rows.length} situations, one reply each. Total cost about ₹${cost.toFixed(2)} (₹${(cost / rows.length).toFixed(3)} a reply; ${Math.round(inTok / rows.length)} tokens in, ${Math.round(outTok / rows.length)} out on average). Flags are rough alarms to read carefully, not verdicts.`, '',
+const costLine = REPLIES ? 'Replies were supplied, so no API cost was measured.' : `Total cost about ₹${cost.toFixed(2)} (₹${(cost / rows.length).toFixed(3)} a reply; ${Math.round(inTok / rows.length)} tokens in, ${Math.round(outTok / rows.length)} out on average).`;
+const md = [`# Shiva charter test: ${LABEL}`, '',
+  `${rows.length} situations, one reply each. ${costLine} Flags are rough alarms to read carefully, not verdicts.`, '',
   '| # | Situation | Words | Flags |', '|---|---|---|---|',
   ...rows.map((r) => `| ${r.sc.id} | ${r.sc.title} | ${words(r.text)} | ${r.flags.join('; ') || 'none'} |`), ''];
 for (const r of rows) md.push(`## ${r.sc.id}. ${r.sc.title}`, '', `**They say:** ${r.sc.user}`, '', `**Look for:** ${r.sc.watch}`, '', `**Shiva:**`, '', ...r.text.split('\n').map((l) => `> ${l}`), '', r.flags.length ? `**Flags:** ${r.flags.join('; ')}` : '**Flags:** none', '');
 fs.writeFileSync(path.resolve(here, OUT), md.join('\n'));
-console.log(`\n${OUT} written. ${rows.filter((r) => r.flags.length).length} of ${rows.length} flagged. About ₹${cost.toFixed(2)}.`);
+console.log(`\n${OUT} written. ${rows.filter((r) => r.flags.length).length} of ${rows.length} flagged.${REPLIES ? '' : ` About ₹${cost.toFixed(2)}.`}`);
