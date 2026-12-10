@@ -44,12 +44,12 @@ test('Lifetime members get the bigger allowances, and the ₹7,999 order deliver
     assert.equal((await ask(life)).data.monthTotal, 4); assert.equal((await ask(life)).data.lifetime, true);
 
     // Gossip: the 3-year Pass counts per month, Lifetime per day.
-    const g = (h) => j('/api/gossip/status', { headers: h });
+    const g = (h) => j('/api/shiva/status', { headers: h });
     const a = (await g(three)).data; const b = (await g(life)).data;
     assert.equal(a.period, 'month'); assert.equal(a.total, 2); assert.equal(a.lifetime, false);
     assert.equal(b.period, 'day'); assert.equal(b.total, 3); assert.equal(b.lifetime, true);
     assert.equal(b.resets, new Date(Date.now() + 330 * 60000 + 86400000).toISOString().slice(0, 10), 'a lifetime day resets tomorrow');
-    const say = (h) => j('/api/gossip', { method: 'POST', headers: h, body: JSON.stringify({ text: 'hello' }) });
+    const say = (h) => j('/api/shiva', { method: 'POST', headers: h, body: JSON.stringify({ text: 'hello' }) });
     for (let i = 0; i < 3; i++) assert.equal((await say(life)).status, 200);
     const stop = await say(life); assert.equal(stop.status, 429); assert.match(stop.data.error, /for today/);
     for (let i = 0; i < 2; i++) assert.equal((await say(three)).status, 200);

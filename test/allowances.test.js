@@ -85,16 +85,16 @@ test('Gossip text packs are bought by UPI by members only, delivered once, and n
     const o = await j('/api/pass/upi/order', { method: 'POST', headers: h, body: JSON.stringify({ product: 'gossip200', email: 'n@b.co', name: 'N' }) });
     assert.equal(o.status, 200); assert.equal(o.data.texts, 200);
     assert.equal((await kv.allJSON('upi:orders')).find((x) => x.uroPayOrderId === o.data.orderId).amountPaise, 20900);
-    assert.equal((await j('/api/gossip/status', { headers: h })).data.bought, 0);
+    assert.equal((await j('/api/shiva/status', { headers: h })).data.bought, 0);
     // UroPay approves it later; the member's next visit settles it by itself (the 8-second check throttle is reset here).
     statusOf.set(o.data.orderId, 'COMPLETED');
     const row = (await kv.allJSON('upi:orders')).find((x) => x.uroPayOrderId === o.data.orderId);
     await kv.setJSON('upi:orders', row.uroPayOrderId, { ...row, checkedAt: 0 });
-    const after = (await j('/api/gossip/status', { headers: h })).data;
+    const after = (await j('/api/shiva/status', { headers: h })).data;
     assert.equal(after.bought, 200); assert.equal(after.left, 500 + 200);
     // The phone then checks its own order: it is delivered, but never counted twice.
     const st = await j(`/api/pass/upi/status/${o.data.orderId}?claim=${o.data.claim}`);
     assert.equal(st.data.product, 'gossip'); assert.equal(st.data.texts, 200); assert.equal(st.data.bought, 200);
-    assert.equal((await j('/api/gossip/status', { headers: h })).data.bought, 200);
+    assert.equal((await j('/api/shiva/status', { headers: h })).data.bought, 200);
   } finally { server.close(); server.closeAllConnections?.(); }
 });

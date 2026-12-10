@@ -146,21 +146,20 @@ function updateStreak() {
 }
 
 // ---------- router ----------
-const VIEWS = ['today', 'timing', 'people', 'match', 'reunite', 'chatread', 'gossip', 'kundli', 'panchang', 'shiva', 'secret', 'year', 'studio'];
+const VIEWS = ['today', 'timing', 'people', 'match', 'reunite', 'chatread', 'kundli', 'panchang', 'shiva', 'secret', 'year', 'studio'];
 let currentView = null;
 function route() {
   const hash = location.hash.slice(1).split('?')[0];
-  const raw = hash === 'ask' ? 'shiva' : hash; // old Ask links land on Shiva
+  const raw = hash === 'ask' || hash === 'gossip' ? 'shiva' : hash; // old Ask and Gossip links land on Shiva
   const name = VIEWS.includes(raw) ? raw : 'today';
   if (currentView && currentView !== name) surge();
   currentView = name;
   $$('.view').forEach((v) => { v.hidden = v.dataset.view !== name; });
-  $('#gossipBtn')?.classList.toggle('active', name === 'gossip');
   const tab = ['match', 'reunite', 'chatread'].includes(name) ? 'people' : name === 'panchang' ? 'today' : name === 'year' ? 'kundli' : name;
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo({ top: 0 });
   if (!profile && !['studio', 'match'].includes(name)) { if (META?.auth?.google) runWizard().then(route); else openOnboarding(); return; }
-  ({ today: renderToday, timing: renderTiming, people: renderPeople, secret: renderSecret, year: renderYear, match: renderMatch, reunite: renderReunite, chatread: renderChatRead, gossip: renderGossip, kundli: renderKundli, panchang: renderPanchang, shiva: renderShiva, studio: renderStudio })[name]();
+  ({ today: renderToday, timing: renderTiming, people: renderPeople, secret: renderSecret, year: renderYear, match: renderMatch, reunite: renderReunite, chatread: renderChatRead, kundli: renderKundli, panchang: renderPanchang, shiva: renderShiva, studio: renderStudio })[name]();
 }
 
 // ---------- scroll polish: gold progress line, calmer top bar, the sky drifting away ----------
@@ -2304,8 +2303,8 @@ const rupees = (n) => `₹${Number(n).toLocaleString('en-IN')}`;
 const passName = () => `Astaara Pass · ${META.pass.years} years`;
 let planChoice = 'pass';
 const planNote = (plan) => (plan === 'lifetime'
-  ? `${META.ask?.lifetimeMonthly || 200} questions every month · ${META.gossip?.lifetimeDaily || 500} Gossip texts every day · pay once, yours for life`
-  : `${META.ask?.monthly || 20} questions every month · ${META.gossip?.monthly || 500} Gossip texts every month · valid ${META.pass.years} years`);
+  ? `${META.ask?.lifetimeMonthly || 200} questions every month · ${META.gossip?.lifetimeDaily || 500} Shiva messages every day · pay once, yours for life`
+  : `${META.ask?.monthly || 20} questions every month · ${META.gossip?.monthly || 500} Shiva messages every month · valid ${META.pass.years} years`);
 /** What a signed-in member's questions cost, in words. */
 const askMemberCost = () => (askState.monthLeft > 0 ? `uses 1 of your ${askState.monthLeft} questions this month`
   : askState.credits > 0 ? `uses 1 of your ${askState.credits} extra questions`
@@ -2322,7 +2321,7 @@ function openPaywall(plan) {
     const life = isLifetimeExpiry(pass.expiresAt) || isLifetimeExpiry(ME?.passUntil);
     dlg.innerHTML = `<div class="pw-head"><div class="pw-orb"></div><h2 class="shimmer">${life ? 'Astaara Lifetime' : 'Astaara Pass'} active</h2>
       <p>${life ? 'Your cosmos is fully unlocked, <b>for life</b>.' : `Your cosmos is fully unlocked until <b>${fmtDate(pass.expiresAt)}</b>.`}</p></div>
-      <p class="small muted" style="text-align:center">${life ? `Every month: ${META.ask?.lifetimeMonthly || 200} questions. Every day: ${META.gossip?.lifetimeDaily || 500} Gossip texts. Nothing to renew, ever.` : `Every month: ${META.ask?.monthly || 20} questions and ${META.gossip?.monthly || 500} Gossip texts. Renewing early adds ${META.pass.years} more years on top, so you never lose a day.`}</p>
+      <p class="small muted" style="text-align:center">${life ? `Every month: ${META.ask?.lifetimeMonthly || 200} questions. Every day: ${META.gossip?.lifetimeDaily || 500} Shiva messages. Nothing to renew, ever.` : `Every month: ${META.ask?.monthly || 20} questions and ${META.gossip?.monthly || 500} Shiva messages. Renewing early adds ${META.pass.years} more years on top, so you never lose a day.`}</p>
       <div class="btn-row" style="justify-content:center">${life || META.pass.provider !== 'uropay' ? '' : `<button class="btn primary" id="pwUpgrade">Go Lifetime · ${rupees(META.pass.lifetimePrice)}</button>`}${life ? '' : `<button class="btn" id="pwRenew">Extend ${META.pass.years} years · ${rupees(META.pass.price)}</button>`}<button class="btn" id="pwClose">Close</button></div>`;
     $('#pwClose').onclick = () => dlg.close();
     $('#pwRenew')?.addEventListener('click', () => { PREMIUM = false; openPaywall('pass'); PREMIUM = true; });
@@ -2341,7 +2340,7 @@ function openPaywall(plan) {
     </div>
     <p class="plan-note" id="planNote">${planNote(upi ? planChoice : 'pass')}</p>
     <ul class="pw-list">
-      ${META.aiEnabled ? `<li><span>🔮</span><div><b>Ask Astaara every month</b><small>Today Ask, Timing briefs, Reunion readings and People Vault questions from your real Kundli. Need more? ${rupees(META.ask?.packPrice || 109)} for ${META.ask?.proPackSize || 20}, and they never expire</small></div></li><li><span>☕</span><div><b>Amaayra, your gossip partner</b><small>A best friend to text, in your language, with chat screenshots too. More texts from ₹109, they never expire</small></div></li><li><span>📜</span><div><b>Your personal daily reading</b><small>Written for your chart in English, Hinglish or हिंदी</small></div></li>` : ''}
+      ${META.aiEnabled ? `<li><span>🔮</span><div><b>Ask Astaara every month</b><small>Today Ask, Timing briefs, Reunion readings and People Vault questions from your real Kundli. Need more? ${rupees(META.ask?.packPrice || 109)} for ${META.ask?.proPackSize || 20}, and they never expire</small></div></li><li><span>🔱</span><div><b>Connect with Lord Shiva</b><small>A quiet chat inspired by Shaiva teachings, in your language. More messages from ₹109, they never expire</small></div></li><li><span>📜</span><div><b>Your personal daily reading</b><small>Written for your chart in English, Hinglish or हिंदी</small></div></li>` : ''}
       <li><span>🪐</span><div><b>Your premium birth chart</b><small>Your soul planet, Navamsa (D9), the yogas you were born with and all twelve houses</small></div></li>
       <li><span>✨</span><div><b>Your 2027, month by month</b><small>Best months for love, career and money and every date that matters for your sign</small></div></li>
       <li><span>🗝️</span><div><b>The Secret: 90 affirmations</b><small>Neville Goddard's method and the 21-day 3·6·9 ritual for money, love, luck, beauty, fame, a new job and more</small></div></li>
@@ -2404,7 +2403,7 @@ function openPaywall(plan) {
         // Found the payment; the bank confirmation is on its way. Wait for it like a fresh payment.
         store.set('upiPending', { orderId: r.orderId, claim: r.claim, email: r.email, product: r.product, startedAt: Date.now(), utr: $('#rsPay').value.replace(/\s+/g, '') });
         showUpiWaiting(dlg, r);
-      } else if (r.product === 'gossip') { dlg.close(); toast(`✦ ${r.texts} Gossip texts were added`); if (currentView === 'gossip') renderGossip();
+      } else if (r.product === 'gossip') { dlg.close(); toast(`✦ ${r.texts} messages with Shiva were added`); if (currentView === 'shiva') renderShiva();
       } else if (r.walletToken) { store.set('wallet', r.walletToken); dlg.close(); toast(`✦ Restored: ${r.credits} questions left`); refreshAskBalance(); }
       else activatePass(r);
     } catch (e) { err(e.message); }
@@ -2429,14 +2428,14 @@ async function startUpiCheckout(dlg, err, product = 'pass') {
 function showUpiPay(dlg, order) {
   dlg.innerHTML = `
     <div class="pw-head"><div class="pw-orb"></div><h2 class="shimmer">Pay ₹${esc(order.amount || META.pass.price)}</h2>
-      <p class="small muted">${order.product === 'questions' ? `${order.packSize || META.ask.packSize} questions for Ask Astaara` : String(order.product).startsWith('gossip') ? `${order.texts} Gossip texts with Amaayra` : order.product === 'lifetime' ? 'Astaara Lifetime' : passName()} · paid by UPI</p></div>
+      <p class="small muted">${order.product === 'questions' ? `${order.packSize || META.ask.packSize} questions for Ask Astaara` : String(order.product).startsWith('gossip') ? `${order.texts} messages with Shiva` : order.product === 'lifetime' ? 'Astaara Lifetime' : passName()} · paid by UPI</p></div>
     <ol class="upi-steps">
       <li><b>Pay</b> ${isPhone() ? 'in your UPI app' : 'by scanning this QR with any UPI app'}
         ${isPhone() ? `<a class="btn primary upi-open" href="${esc(order.upiString)}">Open GPay / PhonePe / Paytm</a>` : ''}
         <img class="upi-qr" src="${esc(order.qrCode)}" alt="UPI QR code for ₹${esc(order.amount)}" width="200" height="200">
         ${isPhone() ? '<small class="muted">Paying from another phone? Scan the QR instead.</small>' : ''}</li>
       <li><b>Copy the UPI reference number</b> <small class="muted">(UTR, 12 digits). In GPay: tap the payment → “UPI transaction ID”. In PhonePe: “UTR”. In Paytm: “UPI Ref No.”</small></li>
-      <li><b>Paste it here</b> to ${order.product === 'questions' ? 'add your questions' : String(order.product).startsWith('gossip') ? 'add your texts' : 'unlock your pass'}
+      <li><b>Paste it here</b> to ${order.product === 'questions' ? 'add your questions' : String(order.product).startsWith('gossip') ? 'add your messages' : 'unlock your pass'}
         <input id="upiUtr" inputmode="numeric" maxlength="16" placeholder="e.g. 412345678901" autocomplete="off"></li>
     </ol>
     <p class="error" id="upiErr" hidden></p>
@@ -2489,9 +2488,9 @@ async function checkUpiPending() {
     $('#paywall').close?.();
     track('pay_success', 'gossip');
     for (let k = 0; k < 4; k++) setTimeout(() => burst(innerWidth * Math.random(), innerHeight * (0.25 + Math.random() * 0.4), { count: 50, power: 6 }), k * 160);
-    toast(`✦ ${r.texts} texts added. They never expire.`);
-    gossipState = { ...gossipState, bought: r.bought, left: (gossipState.included || 0) + r.bought };
-    if (currentView === 'gossip') renderGossip();
+    toast(`✦ ${r.texts} messages added. They never expire.`);
+    shivaState = { ...shivaState, bought: r.bought, left: (shivaState.included || 0) + r.bought };
+    if (currentView === 'shiva') renderShiva();
   } else if (r.status === 'COMPLETED' && r.walletToken) {
     store.set('upiPending', null);
     store.set('wallet', r.walletToken);
@@ -2716,114 +2715,104 @@ async function refreshAskBalance() {
   const el = $('#askPill'); if (el) el.innerHTML = askPill();
 }
 
-// ---------- GOSSIP: Astaara as your best friend (Astaara Pass, a daily allowance of texts) ----------
-const GOSSIP_HELLO = {
-  english: (n) => `Heyyy${n ? ` ${n}` : ''} ☕ I'm Amaayra, your gossip partner. Tell me what is going on today, the fun stuff or the heavy stuff, or send me a screenshot of a chat and we will read it together.`,
-  hindi: (n) => `अरे${n ? ` ${n}` : ''} ☕ मैं अमायरा हूँ, तुम्हारी गॉसिप पार्टनर। बताओ आज क्या चल रहा है, मज़ेदार बात हो या दिल भारी हो। या किसी चैट का स्क्रीनशॉट भेजो, हम साथ में पढ़ेंगे।`,
-  kannada: (n) => `ಹೇ${n ? ` ${n}` : ''} ☕ ನಾನು ಅಮಾಯ್ರಾ, ನಿನ್ನ ಗಾಸಿಪ್ ಪಾರ್ಟ್ನರ್. ಇವತ್ತು ಏನಾಯ್ತು ಹೇಳು, ಖುಷಿ ವಿಷಯ ಆಗಲಿ ಅಥವಾ ಮನಸ್ಸು ಭಾರ ಆಗಿರಲಿ. ಇಲ್ಲಾ ಚಾಟ್ ಸ್ಕ್ರೀನ್‌ಶಾಟ್ ಕಳಿಸು, ಒಟ್ಟಿಗೆ ಓದೋಣ.`,
-  tamil: (n) => `ஹேய்${n ? ` ${n}` : ''} ☕ நான் அமாயிரா, உன் கிசுகிசு தோழி. இன்னைக்கு என்ன நடந்துச்சு சொல்லு, சந்தோஷமா இருந்தாலும் மனசு கனமா இருந்தாலும். இல்லனா ஒரு சாட் ஸ்கிரீன்ஷாட் அனுப்பு, சேர்ந்து படிப்போம்.`,
+// ---------- SHIVA: a quiet chat inspired by the Shaiva tradition (Astaara Pass; one shared pool of messages) ----------
+// The greeting lines are placeholders for recordings by a voice artist. They are English only until the Hindi, Kannada
+// and Tamil lines are written and checked by native speakers.
+const SHIVA_GREETINGS = {
+  first: 'Come, my child. Sit with me a while. What is on your mind?',
+  heavy: 'You have told me it is heavy. Set it down here, and let us look at it together.',
+  confused: 'Confusion is only the mind searching for firm ground. Tell me what you are choosing between.',
+  grateful: 'Gratitude is a fine thing to bring. Tell me what has opened for you.',
+  talking: 'No need for a reason. Sit. Speak of anything.',
 };
-const GOSSIP_STARTERS = ['Let me tell you what happened today', 'My crush texted me and I am overthinking', 'I need to talk about something heavy', 'Read this chat with me'];
-let gossipShot = null;
-let gossipState = { left: null, total: 100, resets: null };
-const gossipThread = () => store.get('gossip', []);
+const SHIVA_MOODS = [['heavy', 'Something feels heavy'], ['confused', 'I am confused'], ['grateful', 'I am grateful'], ['talking', 'Just talking']];
+let shivaState = { left: null, total: 500, resets: null };
+const shivaThread = () => store.get('shiva', []);
 
-function renderGossip() {
-  const view = $('#view-gossip');
-  track('gossip_view', isPro() ? 'pro' : 'free');
+function renderShiva() {
+  const view = $('#view-shiva');
+  track('shiva_view', isPro() ? 'pro' : 'free');
   if (!isPro()) {
-    view.innerHTML = `<div class="hero"><p class="eyebrow">☕ Gossip · Astaara Pass</p><h1 class="shimmer">Meet Amaayra</h1>
-      <p class="muted">Your AI gossip partner. A best friend who is up at midnight, never judges and remembers your story. Vent, overthink, celebrate, talk through the heavy things, or send a chat screenshot and read it together.</p></div>
+    view.innerHTML = `<div class="hero"><p class="eyebrow">🔱 Connect with Lord Shiva · Astaara Pass</p><h1 class="shimmer">Shiva</h1>
+      <p class="muted">A quiet place to bring what is on your mind. Shiva listens, asks one good question, and answers in the spirit of the Shaiva teachings.</p></div>
     <div class="card gs-sample" aria-hidden="true">
-      <div class="qa"><div class="bubble q">he left me on read for 3 hours then sent a meme 😭</div>
-      <div class="bubble a">wait. a MEME? after three hours? okay, that is not nothing, but it is not nothing good either. did he at least react to what you said before?</div>
-      <div class="bubble q">he said "haha" 💀</div>
-      <div class="bubble a">girl. no. we are not doing this. tell me everything from the start</div></div><div class="cr-fade"></div></div>
-    <div class="card cr-pitch"><ul class="cr-list"><li>Text with Amaayra like a close friend, in English, हिंदी, ಕನ್ನಡ or தமிழ், in your own script or English letters</li><li>Share your personal stories, even the heavy ones, and she listens first and then helps you think it through</li><li>Upload a chat screenshot and get a friend's honest read</li><li>${META.gossip?.monthly || 500} texts a month with the Pass, ${META.gossip?.lifetimeDaily || 500} a day with Lifetime. More from ₹109, and they never expire</li></ul>
-      <button class="btn primary pw-pay" data-paywall id="gsUnlock">✦ Unlock your gossip partner with the Astaara Pass</button>
-      <p class="small muted" style="text-align:center">Amaayra is an AI friend, not a therapist or a person, and your chats stay on your phone.</p></div>`;
-    $('#gsUnlock').addEventListener('click', () => track('gossip_unlock_click'));
+      <div class="qa"><div class="bubble q">I lost my job yesterday and I feel like a failure.</div>
+      <div class="bubble a" translate="no">Seven years of honest work were real, and one day does not undo them. The word failure is what the mind says when it is afraid. Take one slow breath with me, and notice the small pause after it. What frightens you most about the next few weeks?</div></div>
+    </div>
+    <div class="card cr-pitch"><ul class="cr-list"><li>Talk in English, हिंदी, ಕನ್ನಡ or தமிழ், in your own script or in English letters</li><li>Short, calm replies drawn from Shaiva stories and teachings</li><li>Your chat stays on your phone</li></ul>
+      <button class="btn primary pw-pay" data-paywall id="shUnlock">✦ Unlock Shiva with the Astaara Pass</button>
+      <p class="small muted" style="text-align:center">An AI inspired by Shaiva teachings, not divine revelation, and not a therapist.</p></div>`;
+    $('#shUnlock').addEventListener('click', () => track('shiva_unlock_click'));
+    reveal(view);
     return;
   }
-  const first = (profile?.name || '').split(' ')[0];
-  const hello = (GOSSIP_HELLO[uiLang()] || GOSSIP_HELLO.english)(first);
   view.innerHTML = `
-  <div class="gs-head"><div><p class="eyebrow">☕ Gossip · your AI gossip partner</p><h1>Amaayra</h1></div><div class="gs-side"><div class="gs-count" id="gsCount" title="Texts left"></div>${META.gossip?.packs?.length ? '<button type="button" class="gs-more" id="gsMore">＋ Get more texts</button>' : ''}</div></div>
+  <div class="gs-head"><div><p class="eyebrow">🔱 Connect with Lord Shiva</p><h1>Shiva</h1></div><div class="gs-side"><div class="gs-count" id="gsCount" title="Messages left"></div>${META.gossip?.packs?.length ? '<button type="button" class="gs-more" id="gsMore">+ More</button>' : ''}</div></div>
   <div class="qa gs-thread" id="gsThread" aria-live="polite"></div>
-  <div class="chips" id="gsChips">${GOSSIP_STARTERS.map((q) => `<button class="chip" data-gs="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+  <div class="chips" id="gsChips">${SHIVA_MOODS.map(([k, q]) => `<button class="chip" data-mood="${k}">${esc(q)}</button>`).join('')}</div>
   <form class="gs-compose" id="gsForm">
-    <div id="gsPrev"></div>
     <div class="gs-row">
-      <label class="btn small shot-btn gs-attach" aria-label="Add a chat screenshot">📎<input type="file" id="gsShot" accept="image/*" hidden></label>
-      <textarea id="gsText" rows="1" maxlength="700" placeholder="Tell Amaayra everything…"></textarea>
+      <textarea id="gsText" rows="1" maxlength="700" placeholder="Tell Shiva what is on your mind…"></textarea>
       <button class="btn primary gs-send" id="gsSend" type="submit" aria-label="Send">➤</button>
     </div>
     <p class="error" id="gsErr" hidden></p>
-    <p class="small muted gs-foot">Amaayra is an AI friend, not a therapist. If you are in crisis, call Tele-MANAS 14416 or 112. Screenshots are read once and never stored. Your chat stays on this phone. <a href="#" id="gsClear">Clear chat</a></p>
+    <p class="small muted gs-foot">An AI inspired by Shaiva teachings, not divine revelation. Not a therapist or a doctor. If you are in crisis, call Tele-MANAS 14416 or 112. Your chat stays on this phone. <a href="#" id="gsClear">Clear chat</a></p>
   </form>`;
   const thread = $('#gsThread');
-  const bubble = (m) => `<div class="bubble ${m.r === 'me' ? 'q' : 'a'}">${m.shot ? '<span class="gs-shot">📎 chat screenshot</span>' : ''}${esc(m.t)}</div>`;
+  const bubble = (m) => `<div class="bubble ${m.r === 'me' ? 'q' : 'a'}" translate="no">${esc(m.t)}</div>`;
   const draw = () => {
-    const msgs = gossipThread();
-    thread.innerHTML = `<div class="bubble a">${esc(hello)}</div>${msgs.map(bubble).join('')}`;
+    const msgs = shivaThread();
+    thread.innerHTML = `${msgs.length ? '' : `<div class="bubble a" translate="no">${esc(SHIVA_GREETINGS.first)}</div>`}${msgs.map(bubble).join('')}`;
     $('#gsChips').hidden = msgs.length > 0;
   };
-  const counter = () => { $('#gsCount').innerHTML = gossipState.left == null ? '' : `<b>${gossipState.left}</b><small>texts left ${gossipState.period === 'day' ? 'today' : 'this month'}</small>`; };
+  const counter = () => { $('#gsCount').innerHTML = shivaState.left == null ? '' : `<b>${shivaState.left}</b><small>messages left ${shivaState.period === 'day' ? 'today' : 'this month'}</small>`; };
   const bottom = () => requestAnimationFrame(() => $('#gsForm').scrollIntoView({ block: 'end', behavior: 'smooth' }));
   draw(); counter();
-  api('/api/gossip/status').then((st) => { gossipState = st; counter(); }).catch(() => {});
+  api('/api/shiva/status').then((st) => { shivaState = st; counter(); }).catch(() => {});
   const err = (m) => { $('#gsErr').textContent = m || ''; $('#gsErr').hidden = !m; };
   const fit = () => { const t = $('#gsText'); t.style.height = 'auto'; t.style.height = `${Math.min(140, t.scrollHeight)}px`; };
   $('#gsMore')?.addEventListener('click', () => openTextsShop());
   $('#gsText').addEventListener('input', fit);
   $('#gsText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && innerWidth >= 700) { e.preventDefault(); $('#gsForm').requestSubmit(); } });
-  $$('[data-gs]', view).forEach((b) => { b.onclick = () => { $('#gsText').value = b.dataset.gs; $('#gsText').focus(); fit(); }; });
-  $('#gsClear').onclick = (e) => { e.preventDefault(); if (confirm('Clear this chat from your phone?')) { store.set('gossip', []); draw(); } };
-  $('#gsShot').onchange = async (e) => {
-    err('');
-    const file = e.target.files[0]; e.target.value = '';
-    if (!file) return;
-    try { gossipShot = await shrinkImage(file, 1100); $('#gsPrev').innerHTML = `<span class="cr-thumb"><img src="${gossipShot}" alt="Screenshot to send"><button type="button" class="chip" id="gsShotX" aria-label="Remove screenshot">✕</button></span>`; $('#gsShotX').onclick = () => { gossipShot = null; $('#gsPrev').innerHTML = ''; }; }
-    catch { err('That image could not be opened. Try a screenshot instead.'); }
-  };
+  $$('[data-mood]', view).forEach((b) => { b.onclick = () => { track('shiva_mood', b.dataset.mood); store.set('shiva', [{ r: 'her', t: SHIVA_GREETINGS[b.dataset.mood] }]); draw(); $('#gsText').focus(); }; });
+  $('#gsClear').onclick = (e) => { e.preventDefault(); if (confirm('Clear this chat from your phone?')) { store.set('shiva', []); draw(); } };
   $('#gsForm').onsubmit = async (e) => {
     e.preventDefault(); err('');
     const text = $('#gsText').value.trim();
-    if (!text && !gossipShot) return;
-    const shot = gossipShot;
-    const history = gossipThread().slice(-8).map((m) => ({ r: m.r, t: m.t }));
-    const mine = { r: 'me', t: text || 'Here is a chat, what do you think?', shot: Boolean(shot) };
-    store.set('gossip', [...gossipThread(), mine].slice(-80));
+    if (!text) return;
+    const history = shivaThread().slice(-8).map((m) => ({ r: m.r, t: m.t }));
+    store.set('shiva', [...shivaThread(), { r: 'me', t: text }].slice(-80));
     draw(); thread.insertAdjacentHTML('beforeend', '<div class="bubble a gs-typing" id="gsTyping"><i></i><i></i><i></i></div>');
-    $('#gsText').value = ''; fit(); gossipShot = null; $('#gsPrev').innerHTML = ''; $('#gsSend').disabled = true; bottom();
-    track('gossip_msg', shot ? 'shot' : 'text');
+    $('#gsText').value = ''; fit(); $('#gsSend').disabled = true; bottom();
+    track('shiva_msg');
     try {
-      const r = await api('/api/gossip', { method: 'POST', body: { text, image: shot, history, lang: profile.lang, name: profile.name, deviceId: deviceId(), mood: todayMood() || undefined, relationship: profile.relationship, work: profile.work, focus: profile.focus, gender: profile.gender } });
-      gossipState = { ...gossipState, left: r.left, included: r.included, bought: r.bought, total: r.total, period: r.period, resets: r.resets, packs: r.packs, lifetime: r.lifetime };
-      store.set('gossip', [...gossipThread(), { r: 'her', t: r.reply }].slice(-80));
+      const r = await api('/api/shiva', { method: 'POST', body: { text, history, name: (profile.name || '').split(' ')[0], deviceId: deviceId() } });
+      shivaState = { ...shivaState, left: r.left, included: r.included, bought: r.bought, total: r.total, period: r.period, resets: r.resets, packs: r.packs, lifetime: r.lifetime };
+      store.set('shiva', [...shivaThread(), { r: 'her', t: r.reply }].slice(-80));
     } catch (ex) {
-      const msgs = gossipThread(); store.set('gossip', msgs.slice(0, -1)); // the text did not go through
+      store.set('shiva', shivaThread().slice(0, -1)); // the message did not go through
       $('#gsText').value = text; fit();
       if (ex.status === 402) { err(ex.message); openPaywall(); }
-      else if (ex.status === 429 && ex.data?.needTexts) { gossipState = { ...gossipState, left: 0, included: 0, bought: 0, period: ex.data.period, packs: ex.data.packs }; err(ex.message); openTextsShop(); }
+      else if (ex.status === 429 && ex.data?.needTexts) { shivaState = { ...shivaState, left: 0, included: 0, bought: 0, period: ex.data.period, packs: ex.data.packs }; err(ex.message); openTextsShop(); }
       else err(ex.message);
     }
     $('#gsTyping')?.remove(); draw(); counter(); $('#gsSend').disabled = false; bottom();
   };
+  reveal(view);
 }
 
-/** More Gossip texts: three packs by UPI. They never expire and are used after the included texts. */
+/** More messages with Shiva: three packs by UPI. They never expire and are used after the included messages. */
 function openTextsShop() {
-  const packs = gossipState.packs?.length ? gossipState.packs : META.gossip?.packs || [];
-  if (!packs.length) { toast('Gossip text packs are not available yet.'); return; }
+  const packs = shivaState.packs?.length ? shivaState.packs : META.gossip?.packs || [];
+  if (!packs.length) { toast('Message packs are not available yet.'); return; }
   track('paywall_open', 'gossip');
   const dlg = $('#paywall');
   let pick = (packs[1] || packs[0]).id;
   const pack = () => packs.find((p) => p.id === pick);
   dlg.innerHTML = `
-    <div class="pw-head"><div class="pw-orb"></div><h2 class="shimmer">More texts with Amaayra</h2>
-      <p>They never expire, and are used after your included texts.</p></div>
-    <div class="pack-pick" role="radiogroup" aria-label="Choose a pack">${packs.map((p) => `<button type="button" class="pack ${p.id === pick ? 'on' : ''}" data-pack="${p.id}" role="radio" aria-checked="${p.id === pick}"><strong>${p.texts} texts</strong><b>${rupees(p.price)}</b><small>${rupees((p.price / p.texts).toFixed(2))} a text</small></button>`).join('')}</div>
+    <div class="pw-head"><div class="pw-orb"></div><h2 class="shimmer">More messages with Shiva</h2>
+      <p>They never expire, and are used after your included messages.</p></div>
+    <div class="pack-pick" role="radiogroup" aria-label="Choose a pack">${packs.map((p) => `<button type="button" class="pack ${p.id === pick ? 'on' : ''}" data-pack="${p.id}" role="radio" aria-checked="${p.id === pick}"><strong>${p.texts} messages</strong><b>${rupees(p.price)}</b></button>`).join('')}</div>
     <label>Your name<input id="pwName" autocomplete="name" value="${esc(profile?.name || '')}"></label>
     <label>Email <small class="muted">(for your receipt)</small><input type="email" id="pwEmail" autocomplete="email" value="${esc(ME?.email || '')}" placeholder="you@example.com"></label>
     <p class="error" id="pwErr" hidden></p>
@@ -2943,21 +2932,6 @@ const askPlaceholder = () => ({
   kannada: 'ಪ್ರೀತಿ, ಕೆಲಸ, ಸರಿಯಾದ ಸಮಯ… ಏನಾದರೂ ಕೇಳಿ, ಉದಾ: "nanna maduve yavaga?"',
   tamil: 'காதல், வேலை, நல்ல நேரம்… எதுவும் கேளுங்கள், உதா: "en kalyanam eppo?"',
 }[uiLang()] || 'Ask about love, career, timing, remedies… in any language');
-
-function renderShiva() {
-  const view = $('#view-shiva');
-  view.innerHTML = `
-  <div class="hero"><h1 class="shimmer">Connect with Lord Shiva</h1>
-    <p class="muted">A quiet place to bring what is on your mind.</p></div>
-  <div class="card glow shiva-soon">
-    <div class="shiva-om" aria-hidden="true">ॐ</div>
-    <div class="eyebrow">Opening soon</div>
-    <h3>Shiva is preparing to meet you</h3>
-    <p class="muted">Soon you will be able to bring him whatever is troubling you and hear the teachings of the Shaiva tradition, spoken to your situation, beginning with a greeting in his voice.</p>
-    <a class="btn" href="#today">Back to today</a>
-  </div>`;
-  reveal(view);
-}
 
 /** "5 questions for ₹109": the small, impulse-sized purchase. */
 function openQuestionPack() {
@@ -3301,7 +3275,7 @@ async function boot() {
   if (META.pass.enabled && store.get('pass')?.token) {
     api('/api/pass/status').then((st) => {
       const was = PREMIUM; PREMIUM = st.premium;
-      if (st.premium && !was) { if (currentView === 'chatread') renderChatRead(); else if (currentView === 'gossip') renderGossip(); }
+      if (st.premium && !was) { if (currentView === 'chatread') renderChatRead(); else if (currentView === 'shiva') renderShiva(); }
       if (!st.premium) store.set('pass', null);
       else if (st.expiresAt) store.set('pass', { ...store.get('pass'), expiresAt: st.expiresAt }); // e.g. a launch-offer pass now shows as lifetime
       updatePassBadge();

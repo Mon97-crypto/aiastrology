@@ -50,7 +50,7 @@ test('orders are found through indexes, never by loading every order', async () 
     // UroPay approves the indexed order later: the member's next visit delivers it, and only it.
     statusOf.set(o.orderId, 'COMPLETED');
     const row = await kv.getJSON('upi:orders', o.orderId); await kv.setJSON('upi:orders', o.orderId, { ...row, checkedAt: 0 });
-    const st = (await api('/api/gossip/status', { headers: h })).data;
+    const st = (await api('/api/shiva/status', { headers: h })).data;
     assert.equal(st.bought, 200, 'the indexed order is delivered, the unindexed one is not touched');
     assert.equal(await kv.cmd('HGET', `upi:open:${who}`, o.orderId), null, 'a delivered order leaves the open index');
 

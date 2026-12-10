@@ -19,7 +19,7 @@ test('without an account every feature route says sign in', async () => {
   const routes = [
     ['POST', '/api/chart'], ['POST', '/api/today'], ['GET', '/api/panchang'], ['GET', '/api/rashifal'], ['GET', '/api/ask/balance'], ['POST', '/api/ask'],
     ['GET', '/api/timing/decisions'], ['POST', '/api/timing'], ['POST', '/api/timing/brief'], ['POST', '/api/chart/premium'], ['GET', '/api/year/aries'], ['GET', '/api/secret'],
-    ['POST', '/api/reunite'], ['GET', '/api/people'], ['POST', '/api/people'], ['POST', '/api/match'], ['POST', '/api/gossip'], ['GET', '/api/gossip/status'], ['POST', '/api/chatread'],
+    ['POST', '/api/reunite'], ['GET', '/api/people'], ['POST', '/api/people'], ['POST', '/api/match'], ['POST', '/api/shiva'], ['GET', '/api/shiva/status'], ['POST', '/api/chatread'],
     ['POST', '/api/pass/upi/order'], ['POST', '/api/pass/upi/utr'], ['POST', '/api/pass/restore'], ['GET', '/api/pass/status'], ['POST', '/api/push/subscribe'],
   ];
   for (const [m, p] of routes) {

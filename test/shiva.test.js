@@ -22,11 +22,11 @@ const { default: app } = await import('../server.js');
 const pay = await import('../lib/payments.js');
 const kv = await import('../lib/kv.js');
 test.after(() => { claude.close(); claude.closeAllConnections?.(); });
-const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+const charter = (await import('node:fs')).readFileSync('docs/shiva/charter.md', 'utf8');
 
-test('Amaayra is Pass-only, cheap and friendly, with a monthly allowance and texts that never expire', async () => {
+test('Shiva is Pass-only and cheap, with a monthly allowance and messages that never expire', async () => {
   const server = app.listen(0); const base = `http://localhost:${server.address().port}`;
-  const post = (body, headers = {}) => fetch(`${base}/api/gossip`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, data: await r.json() }));
+  const post = (body, headers = {}) => fetch(`${base}/api/shiva`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, data: await r.json() }));
   try {
     const n0 = calls.length;
     assert.equal((await post({ text: 'hi' })).status, 402);
@@ -43,16 +43,17 @@ test('Amaayra is Pass-only, cheap and friendly, with a monthly allowance and tex
     assert.equal(sent.model, 'claude-haiku-5-5', 'cheapest model');
     assert.deepEqual(sent.thinking, { type: 'disabled' });
     assert.ok(sent.messages.length <= 9, 'only the last 8 turns are sent');
-    assert.match(sent.system, /Amaayra/); assert.match(sent.system, /Tele-MANAS 14416/);
+    assert.match(sent.system, /You are Shiva/); assert.match(sent.system, /Tele-MANAS 14416/); assert.match(sent.system, /first name is Ananya/);
+    assert.ok(sent.system.includes(charter), 'the whole charter is sent as the instructions');
 
-    assert.equal((await post({ text: 'see this chat', image: PNG }, h)).status, 200);
+    assert.equal((await post({ text: 'a second message' }, h)).status, 200);
     fail = true; assert.equal((await post({ text: 'hello?' }, h)).status, 502); fail = false;
-    assert.equal((await fetch(`${base}/api/gossip/status`, { headers: h }).then((r) => r.json())).left, 1, 'a failed reply is not counted');
+    assert.equal((await fetch(`${base}/api/shiva/status`, { headers: h }).then((r) => r.json())).left, 1, 'a failed reply is not counted');
     assert.equal((await post({ text: 'last one' }, h)).data.left, 0);
 
     // Out of texts: the answer says so and lists the packs.
     const over = await post({ text: 'one more' }, h);
-    assert.equal(over.status, 429); assert.equal(over.data.needTexts, true);
+    assert.equal(over.status, 429); assert.equal(over.data.needTexts, true); assert.match(over.data.error, /messages/);
     assert.deepEqual(over.data.packs.map((p) => [p.texts, p.price]), [[100, 109], [200, 209], [400, 309]]);
 
     // Bought texts are used after the month's, and never expire.
@@ -60,8 +61,29 @@ test('Amaayra is Pass-only, cheap and friendly, with a monthly allowance and tex
     const a = await post({ text: 'bought text' }, h);
     assert.equal(a.status, 200); assert.equal(a.data.bought, 1); assert.equal(a.data.left, 1);
     fail = true; assert.equal((await post({ text: 'fails' }, h)).status, 502); fail = false;
-    assert.equal((await fetch(`${base}/api/gossip/status`, { headers: h }).then((r) => r.json())).bought, 1, 'a failed reply gives a bought text back');
+    assert.equal((await fetch(`${base}/api/shiva/status`, { headers: h }).then((r) => r.json())).bought, 1, 'a failed reply gives a bought text back');
     assert.equal((await post({ text: 'bought 2' }, h)).data.left, 0);
     assert.equal((await post({ text: 'none left' }, h)).status, 429);
+  } finally { server.close(); server.closeAllConnections?.(); }
+});
+
+test('the charter module matches the master copy, and the reply always carries the helpline when someone writes about ending their life', async () => {
+  const mod = (await import('../lib/shiva-charter.js')).default;
+  assert.equal(mod, charter, 'lib/shiva-charter.js must be regenerated from docs/shiva/charter.md');
+  const server = app.listen(0); const base = `http://localhost:${server.address().port}`;
+  const post = (body, headers = {}) => fetch(`${base}/api/shiva`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, data: await r.json() }));
+  try {
+    const token = pay.issueToken(await pay.recordPass({ orderId: 'o', paymentId: 'shiva-pass-2', email: 'c@b.co' }));
+    const h = { 'x-astaara-pass': token };
+    const calm = await post({ text: 'I want to die' }, h);
+    assert.equal(calm.status, 200);
+    assert.match(calm.data.reply, /14416/, 'the helpline is added when the AI did not include it');
+    const fine = await post({ text: 'I want to cook dinner' }, h);
+    assert.doesNotMatch(fine.data.reply, /14416/, 'ordinary messages are left alone');
+    // No screenshots in Shiva: an attached image is ignored, not forwarded.
+    const n = calls.length;
+    await post({ text: 'hello', image: 'data:image/png;base64,AAAA' }, h);
+    assert.ok(!JSON.stringify(calls.at(-1)).includes('base64'), 'images are never sent to the model');
+    assert.equal(calls.length, n + 1);
   } finally { server.close(); server.closeAllConnections?.(); }
 });

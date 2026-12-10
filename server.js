@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { RASHIS, NAKSHATRAS, INDIAN_CITIES, PLANETS, MAHADASHA_THEMES } from './lib/knowledge.js';
 import { birthChart, panchang, currentDasha, westernSunSign, signIndex, siderealLongitude, fromLocal, localParts } from './lib/vedic.js';
 import { dailyReading, summarisePanchang } from './lib/horoscope.js';
-import { LANGS as AI_LANGS, aiEnabled, narrate, answerQuestion, matchReading, reunionStory, timingBrief, synastryAnswer, chatRead, gossipChat } from './lib/ai.js';
+import { LANGS as AI_LANGS, aiEnabled, narrate, answerQuestion, matchReading, reunionStory, timingBrief, synastryAnswer, chatRead, shivaChat } from './lib/ai.js';
 import * as people from './lib/people.js';
 import { aboutFrom, pulse as peoplePulse } from './lib/bestie.js';
 import { secretFor } from './lib/secret.js';
@@ -49,7 +49,7 @@ app.set('trust proxy', 1); // behind Render/Railway/Cloudflare: use the real cli
 // screenshot (the phone resizes it first; Vercel's own request limit is 4.5 MB).
 const smallJson = express.json({ limit: '100kb' });
 const imageJson = express.json({ limit: '4mb' });
-app.use((req, res, next) => (/^\/api\/(people\/[^/]+\/ask|chatread|gossip)$/.test(req.path) ? imageJson : smallJson)(req, res, next));
+app.use((req, res, next) => (/^\/api\/(people\/[^/]+\/ask|chatread)$/.test(req.path) ? imageJson : smallJson)(req, res, next));
 
 // Shared secrets (pass signing, notification keys) load once per server instance before any request.
 // Started on the first request, and retried on the next one if it fails (e.g. the database
@@ -700,9 +700,10 @@ app.post('/api/people/:id/ask', async (req, res) => {
   } catch (err) { await charge.refund(); bad(res, err.message); }
 });
 
-// Gossip partner (Astaara Pass only): a friend to text with, on the cheapest model. Every member gets
-// GOSSIP_MONTHLY texts a month (500, India time). More come in packs (100, 200 or 400 texts) that never
-// expire and are used after the month's texts. Counted per account (or Pass) in "gossip:<month>" and "gossip:credits".
+// Shiva chat (Astaara Pass only), on the cheapest model. One shared pool of messages for every deity: each member gets
+// GOSSIP_MONTHLY messages a month (Lifetime: GOSSIP_DAILY_LIFETIME a day, India time). More come in packs (100, 200 or 400)
+// that never expire and are used after the included ones. Counted per account (or Pass) in "gossip:<month>" and
+// "gossip:credits" (the keys keep their old names so nothing already bought is lost).
 const GOSSIP_LIMIT = (lifetime) => (lifetime ? credits.GOSSIP_DAILY_LIFETIME : credits.GOSSIP_MONTHLY);
 const dayNow = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
 const nextDay = () => new Date(Date.now() + 330 * 60000 + 86400000).toISOString().slice(0, 10);
@@ -737,36 +738,34 @@ const gossipInfo = async (who, lifetime) => ({
   ...(await gossipState(who, lifetime)), total: GOSSIP_LIMIT(lifetime), period: lifetime ? 'day' : 'month', lifetime,
   resets: lifetime ? nextDay() : nextMonthFirst(), packs: credits.GOSSIP_PACKS.map((p) => ({ id: p.id, texts: p.texts, price: p.paise / 100 })),
 });
-app.get('/api/gossip/status', async (req, res) => {
+app.get('/api/shiva/status', async (req, res) => {
   const premium = isPremium(req);
   if (premium) await settleOpenOrders(req);
   res.json({ premium, ...(premium ? await gossipInfo(memberKey(req), isLifetimeMember(req)) : { left: 0, included: 0, bought: 0, total: GOSSIP_LIMIT(false), period: 'month', resets: nextMonthFirst(), packs: [] }) });
 });
-app.post('/api/gossip', async (req, res) => {
-  if (!aiEnabled()) return bad(res, 'Your gossip partner is not switched on yet.', 503);
-  if (!isPremium(req)) return res.status(402).json({ error: 'Gossiping with Amaayra is part of the Astaara Pass.', needPass: true });
-  if (await limited(req, 'gossip', 1500)) return bad(res, 'That is a lot of texting for one day. Come back tomorrow, bestie.', 429);
+// A message about ending one's life or self-harm always gets the helpline, even if the AI forgot it.
+const CRISIS_RE = /(kill myself|end my life|want to die|wanna die|don'?t want to (live|be here)|do not want to live|suicid|hurt myself|self[- ]?harm|no reason to live|better off (dead|without me)|मरना चाहत|आत्महत्या|जीना नहीं|जीने का मन नहीं|ಸಾಯ(ಬೇಕು|ಲು)|ಆತ್ಮಹತ್ಯೆ|ಬದುಕ(ಲು)? ಇಷ್ಟವಿಲ್ಲ|சாக(ணும்|வேண்டும்)|தற்கொலை|வாழ பிடிக்கவில்லை|marna chah|jeena nahi|jeene ka mann nahi|maroon|saayabeku|saaganum)/i;
+const CRISIS_LINE = 'If you are thinking of ending your life, please talk to someone right now. Tele-MANAS 14416 is free, open 24 hours, in many languages. If you are in danger right now, call 112.';
+app.post('/api/shiva', async (req, res) => {
+  if (!aiEnabled()) return bad(res, 'Shiva is not switched on yet.', 503);
+  if (!isPremium(req)) return res.status(402).json({ error: 'Connecting with Shiva is part of the Astaara Pass.', needPass: true });
+  if (await limited(req, 'shiva', 1500)) return bad(res, 'That is a lot of messages for one day. Rest now, and come back tomorrow.', 429);
   const text = String(req.body.text || '').trim().slice(0, 700);
-  let image = null;
-  if (req.body.image) {
-    const m = IMAGE_RE.exec(String(req.body.image));
-    if (!m || m[2].length > 1_600_000) return bad(res, 'That screenshot could not be read. Try a smaller one.');
-    image = { mediaType: `image/${m[1]}`, data: m[2] };
-  }
-  if (!text && !image) return bad(res, 'Type something first.');
+  if (!text) return bad(res, 'Write something first.');
   // Counted per account, or per Pass when there is no account.
   const who = memberKey(req) || `d_${String(req.body.deviceId || req.ip).slice(0, 40)}`;
   const lifetime = isLifetimeMember(req);
   let taken = await gossipTake(who, lifetime);
   if (taken.stop && (await settleOpenOrders(req))) taken = await gossipTake(who, lifetime); // a pack approved in UroPay a moment ago
   if (taken.stop) {
-    return res.status(429).json({ error: `You have used your ${GOSSIP_LIMIT(lifetime)} texts for ${lifetime ? 'today' : 'this month'}. Get more texts any time: they never expire.`, needTexts: true, ...(await gossipInfo(who, lifetime)) });
+    return res.status(429).json({ error: `You have used your ${GOSSIP_LIMIT(lifetime)} messages for ${lifetime ? 'today' : 'this month'}. Get more any time: they never expire.`, needTexts: true, ...(await gossipInfo(who, lifetime)) });
   }
   const history = (Array.isArray(req.body.history) ? req.body.history : []).slice(-8)
     .map((h) => ({ r: h?.r === 'me' ? 'me' : 'her', t: String(h?.t || '').slice(0, 600) })).filter((h) => h.t);
   try {
-    const reply = await gossipChat(text, { history, image, lang: LANGS.includes(req.body.lang) ? req.body.lang : 'english', name: String(req.body.name || '').slice(0, 40), about: await aboutOf(req) });
-    if (!reply) { await gossipGiveBack(who, taken); return bad(res, 'Astaara could not reply just now. That text was not counted. Try again in a moment.', 502); }
+    let reply = await shivaChat(text, { history, name: String(req.body.name || '').slice(0, 40) });
+    if (!reply) { await gossipGiveBack(who, taken); return bad(res, 'Shiva could not reply just now. That message was not counted. Try again in a moment.', 502); }
+    if (CRISIS_RE.test(text) && !/14416/.test(reply)) reply = `${reply}\n\n${CRISIS_LINE}`;
     res.json({ reply, ...(await gossipInfo(who, lifetime)) });
   } catch (err) { await gossipGiveBack(who, taken); bad(res, err.message); }
 });

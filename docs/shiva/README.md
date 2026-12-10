@@ -1,6 +1,6 @@
 # Shiva's text chat: charter and test
 
-Status: design only. Nothing here is connected to the app yet.
+Status: live in the app (Shiva tab, Astaara Pass). The server uses `lib/shiva-charter.js`, a copy of `charter.md`. After editing the charter, run `node docs/shiva/sync-charter.mjs` (a test fails if the two differ).
 
 ## What is in this folder
 - `charter.md`: the instructions the AI would be given before every conversation (Shiva's voice, the teachings he draws on, what he must never do, and the safety rules). It is written to be used as-is.

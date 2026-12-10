@@ -40,18 +40,18 @@ test('the Studio meters every AI call by feature and model, and counts revenue o
     const admin = { Authorization: `Bearer ${token}` };
     const h = { 'x-astaara-pass': pay.issueToken(await pay.recordPass({ orderId: 'o', paymentId: 'usage-pass', email: 'u@b.co' })) };
 
-    // Four kinds of call: Gossip, the daily reading, an Ask question and a translation.
-    await j('/api/gossip', { method: 'POST', headers: h, body: JSON.stringify({ text: 'hi' }) });
+    // Four kinds of call: Shiva, the daily reading, an Ask question and a translation.
+    await j('/api/shiva', { method: 'POST', headers: h, body: JSON.stringify({ text: 'hi' }) });
     await j('/api/today', { method: 'POST', headers: h, body: JSON.stringify({ ai: true, moonSign: 3, lang: 'english', name: 'U', place: { lat: 12.97, lon: 77.59, tz: 330 } }) });
     await j('/api/ask', { method: 'POST', headers: h, body: JSON.stringify({ question: 'When will I travel abroad?', moonSign: 3, deviceId: 'usagedevice123456789', place: { lat: 12.97, lon: 77.59, tz: 330 } }) });
     await j('/api/translate', { method: 'POST', body: JSON.stringify({ lang: 'kannada', texts: ['Your reading for today'] }) });
 
     const r = (await j('/api/admin/ai-usage', { headers: admin })).data;
     const by = Object.fromEntries(r.features.map((f) => [f.feature, f]));
-    assert.deepEqual(Object.keys(by).sort(), ['ask', 'daily', 'gossip', 'translate']);
+    assert.deepEqual(Object.keys(by).sort(), ['ask', 'daily', 'shiva', 'translate']);
     const haiku = (1000 * PRICES['claude-haiku-5-5'][0] + 200 * PRICES['claude-haiku-5-5'][1]) / 1e6 * 100;
     const sonnet = (1000 * PRICES['claude-sonnet-5-5'][0] + 200 * PRICES['claude-sonnet-5-5'][1]) / 1e6 * 100;
-    assert.ok(Math.abs(by.gossip.inr - haiku) < 1e-9); assert.equal(by.gossip.calls, 1);
+    assert.ok(Math.abs(by.shiva.inr - haiku) < 1e-9); assert.equal(by.shiva.calls, 1);
     assert.ok(Math.abs(by.ask.inr - haiku) < 1e-9);
     assert.ok(Math.abs(by.daily.inr - sonnet) < 1e-9, 'the daily reading is priced as the middle model');
     assert.ok(Math.abs(costInr('claude-sonnet-5-5', 1000, 200) - sonnet) < 1e-9);
