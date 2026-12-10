@@ -743,6 +743,21 @@ app.get('/api/shiva/status', async (req, res) => {
   if (premium) await settleOpenOrders(req);
   res.json({ premium, ...(premium ? await gossipInfo(memberKey(req), isLifetimeMember(req)) : { left: 0, included: 0, bought: 0, total: GOSSIP_LIMIT(false), period: 'month', resets: nextMonthFirst(), packs: [] }) });
 });
+// Stronger replies (Sonnet): the first reply of a conversation and any long, heartfelt message, up to SHIVA_DEEP_MONTHLY
+// a month per member (default 30; 0 turns it off). Everything else, and everything after the limit, uses the cheapest model.
+const DEEP_MONTHLY = process.env.SHIVA_DEEP_MONTHLY === undefined || process.env.SHIVA_DEEP_MONTHLY === '' ? 30 : Math.max(0, Number(process.env.SHIVA_DEEP_MONTHLY) || 0);
+const DEEP_MIN_CHARS = 140;
+const deepKey = () => `shiva:deep:${monthNow()}`;
+async function deepTake(who) {
+  if (who === 'tester') return true;
+  if (!DEEP_MONTHLY) return false;
+  const key = deepKey();
+  const n = Number(await kvCmd('HINCRBY', key, who, 1));
+  if (n === 1) await kvCmd('EXPIRE', key, 40 * 86400);
+  if (n <= DEEP_MONTHLY) return true;
+  await kvCmd('HINCRBY', key, who, -1);
+  return false;
+}
 // A message about ending one's life or self-harm always gets the helpline, even if the AI forgot it.
 const CRISIS_RE = /(kill myself|end my life|want to die|wanna die|don'?t want to (live|be here)|do not want to live|suicid|hurt myself|self[- ]?harm|no reason to live|better off (dead|without me)|मरना चाहत|आत्महत्या|जीना नहीं|जीने का मन नहीं|ಸಾಯ(ಬೇಕು|ಲು)|ಆತ್ಮಹತ್ಯೆ|ಬದುಕ(ಲು)? ಇಷ್ಟವಿಲ್ಲ|சாக(ணும்|வேண்டும்)|தற்கொலை|வாழ பிடிக்கவில்லை|marna chah|jeena nahi|jeene ka mann nahi|maroon|saayabeku|saaganum)/i;
 const CRISIS_LINE = 'If you are thinking of ending your life, please talk to someone right now. Tele-MANAS 14416 is free, open 24 hours, in many languages. If you are in danger right now, call 112.';
@@ -762,12 +777,15 @@ app.post('/api/shiva', async (req, res) => {
   }
   const history = (Array.isArray(req.body.history) ? req.body.history : []).slice(-8)
     .map((h) => ({ r: h?.r === 'me' ? 'me' : 'her', t: String(h?.t || '').slice(0, 600) })).filter((h) => h.t);
+  const wantsDeep = !history.some((h) => h.r === 'me') || text.length >= DEEP_MIN_CHARS;
+  const deep = wantsDeep && (await deepTake(who));
+  const giveBackDeep = async () => { if (deep && who !== 'tester') await kvCmd('HINCRBY', deepKey(), who, -1); };
   try {
-    let reply = await shivaChat(text, { history, name: String(req.body.name || '').slice(0, 40) });
-    if (!reply) { await gossipGiveBack(who, taken); return bad(res, 'Shiva could not reply just now. That message was not counted. Try again in a moment.', 502); }
+    let reply = await shivaChat(text, { history, name: String(req.body.name || '').slice(0, 40), deep });
+    if (!reply) { await gossipGiveBack(who, taken); await giveBackDeep(); return bad(res, 'Shiva could not reply just now. That message was not counted. Try again in a moment.', 502); }
     if (CRISIS_RE.test(text) && !/14416/.test(reply)) reply = `${reply}\n\n${CRISIS_LINE}`;
     res.json({ reply, ...(await gossipInfo(who, lifetime)) });
-  } catch (err) { await gossipGiveBack(who, taken); bad(res, err.message); }
+  } catch (err) { await gossipGiveBack(who, taken); await giveBackDeep(); bad(res, err.message); }
 });
 
 // Chat Reader (Astaara Pass only): is it love, or a gossip partner? Screenshots are read once and never stored.

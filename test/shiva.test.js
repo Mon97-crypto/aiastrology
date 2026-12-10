@@ -6,6 +6,7 @@ process.env.VERCEL = '1';
 process.env.UROPAY_API_KEY = 'k'; process.env.UROPAY_SECRET = 's';
 process.env.ANTHROPIC_API_KEY = 'test';
 process.env.GOSSIP_MONTHLY = '3';
+process.env.SHIVA_DEEP_MONTHLY = '2';
 const calls = []; let fail = false;
 const claude = http.createServer((req, res) => {
   let b = ''; req.on('data', (c) => { b += c; });
@@ -43,8 +44,10 @@ test('Shiva is Pass-only and cheap, with a monthly allowance and messages that n
     assert.equal(sent.model, 'claude-haiku-5-5', 'cheapest model');
     assert.deepEqual(sent.thinking, { type: 'disabled' });
     assert.ok(sent.messages.length <= 9, 'only the last 8 turns are sent');
-    assert.match(sent.system, /You are Shiva/); assert.match(sent.system, /Tele-MANAS 14416/); assert.match(sent.system, /first name is Ananya/);
-    assert.ok(sent.system.includes(charter), 'the whole charter is sent as the instructions');
+    const sys = sent.system.map((b) => b.text).join('\n');
+    assert.match(sys, /You are Shiva/); assert.match(sys, /Tele-MANAS 14416/); assert.match(sys, /first name is Ananya/);
+    assert.ok(sys.includes(charter), 'the whole charter is sent as the instructions');
+    assert.deepEqual(sent.system[0].cache_control, { type: 'ephemeral' }, 'the charter is cached');
 
     assert.equal((await post({ text: 'a second message' }, h)).status, 200);
     fail = true; assert.equal((await post({ text: 'hello?' }, h)).status, 502); fail = false;
@@ -85,5 +88,30 @@ test('the charter module matches the master copy, and the reply always carries t
     await post({ text: 'hello', image: 'data:image/png;base64,AAAA' }, h);
     assert.ok(!JSON.stringify(calls.at(-1)).includes('base64'), 'images are never sent to the model');
     assert.equal(calls.length, n + 1);
+  } finally { server.close(); server.closeAllConnections?.(); }
+});
+
+test('the stronger model answers the first reply and long heartfelt messages, within a monthly limit; failures give it back', async () => {
+  const server = app.listen(0); const base = `http://localhost:${server.address().port}`;
+  const post = (body, headers) => fetch(`${base}/api/shiva`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, data: await r.json() }));
+  const model = () => calls.at(-1).model;
+  const mid = [{ r: 'her', t: 'Come, sit.' }, { r: 'me', t: 'hello' }, { r: 'her', t: 'I am here.' }];
+  const long = 'My father passed away last month and every night the house feels so empty that I cannot sleep, and everyone keeps telling me it will be fine.';
+  try {
+    const token = pay.issueToken(await pay.recordPass({ orderId: 'o', paymentId: 'shiva-deep-1', email: 'd@b.co' }));
+    const h = { 'x-astaara-pass': token };
+    await kv.cmd('HINCRBY', 'gossip:credits', `p_${pay.verifyToken(token).id}`, 20);
+    assert.equal((await post({ text: 'hello' }, h)).status, 200); assert.equal(model(), 'claude-sonnet-5-5', 'the first reply is the stronger model');
+    assert.equal((await post({ text: 'ok', history: mid }, h)).status, 200); assert.equal(model(), 'claude-haiku-5-5', 'a short follow-up is the cheap model');
+    assert.equal((await post({ text: long, history: mid }, h)).status, 200); assert.equal(model(), 'claude-sonnet-5-5', 'a long heartfelt message is the stronger model');
+    assert.equal((await post({ text: long, history: mid }, h)).status, 200); assert.equal(model(), 'claude-haiku-5-5', 'after the monthly limit (2 here) it is the cheap model');
+    assert.equal((await post({ text: 'hello again' }, h)).status, 200); assert.equal(model(), 'claude-haiku-5-5', 'even a first reply, once the limit is used');
+
+    // A failed reply does not use up the allowance.
+    const token2 = pay.issueToken(await pay.recordPass({ orderId: 'o', paymentId: 'shiva-deep-2', email: 'e@b.co' }));
+    const h2 = { 'x-astaara-pass': token2 };
+    await kv.cmd('HINCRBY', 'gossip:credits', `p_${pay.verifyToken(token2).id}`, 20);
+    fail = true; assert.equal((await post({ text: 'hello' }, h2)).status, 502); fail = false;
+    assert.equal((await post({ text: 'hello' }, h2)).status, 200); assert.equal(model(), 'claude-sonnet-5-5', 'the failed try gave its stronger reply back');
   } finally { server.close(); server.closeAllConnections?.(); }
 });

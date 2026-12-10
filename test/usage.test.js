@@ -41,7 +41,7 @@ test('the Studio meters every AI call by feature and model, and counts revenue o
     const h = { 'x-astaara-pass': pay.issueToken(await pay.recordPass({ orderId: 'o', paymentId: 'usage-pass', email: 'u@b.co' })) };
 
     // Four kinds of call: Shiva, the daily reading, an Ask question and a translation.
-    await j('/api/shiva', { method: 'POST', headers: h, body: JSON.stringify({ text: 'hi' }) });
+    await j('/api/shiva', { method: 'POST', headers: h, body: JSON.stringify({ text: 'hi', history: [{ r: 'her', t: 'Sit.' }, { r: 'me', t: 'hello' }, { r: 'her', t: 'Speak.' }] }) });
     await j('/api/today', { method: 'POST', headers: h, body: JSON.stringify({ ai: true, moonSign: 3, lang: 'english', name: 'U', place: { lat: 12.97, lon: 77.59, tz: 330 } }) });
     await j('/api/ask', { method: 'POST', headers: h, body: JSON.stringify({ question: 'When will I travel abroad?', moonSign: 3, deviceId: 'usagedevice123456789', place: { lat: 12.97, lon: 77.59, tz: 330 } }) });
     await j('/api/translate', { method: 'POST', body: JSON.stringify({ lang: 'kannada', texts: ['Your reading for today'] }) });
@@ -71,4 +71,11 @@ test('the Studio meters every AI call by feature and model, and counts revenue o
     assert.equal(r2.budget.pct, 10);
     assert.ok(r2.budget.usedPct > 0 && r2.budget.projected > 0);
   } finally { server.close(); server.closeAllConnections?.(); }
+});
+
+test('cached prompt reads cost a tenth of input and cache writes 1.25 times', async () => {
+  const { costInr } = await import('../lib/usage.js');
+  const base = costInr('claude-sonnet-5-5', 1000, 0);
+  assert.ok(Math.abs(costInr('claude-sonnet-5-5', 0, 0, 1000, 0) - base * 0.1) < 1e-12);
+  assert.ok(Math.abs(costInr('claude-sonnet-5-5', 0, 0, 0, 1000) - base * 1.25) < 1e-12);
 });
