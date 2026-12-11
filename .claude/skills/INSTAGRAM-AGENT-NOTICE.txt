@@ -1,0 +1,1 @@
+The ig-* skills in this folder are from https://github.com/Jakeschincariol/instagram-agent-skill (MIT, Jake Schincariol), installed at commit d03c56b. See INSTAGRAM-AGENT-LICENSE.
