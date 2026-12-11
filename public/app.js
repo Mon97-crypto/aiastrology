@@ -3029,6 +3029,7 @@ async function renderStudio() {
       <p class="small muted">Change the astrologer persona from your profile (☸) to compare voices. Studio sign-in lasts 7 days; after that, sign in here again.</p>` : ''}
   </div>
   <div class="card" id="paymentsBox"><p class="muted">Loading payments…</p></div>
+  <div class="card" id="igBox"><p class="muted">Loading Instagram…</p></div>
   <div class="card" id="aiBox"><p class="muted">Loading AI usage…</p></div>
   <div class="card" id="protectBox"><p class="muted">Checking data protection…</p></div>
   <div class="card" id="analyticsBox"><p class="muted">Loading growth numbers…</p></div>
@@ -3036,6 +3037,7 @@ async function renderStudio() {
   renderAnalytics({ Authorization: `Bearer ${token}` });
   renderPayments({ Authorization: `Bearer ${token}` });
   renderProtection({ Authorization: `Bearer ${token}` });
+  renderInstagram({ Authorization: `Bearer ${token}` });
   renderAiUsage({ Authorization: `Bearer ${token}` });
   $('#logout').onclick = () => { store.set('adminToken', null); setTester(false); renderStudio(); };
   $('#testerSw').onclick = () => { setTester(!store.get('tester')); renderStudio(); };
@@ -3682,4 +3684,82 @@ async function renderShivaIndia() {
     });
   };
   draw();
+}
+
+
+// ---------- STUDIO: INSTAGRAM QUEUE (agents draft, you approve, then it posts) ----------
+const IG_STATUS = { draft: 'Needs your approval', posting: 'Posting…', processing: 'Instagram is processing', posted: 'Posted', failed: 'Failed', rejected: 'Rejected' };
+async function renderInstagram(auth) {
+  const box = $('#igBox');
+  if (!box) return;
+  let r;
+  try { r = await api('/api/admin/ig', { headers: auth }); } catch (e) { box.innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  const c = r.connection;
+  const todo = r.drafts.filter((d) => ['draft', 'failed', 'processing', 'posting'].includes(d.status));
+  const done = r.drafts.filter((d) => ['posted', 'rejected'].includes(d.status)).slice(0, 8);
+  const card = (d) => {
+    const open = ['draft', 'failed'].includes(d.status);
+    return `<div class="ig-draft ${d.status}" data-id="${d.id}">
+      <div class="ig-head"><span class="chip">${esc(d.type)}</span>${d.plannedFor ? `<span class="chip">📅 ${esc(d.plannedFor)}</span>` : ''}<span class="chip">${d.source === 'agent' ? '🤖 agent' : '✍️ you'}</span><b class="ig-status">${esc(IG_STATUS[d.status] || d.status)}</b></div>
+      ${open ? `<textarea class="ig-caption" rows="5" maxlength="2200" aria-label="Caption">${esc(d.caption)}</textarea>
+        <label class="small">Media links, one per line (public https links to the finished image or video)<textarea class="ig-media" rows="2" aria-label="Media links">${esc((d.media || []).join('\n'))}</textarea></label>`
+        : `<p class="ig-text">${esc(d.caption).slice(0, 400)}${d.caption.length > 400 ? '…' : ''}</p>`}
+      ${d.notes ? `<p class="small muted">${esc(d.notes)}</p>` : ''}
+      ${d.error ? `<p class="small error">${esc(d.error)}</p>` : ''}
+      ${open && d.errors?.length ? `<ul class="list small error">${d.errors.map((x) => `<li data-icon="✕">${esc(x)}</li>`).join('')}</ul>` : ''}
+      ${open && d.warnings?.length ? `<ul class="list small">${d.warnings.map((x) => `<li data-icon="⚠">${esc(x)}</li>`).join('')}</ul>` : ''}
+      <div class="btn-row">
+        ${open ? `<button class="btn small" data-act="save">Save</button><button class="btn small primary" data-act="approve">Approve and post</button><button class="btn small" data-act="reject">Reject</button>` : ''}
+        ${d.status === 'processing' ? '<button class="btn small primary" data-act="check">Check Instagram</button>' : ''}
+        ${d.status === 'posted' && d.permalink ? `<a class="btn small" href="${esc(d.permalink)}" target="_blank" rel="noopener">View on Instagram</a>` : ''}
+        ${['rejected', 'failed', 'draft'].includes(d.status) ? '<button class="btn small" data-act="delete">Delete</button>' : ''}
+      </div></div>`;
+  };
+  box.innerHTML = `
+    <div class="dash-head"><h2>📸 Instagram queue</h2><button class="btn small" id="igRefresh">Refresh</button></div>
+    ${c.connected
+      ? `<p class="small">Connected as <b>@${esc(c.handle)}</b> (${esc(c.accountType || 'account')}). Posted today: <b>${r.postedToday} of ${r.dailyCap}</b>. ${c.tokenDaysLeft !== null ? `Token: ${c.tokenDaysLeft} days left.` : ''} <button class="btn small" id="igToken">Renew token</button></p>`
+      : `<p class="small error">Not connected: ${esc(c.reason || '')}</p><p class="small muted">Follow docs/instagram-setup.md: create the Meta app, then set IG_ACCESS_TOKEN in Vercel and redeploy.</p>`}
+    <p class="small muted">${r.agentKeySet ? 'The agents can add drafts. They can never post: only your Approve button does.' : 'The agents cannot add drafts yet: set IG_AGENT_KEY (24 or more characters) in Vercel.'} Nothing is posted until you approve it here.</p>
+    <h3>Waiting for you (${todo.length})</h3>
+    ${todo.length ? todo.map(card).join('') : '<p class="muted small">No drafts waiting. Ask the agents to plan the week and they will appear here.</p>'}
+    <details class="ig-new"><summary>Add a draft by hand</summary>
+      <label>Type<select id="igType"><option value="image">Image</option><option value="reel">Reel</option><option value="carousel">Carousel</option><option value="story">Story</option></select></label>
+      <label>Caption<textarea id="igCap" rows="4" maxlength="2200"></textarea></label>
+      <label>Media links, one per line<textarea id="igMed" rows="2"></textarea></label>
+      <label>Planned for<input type="date" id="igPlan"></label>
+      <button class="btn small primary" id="igAdd">Add to the queue</button></details>
+    ${done.length ? `<h3>Recent</h3>${done.map(card).join('')}` : ''}`;
+  const refresh = () => renderInstagram(auth);
+  $('#igRefresh').onclick = refresh;
+  $('#igToken')?.addEventListener('click', async (e) => { e.currentTarget.disabled = true; try { const t = await api('/api/admin/ig/token/refresh', { method: 'POST', headers: auth, body: {} }); toast(`✦ Token renewed: ${t.daysLeft} days left`); } catch (ex) { toast(ex.message); } refresh(); });
+  $('#igAdd').onclick = async () => {
+    try { await api('/api/admin/ig/drafts', { method: 'POST', headers: auth, body: { type: $('#igType').value, caption: $('#igCap').value, media: $('#igMed').value, plannedFor: $('#igPlan').value || undefined } }); toast('✦ Added to the queue'); refresh(); } catch (ex) { toast(ex.message); }
+  };
+  $$('.ig-draft', box).forEach((el) => {
+    const id = el.dataset.id;
+    const body = () => ({ caption: $('.ig-caption', el)?.value, media: $('.ig-media', el)?.value });
+    const post = (path, b = {}) => api(`/api/admin/ig/drafts/${id}${path}`, { method: 'POST', headers: auth, body: b });
+    $$('[data-act]', el).forEach((btn) => {
+      btn.onclick = async () => {
+        const act = btn.dataset.act; btn.disabled = true;
+        try {
+          if (act === 'save') { await api(`/api/admin/ig/drafts/${id}`, { method: 'PUT', headers: auth, body: body() }); toast('✦ Saved'); }
+          if (act === 'reject') { await post('/reject'); toast('Rejected'); }
+          if (act === 'delete') { if (!confirm('Delete this draft?')) { btn.disabled = false; return; } await api(`/api/admin/ig/drafts/${id}`, { method: 'DELETE', headers: auth }); }
+          if (act === 'check') { const o = await post('/check'); toast(o.stillProcessing ? 'Instagram is still processing it. Try again in a minute.' : '✦ Posted'); }
+          if (act === 'approve') {
+            await api(`/api/admin/ig/drafts/${id}`, { method: 'PUT', headers: auth, body: body() });
+            if (!confirm('Post this to Instagram now?')) { btn.disabled = false; return; }
+            let o;
+            try { o = await post('/approve', {}); } catch (ex) {
+              if (ex.status === 409 && ex.data?.warnings?.length) { if (!confirm(`Before posting:\n\n• ${ex.data.warnings.join('\n• ')}\n\nPost anyway?`)) { btn.disabled = false; return; } o = await post('/approve', { force: true }); } else throw ex;
+            }
+            toast(o.draft.status === 'posted' ? '✦ Posted to Instagram' : 'Sent. Instagram is still processing the video: check again in a minute.');
+          }
+        } catch (ex) { toast(ex.message); }
+        refresh();
+      };
+    });
+  });
 }

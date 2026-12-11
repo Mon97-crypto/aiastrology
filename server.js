@@ -7,6 +7,7 @@ import { birthChart, panchang, currentDasha, westernSunSign, signIndex, sidereal
 import { dailyReading, summarisePanchang } from './lib/horoscope.js';
 import * as dailyref from './lib/dailyref.js';
 import * as numerology from './lib/mulank.js';
+import * as ig from './lib/instagram.js';
 import { LANGS as AI_LANGS, webReference, changesSince, aiEnabled, narrate, answerQuestion, matchReading, reunionStory, timingBrief, synastryAnswer, chatRead, shivaChat } from './lib/ai.js';
 import * as people from './lib/people.js';
 import { aboutFrom, pulse as peoplePulse } from './lib/bestie.js';
@@ -78,7 +79,7 @@ app.use(async (req, res, next) => {
 // Everyone signs in. Every feature route needs a signed-in account; only the routes the sign-in screen,
 // the language bar, payment webhooks, the cron job and the Studio's own login need stay open.
 // (If Google sign-in is not configured at all, nobody could sign in, so the app stays open for development.)
-const OPEN_API = [/^\/api\/(meta|health|auth\/google|translate|e)$/, /^\/api\/admin\//, /^\/api\/cron\//, /^\/api\/pass\/upi\/webhook$/];
+const OPEN_API = [/^\/api\/(meta|health|auth\/google|translate|e)$/, /^\/api\/admin\//, /^\/api\/ig\//, /^\/api\/cron\//, /^\/api\/pass\/upi\/webhook$/];
 app.use((req, res, next) => {
   if (!req.path.startsWith('/api/') || req.user || !accounts.loginEnabled() || OPEN_API.some((re) => re.test(req.path))) return next();
   res.status(401).json({ error: 'Please sign in to continue.', signIn: true });
@@ -105,6 +106,43 @@ app.post('/api/mulank', async (req, res) => {
   }
   res.json(out);
 });
+
+// ---------- Instagram: agents write drafts, only the owner's approval in the Studio posts ----------
+// The agents' key (IG_AGENT_KEY) can create and edit drafts and read their status. It can never approve or post.
+const agentOnly = async (req, res, next) => {
+  if (await limited(req, 'ig-agent', 600)) return bad(res, 'Too many requests today.', 429);
+  return ig.agentKeyOk(req.get('authorization')) ? next() : bad(res, 'Agent key required.', 401);
+};
+const withLint = (d) => ({ ...d, ...ig.lintDraft(d) });
+app.get('/api/ig/drafts', agentOnly, async (_req, res) => res.json({ drafts: (await ig.listDrafts()).map(withLint) }));
+app.post('/api/ig/drafts', agentOnly, async (req, res) => {
+  const r = await ig.addDraft(req.body, { source: 'agent' });
+  if (r.error) return bad(res, r.error, r.status || 400);
+  res.status(201).json({ draft: withLint(r.draft) });
+});
+app.put('/api/ig/drafts/:id', agentOnly, async (req, res) => {
+  const r = await ig.editDraft(req.params.id, req.body, { source: 'agent' });
+  if (r.error) return bad(res, r.error, r.status || 400);
+  res.json({ draft: withLint(r.draft) });
+});
+const igStudio = (fn) => async (req, res) => {
+  try {
+    const r = await fn(req);
+    if (r.error) return res.status(r.status || 400).json({ error: r.error, ...(r.warnings ? { warnings: r.warnings } : {}), ...(r.draft ? { draft: withLint(r.draft) } : {}) });
+    res.json({ ...r, ...(r.draft ? { draft: withLint(r.draft) } : {}) });
+  } catch (err) { bad(res, err.message, 500); }
+};
+app.get('/api/admin/ig', requireAdmin, igStudio(async () => ({
+  connection: await ig.connection(), drafts: (await ig.listDrafts()).map(withLint),
+  postedToday: await ig.postedToday(), dailyCap: ig.dailyCap(), agentKeySet: (process.env.IG_AGENT_KEY || '').length >= 24,
+})));
+app.post('/api/admin/ig/drafts', requireAdmin, igStudio((req) => ig.addDraft(req.body, { source: 'studio' })));
+app.put('/api/admin/ig/drafts/:id', requireAdmin, igStudio((req) => ig.editDraft(req.params.id, req.body, { source: 'studio' })));
+app.delete('/api/admin/ig/drafts/:id', requireAdmin, igStudio((req) => ig.removeDraft(req.params.id)));
+app.post('/api/admin/ig/drafts/:id/reject', requireAdmin, igStudio((req) => ig.rejectDraft(req.params.id)));
+app.post('/api/admin/ig/drafts/:id/approve', requireAdmin, igStudio((req) => ig.approveDraft(req.params.id, { force: req.body?.force === true })));
+app.post('/api/admin/ig/drafts/:id/check', requireAdmin, igStudio((req) => ig.checkDraft(req.params.id)));
+app.post('/api/admin/ig/token/refresh', requireAdmin, igStudio(() => ig.refreshToken()));
 
 // Once a day (06:00 IST by the schedule in vercel.json) every Moon sign's web check is prepared for everyone.
 app.get('/api/cron/horoscopes', async (req, res) => {

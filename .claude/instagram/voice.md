@@ -1,13 +1,13 @@
 # voice.md: Astaara
 
-Every ig-* skill reads this file. It is filled in from what the app and the brand already are. Anything marked CONFIRM is a guess to check.
+Every ig-* skill reads this file. It is filled in from what the app and the brand already are. The handle gets added once Instagram is connected.
 
 ---
 
 ## Who I am
 
 - **Name:** Astaara Astro
-- **Handle:** CONFIRM (write the exact @handle here)
+- **Handle:** the Studio shows it once Instagram is connected (Creator account); add the exact @handle here after that
 - **What I do, in one sentence:** Astaara is a Vedic astrology app that calculates your day from the real sky, from your own Moon sign and birth chart, in English, Hindi, Kannada and Tamil.
 - **Who I am talking to:** Indian adults, 18 and over, curious about Vedic astrology and devotion, who read in English, Hindi, Kannada or Tamil, and who want something specific to them instead of a generic horoscope column.
 - **What I sell:** The app is free to start (daily horoscope, panchang, Kundli, Mulank, the Shiva sanctum and the temples). The Astaara Pass unlocks the personal daily reading, the premium birth chart, Rashifal 2027, The Secret and the chat with Shiva. Prices change, so check the app before quoting one. Site: www.astaaraastro.store
@@ -19,9 +19,9 @@ Every ig-* skill reads this file. It is filled in from what the app and the bran
 - **Words I would never say out loud:** guaranteed, 100% accurate, remove your bad luck, cursed, doomed, "real astrologers" (we do not claim that), "you will definitely", anything about death, illness or divorce as a prediction, "pay to be blessed".
 - **Do I swear:** no
 - **Emoji in captions:** one, rarely
-- **Face on camera:** faceless: voiceover over cosmic visuals (CONFIRM)
+- **Face on camera:** faceless: voiceover over cosmic visuals (confirmed)
 - **Voiceover or to-camera:** voiceover
-- **Pace:** calm, about 140 words a minute (CONFIRM)
+- **Pace:** calm, about 140 words a minute (confirmed)
 - **Punctuation:** no dashes used as punctuation (the humanizer also removes them). Short sentences.
 
 ## My positions
@@ -49,6 +49,6 @@ True things about the product, and only these:
 
 ## The ask
 
-- **My keyword CTA, if I use one:** CONFIRM (one word, for example SHIVA or SKY)
-- **What the keyword sends them:** the link to the app and what is free
+- **My keyword CTA, if I use one:** none for now: this account is managed for planning and posting only, with no DMs or comments sent for me
+- **What the keyword sends them:** not used
 - **Where my link goes:** www.astaaraastro.store

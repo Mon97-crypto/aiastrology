@@ -1908,3 +1908,11 @@ html.on-shiva .hero p, html.on-shiva .gs-head .eyebrow { text-shadow: 0 1px 10px
 #view-gods, #view-shiva, #view-shivatalk, #view-shivaindia, #view-mulank { max-width: 820px; margin-left: auto; margin-right: auto; }
 .gh-text .btn { align-self: flex-start; }
 @media (min-width: 760px) { .god-hero { grid-template-columns: 260px 1fr; } .gh-text { padding: 26px 28px; } }
+
+
+/* ---------- Studio: Instagram queue ---------- */
+.ig-draft { border: 1px solid rgba(230, 184, 92, .3); border-radius: 14px; padding: 12px; margin: 10px 0; background: rgba(11, 16, 38, .45); }
+.ig-draft.failed { border-color: rgba(224, 122, 99, .7); } .ig-draft.posted { opacity: .8; } .ig-draft.rejected { opacity: .6; }
+.ig-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; } .ig-status { margin-left: auto; font-size: .8rem; color: var(--gold-light); }
+.ig-draft textarea { width: 100%; margin: 6px 0; } .ig-text { margin: 4px 0 8px; white-space: pre-wrap; font-size: .9rem; }
+.ig-new { margin: 14px 0; } .ig-new summary { cursor: pointer; color: var(--gold-light); }
