@@ -146,22 +146,23 @@ function updateStreak() {
 }
 
 // ---------- router ----------
-const VIEWS = ['today', 'timing', 'people', 'match', 'reunite', 'chatread', 'kundli', 'panchang', 'shiva', 'mulank', 'secret', 'year', 'studio'];
+const VIEWS = ['today', 'timing', 'people', 'match', 'reunite', 'chatread', 'kundli', 'panchang', 'gods', 'shiva', 'shivatalk', 'shivaindia', 'mulank', 'secret', 'year', 'studio'];
 let currentView = null;
 function route() {
   const hash = location.hash.slice(1).split('?')[0];
-  const raw = hash === 'ask' || hash === 'gossip' ? 'shiva' : hash; // old Ask and Gossip links land on Shiva
+  const raw = hash === 'ask' || hash === 'gossip' ? 'shivatalk' : hash; // old Ask and Gossip links land on the chat with Shiva
   const name = VIEWS.includes(raw) ? raw : 'today';
   if (currentView && currentView !== name) surge();
-  if (currentView === 'shiva' && name !== 'shiva') stopShivaGreeting();
-  document.documentElement.classList.toggle('on-shiva', name === 'shiva');
+  if (currentView === 'shivatalk' && name !== 'shivatalk') stopShivaGreeting();
+  if (currentView === 'shiva' && name !== 'shiva') stopSanctumSound();
+  document.documentElement.classList.toggle('on-shiva', name === 'shivatalk');
   currentView = name;
   $$('.view').forEach((v) => { v.hidden = v.dataset.view !== name; });
-  const tab = ['match', 'reunite', 'chatread'].includes(name) ? 'people' : name === 'panchang' ? 'today' : name === 'year' || name === 'mulank' ? 'kundli' : name;
+  const tab = ['match', 'reunite', 'chatread'].includes(name) ? 'people' : name === 'panchang' ? 'today' : name === 'year' || name === 'mulank' ? 'kundli' : ['shiva', 'shivatalk', 'shivaindia'].includes(name) ? 'gods' : name;
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo({ top: 0 });
   if (!profile && !['studio', 'match'].includes(name)) { if (META?.auth?.google) runWizard().then(route); else openOnboarding(); return; }
-  ({ today: renderToday, timing: renderTiming, people: renderPeople, secret: renderSecret, year: renderYear, match: renderMatch, reunite: renderReunite, chatread: renderChatRead, kundli: renderKundli, panchang: renderPanchang, shiva: renderShiva, mulank: renderMulank, studio: renderStudio })[name]();
+  ({ today: renderToday, timing: renderTiming, people: renderPeople, secret: renderSecret, year: renderYear, match: renderMatch, reunite: renderReunite, chatread: renderChatRead, kundli: renderKundli, panchang: renderPanchang, gods: renderGods, shiva: renderShiva, shivatalk: renderShivaTalk, shivaindia: renderShivaIndia, mulank: renderMulank, studio: renderStudio })[name]();
 }
 
 // ---------- scroll polish: gold progress line, calmer top bar, the sky drifting away ----------
@@ -2405,7 +2406,7 @@ function openPaywall(plan) {
         // Found the payment; the bank confirmation is on its way. Wait for it like a fresh payment.
         store.set('upiPending', { orderId: r.orderId, claim: r.claim, email: r.email, product: r.product, startedAt: Date.now(), utr: $('#rsPay').value.replace(/\s+/g, '') });
         showUpiWaiting(dlg, r);
-      } else if (r.product === 'gossip') { dlg.close(); toast(`✦ ${r.texts} messages with Shiva were added`); if (currentView === 'shiva') renderShiva();
+      } else if (r.product === 'gossip') { dlg.close(); toast(`✦ ${r.texts} messages with Shiva were added`); if (currentView === 'shivatalk') renderShivaTalk();
       } else if (r.walletToken) { store.set('wallet', r.walletToken); dlg.close(); toast(`✦ Restored: ${r.credits} questions left`); refreshAskBalance(); }
       else activatePass(r);
     } catch (e) { err(e.message); }
@@ -2492,7 +2493,7 @@ async function checkUpiPending() {
     for (let k = 0; k < 4; k++) setTimeout(() => burst(innerWidth * Math.random(), innerHeight * (0.25 + Math.random() * 0.4), { count: 50, power: 6 }), k * 160);
     toast(`✦ ${r.texts} messages added. They never expire.`);
     shivaState = { ...shivaState, bought: r.bought, left: (shivaState.included || 0) + r.bought };
-    if (currentView === 'shiva') renderShiva();
+    if (currentView === 'shivatalk') renderShivaTalk();
   } else if (r.status === 'COMPLETED' && r.walletToken) {
     store.set('upiPending', null);
     store.set('wallet', r.walletToken);
@@ -2764,9 +2765,9 @@ function wireGreeting(view) {
   });
 }
 
-function renderShiva() {
-  const view = $('#view-shiva');
-  track('shiva_view', isPro() ? 'pro' : 'free');
+function renderShivaTalk() {
+  const view = $('#view-shivatalk');
+  track('shivatalk_view', isPro() ? 'pro' : 'free');
   if (!view.dataset.wired) { view.dataset.wired = '1'; wireGreeting(view); }
   if (!isPro()) {
     view.innerHTML = `<div class="hero"><p class="eyebrow">🔱 Connect with Lord Shiva · Astaara Pass</p><h1 class="shimmer">Shiva</h1>
@@ -3024,7 +3025,7 @@ async function renderStudio() {
   <div class="card tester-card ${on ? 'on' : ''}">
     <div class="tester-row"><div><h3>🧪 Tester mode</h3><p class="small muted">Everything free and unlocked on <b>this device only</b>: timing briefs, reunion readings, unlimited People. Your taps are left out of the analytics.</p></div>
       <button class="switch ${on ? 'on' : ''}" id="testerSw" role="switch" aria-checked="${on}" aria-label="Tester mode"><i></i></button></div>
-    ${on ? `<div class="btn-row"><a class="btn small primary" href="#shiva">Shiva →</a><a class="btn small" href="#people">People →</a><a class="btn small" href="#timing">Timing →</a><button class="btn small" id="testerClear">Clear test chat</button></div>
+    ${on ? `<div class="btn-row"><a class="btn small primary" href="#shivatalk">Shiva →</a><a class="btn small" href="#people">People →</a><a class="btn small" href="#timing">Timing →</a><button class="btn small" id="testerClear">Clear test chat</button></div>
       <p class="small muted">Change the astrologer persona from your profile (☸) to compare voices. Studio sign-in lasts 7 days; after that, sign in here again.</p>` : ''}
   </div>
   <div class="card" id="paymentsBox"><p class="muted">Loading payments…</p></div>
@@ -3339,7 +3340,7 @@ async function boot() {
   if (META.pass.enabled && store.get('pass')?.token) {
     api('/api/pass/status').then((st) => {
       const was = PREMIUM; PREMIUM = st.premium;
-      if (st.premium && !was) { if (currentView === 'chatread') renderChatRead(); else if (currentView === 'shiva') renderShiva(); }
+      if (st.premium && !was) { if (currentView === 'chatread') renderChatRead(); else if (currentView === 'shivatalk') renderShivaTalk(); }
       if (!st.premium) store.set('pass', null);
       else if (st.expiresAt) store.set('pass', { ...store.get('pass'), expiresAt: st.expiresAt }); // e.g. a launch-offer pass now shows as lifetime
       updatePassBadge();
@@ -3429,4 +3430,256 @@ async function renderMulank() {
     $('#mkCheck').disabled = false;
   };
   $$('.mk-cell', view).forEach((c) => { c.onclick = () => toast(c.title); });
+}
+
+
+// ---------- GODS: the temple of Astaara. Shiva first; the others are coming ----------
+const COMING_GODS = [
+  ['गणेश', 'Ganesha', 'Beginnings, and the clearing of obstacles'],
+  ['कृष्ण', 'Krishna', 'Wisdom for hard choices and the heart'],
+  ['हनुमान', 'Hanuman', 'Courage, strength and devotion'],
+  ['दुर्गा', 'Durga', 'Protection and inner strength'],
+  ['लक्ष्मी', 'Lakshmi', 'Prosperity, gratitude and grace'],
+  ['विष्णु', 'Vishnu', 'Order, preservation and calm'],
+  ['सरस्वती', 'Saraswati', 'Learning, music and clear speech'],
+  ['मुरुगन', 'Murugan', 'Courage, youth and victory over fear'],
+];
+
+function renderGods() {
+  const view = $('#view-gods');
+  track('gods_view');
+  view.innerHTML = `
+  <div class="hero"><p class="eyebrow">🛕 Gods</p><h1 class="shimmer">Sit with the divine</h1>
+    <p class="muted">A quiet temple in your pocket. Light a lamp, chant, pour milk on the lingam, and talk with Shiva in your own language.</p></div>
+  <a class="god-hero" href="#shiva">
+    <img src="/brand/shiva-bg.webp" alt="" width="360" height="640" loading="lazy">
+    <div class="gh-text"><span class="gh-dev" lang="hi">महादेव</span><h2>Lord Shiva</h2>
+      <p>Darshan, mantras, milk abhishekam, a conversation, and the great Shiva temples of India.</p><span class="btn primary small">Enter Shiva's sanctum</span></div>
+  </a>
+  <h3 class="gods-soon-h">More gods, with their own teachings and ways of guiding</h3>
+  <div class="gods-grid">${COMING_GODS.map(([dev, name, line]) => `<div class="god-card" aria-label="${name}, coming soon"><span class="gc-dev" lang="hi">${dev}</span><b>${name}</b><small>${esc(line)}</small><span class="soon-pill">Coming soon</span></div>`).join('')}</div>
+  <p class="small muted" style="text-align:center">Each god will come with their own teachings, their own voice and their own way of helping, prepared with care.</p>`;
+  reveal(view);
+}
+
+// ---------- SHIVA'S SANCTUM: darshan, milk, chanting ----------
+const SHIVA_MANTRAS = [
+  { id: 'namah', dev: 'ॐ नमः शिवाय', rom: 'Om Namah Shivaya', mean: 'I bow to Shiva, the auspicious one.' },
+  { id: 'mrityunjaya', dev: 'ॐ त्र्यम्बकं यजामहे सुगन्धिं पुष्टिवर्धनम् ।\nउर्वारुकमिव बन्धनान् मृत्योर्मुक्षीय माऽमृतात् ॥', rom: 'Om Tryambakam Yajamahe Sugandhim Pushtivardhanam, Urvarukamiva Bandhanan Mrityor Mukshiya Mamritat', mean: 'We honour the three-eyed Lord, who nourishes all. May we be freed from bondage, as a ripe fruit from its stem.' },
+  { id: 'gayatri', dev: 'ॐ तत्पुरुषाय विद्महे महादेवाय धीमहि ।\nतन्नो रुद्रः प्रचोदयात् ॥', rom: 'Om Tatpurushaya Vidmahe Mahadevaya Dhimahi, Tanno Rudrah Prachodayat', mean: 'We know the Supreme Being, and meditate on Mahadeva. May Rudra inspire and guide us.' },
+  { id: 'har', dev: 'हर हर महादेव', rom: 'Har Har Mahadev', mean: 'Glory to Mahadev, the great God.' },
+];
+const SHIVA_MANTRA_NAMES = { namah: 'Om Namah Shivaya', mrityunjaya: 'Maha Mrityunjaya', gayatri: 'Shiva Gayatri', har: 'Har Har Mahadev' };
+let sanctum = { om: null, pouring: false };
+
+function stopSanctumSound() {
+  const o = sanctum.om;
+  if (!o) return;
+  sanctum.om = null;
+  try { o.gain.gain.cancelScheduledValues(o.ctx.currentTime); o.gain.gain.setValueAtTime(o.gain.gain.value, o.ctx.currentTime); o.gain.gain.linearRampToValueAtTime(0, o.ctx.currentTime + 1); } catch { /* already closed */ }
+  setTimeout(() => { try { o.src.stop(); o.ctx.close(); } catch { /* already closed */ } }, 1200);
+  if (o.duck && soundPref()) { startMusic(); syncSoundBtn(); } // the flute comes back
+  const b = $('#omMusic'); if (b) { b.setAttribute('aria-pressed', 'false'); b.textContent = '🔊 Om music: off'; }
+}
+
+/** The Om meditation drone, looped without a gap. */
+async function startSanctumSound() {
+  if (sanctum.om) return;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  const ctx = new Ctx();
+  try { await ctx.resume(); } catch { /* the browser decides */ }
+  const buf = await ctx.decodeAudioData(await (await fetch('/audio/shiva/om-drone.mp3')).arrayBuffer());
+  const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+  const gain = ctx.createGain(); gain.gain.value = 0;
+  src.connect(gain); gain.connect(ctx.destination); src.start();
+  gain.gain.linearRampToValueAtTime(0.75, ctx.currentTime + 2.5);
+  const duck = musicOn();
+  if (duck) stopMusic(1);
+  sanctum.om = { ctx, src, gain, duck };
+  const b = $('#omMusic'); if (b) { b.setAttribute('aria-pressed', 'true'); b.textContent = '🔊 Om music: on'; }
+}
+
+/** A soft temple bell, made on the spot. */
+function softBell() {
+  if (!soundPref()) return;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext; const ctx = new Ctx();
+    const g = ctx.createGain(); g.gain.value = 0.0001; g.connect(ctx.destination);
+    [[523.25, 1], [1046.5 * 1.0023, 0.45], [1568, 0.22]].forEach(([f, v]) => { const o = ctx.createOscillator(); const og = ctx.createGain(); o.frequency.value = f; og.gain.value = v; o.connect(og); og.connect(g); o.start(); o.stop(ctx.currentTime + 4); });
+    g.gain.setValueAtTime(0.0001, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 3.6);
+    setTimeout(() => ctx.close(), 4200);
+  } catch { /* no sound is fine */ }
+}
+
+const lingamSvg = () => `
+<svg class="lingam-svg" id="lingam" viewBox="0 0 320 370" role="img" aria-label="A Shivalingam on its base, with a lamp on each side">
+  <defs>
+    <radialGradient id="lgGlow" cx="50%" cy="48%" r="50%"><stop offset="0" stop-color="#e6b85c" stop-opacity=".32"/><stop offset="1" stop-color="#e6b85c" stop-opacity="0"/></radialGradient>
+    <linearGradient id="lgStone" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#120d28"/><stop offset=".45" stop-color="#33275f"/><stop offset="1" stop-color="#171235"/></linearGradient>
+    <linearGradient id="lgBase" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2159"/><stop offset="1" stop-color="#17112f"/></linearGradient>
+    <clipPath id="lgClip"><path d="M120 252 L120 132 C120 92 200 92 200 132 L200 252 Z"/></clipPath>
+  </defs>
+  <circle cx="160" cy="196" r="158" fill="url(#lgGlow)"/>
+  <path d="M46 268 L46 304 C46 326 274 326 274 304 L274 268 Z" fill="url(#lgBase)" stroke="#e6b85c" stroke-width="1.2"/>
+  <ellipse cx="160" cy="268" rx="114" ry="28" fill="url(#lgBase)" stroke="#e6b85c" stroke-width="1.2"/>
+  <ellipse cx="160" cy="268" rx="86" ry="19" fill="#0f0b24" opacity=".55"/>
+  <path d="M258 276 L306 296 L296 306 L252 290 Z" fill="#241a4a" stroke="#e6b85c" stroke-width="1.1"/>
+  <ellipse class="milk-pool" cx="160" cy="270" rx="92" ry="17" fill="#f7f4eb"/>
+  <ellipse cx="160" cy="254" rx="42" ry="10" fill="#0e0a20"/>
+  <path d="M120 252 L120 132 C120 92 200 92 200 132 L200 252 Z" fill="url(#lgStone)" stroke="#e6b85c" stroke-width="1"/>
+  <path d="M133 246 L133 134 C133 112 150 102 162 101" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="5" stroke-linecap="round"/>
+  <g fill="none" stroke="#e6b85c" stroke-width="3.6" stroke-linecap="round"><path d="M124 152 Q160 170 196 152"/><path d="M124 168 Q160 186 196 168"/><path d="M124 184 Q160 202 196 184"/></g>
+  <circle cx="160" cy="214" r="5" fill="#e6b85c"/>
+  <g clip-path="url(#lgClip)"><rect class="milk-coat" x="114" y="88" width="94" height="172" fill="#f7f4eb"/></g>
+  <g fill="#5cc2a8" opacity=".92"><path d="M160 100 C140 88 126 96 131 108 C139 110 152 108 160 100Z"/><path d="M160 100 C180 88 194 96 189 108 C181 110 168 108 160 100Z"/><path d="M160 98 C150 78 160 62 160 62 C160 62 170 78 160 98Z"/></g>
+  <g class="milk-stream">
+    <g transform="translate(200 24) rotate(-32)"><path d="M-30 -6 C-36 20 -24 42 0 42 C24 42 36 20 30 -6 Z" fill="#e6b85c" stroke="#a9802f" stroke-width="1.2"/><ellipse cx="0" cy="-6" rx="30" ry="5" fill="#f3d999"/><path d="M30 8 C46 8 48 28 34 32" fill="none" stroke="#a9802f" stroke-width="3" stroke-linecap="round"/></g>
+    <path class="stream" d="M168 34 C163 58 161 82 160 106" fill="none" stroke="#f7f4eb" stroke-width="7" stroke-linecap="round" stroke-dasharray="14 10"/>
+    <g fill="#f7f4eb"><circle class="drop d1" cx="150" cy="118" r="2.6"/><circle class="drop d2" cx="171" cy="116" r="2.2"/><circle class="drop d3" cx="160" cy="122" r="2"/></g>
+    <path class="spout-drip" d="M300 304 L300 322" stroke="#f7f4eb" stroke-width="3.4" stroke-linecap="round" fill="none" stroke-dasharray="5 7"/>
+  </g>
+  <g transform="translate(58 338)"><path d="M-22 0 Q0 22 22 0 Z" fill="#e6b85c" stroke="#a9802f"/><path class="flame" d="M0 -2 C-9 -14 -3 -22 0 -32 C3 -22 9 -14 0 -2Z" fill="#f3d999"/></g>
+  <g transform="translate(262 338)"><path d="M-22 0 Q0 22 22 0 Z" fill="#e6b85c" stroke="#a9802f"/><path class="flame f2" d="M0 -2 C-9 -14 -3 -22 0 -32 C3 -22 9 -14 0 -2Z" fill="#f3d999"/></g>
+</svg>`;
+
+const infinitySvg = () => `
+<svg class="inf-svg" viewBox="0 0 200 100" aria-hidden="true">
+  <defs><filter id="infGlow" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+  <path id="infPath" d="M100 50 C100 18 156 18 156 50 C156 82 100 82 100 50 C100 18 44 18 44 50 C44 82 100 82 100 50 Z" fill="none" stroke="#e6b85c" stroke-opacity=".28" stroke-width="3"/>
+  <path class="inf-trace" d="M100 50 C100 18 156 18 156 50 C156 82 100 82 100 50 C100 18 44 18 44 50 C44 82 100 82 100 50 Z" fill="none" stroke="#f3d999" stroke-width="3.6" stroke-linecap="round" filter="url(#infGlow)" pathLength="100"/>
+  <circle r="5.2" fill="#fff6d6" filter="url(#infGlow)"><animateMotion dur="7s" repeatCount="indefinite" rotate="auto"><mpath href="#infPath"/></animateMotion></circle>
+</svg>`;
+
+function renderShiva() {
+  const view = $('#view-shiva');
+  track('shiva_view');
+  stopSanctumSound();
+  const pour = store.get('shivaMilk', 0); const chants = store.get('shivaChants', { total: 0 });
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  view.innerHTML = `
+  <div class="hero"><p class="eyebrow"><a href="#gods">Gods</a> › Mahadev</p><h1 class="shimmer">Lord Shiva</h1><p class="muted" lang="hi">ॐ नमः शिवाय</p></div>
+  <div class="statue" aria-label="Shiva opening and closing his eyes">
+    <video class="statue-video" muted loop playsinline ${still ? '' : 'autoplay'} preload="auto" poster="/video/shiva-eyes-poster.webp" aria-hidden="true">
+      <source src="/video/shiva-eyes.webm" type="video/webm"><source src="/video/shiva-eyes.mp4" type="video/mp4">
+    </video>
+  </div>
+  <div class="card lingam-card">${lingamSvg()}
+    <div class="btn-row sanctum-actions">
+      <button class="btn primary" id="shPour">🥛 Pour milk</button>
+      <button class="btn" id="shChant">ॐ Chant</button>
+    </div>
+    <p class="small muted sanctum-count" id="shCount"></p>
+  </div>
+  <div id="chantBox"></div>
+  <div class="gods-links">
+    <a class="card match-teaser" href="#shivatalk"><span class="mt-icon" aria-hidden="true">🔱</span><div><b>Talk to Shiva</b><small>Bring what is on your mind. He greets you in your language.</small></div><span class="inv-go">Open →</span></a>
+    <a class="card match-teaser" href="#shivaindia"><span class="mt-icon" aria-hidden="true">🛕</span><div><b>Shiva around India</b><small>The twelve Jyotirlingas and the great Shiva temples, from Kedarnath to Rameswaram</small></div><span class="inv-go">Explore →</span></a>
+  </div>`;
+  reveal(view);
+  const count = () => { const c = store.get('shivaChants', { total: 0 }); $('#shCount').textContent = `Milk offered: ${store.get('shivaMilk', 0)} · Mantras chanted: ${c.total}`; };
+  count();
+  // Some browsers will not start a video on their own: a tap on the statue starts it.
+  const vid = $('.statue-video', view);
+  vid?.play?.().catch(() => { $('.statue', view).addEventListener('click', () => vid.play().catch(() => {}), { once: true }); });
+
+  $('#shPour').onclick = () => {
+    if (sanctum.pouring) return;
+    sanctum.pouring = true; track('shiva_milk');
+    const svg = $('#lingam'); svg.classList.add('pouring'); softBell();
+    $('#shPour').disabled = true; $('#shPour').textContent = 'Pouring…';
+    store.set('shivaMilk', store.get('shivaMilk', 0) + 1); count();
+    if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
+    setTimeout(() => { svg.classList.remove('pouring'); sanctum.pouring = false; $('#shPour').disabled = false; $('#shPour').textContent = '🥛 Pour milk again'; }, 5400);
+  };
+
+  $('#shChant').onclick = () => {
+    const box = $('#chantBox');
+    if (box.firstElementChild) { box.innerHTML = ''; stopSanctumSound(); return; }
+    track('shiva_chant');
+    let pick = 0; let session = 0;
+    const draw = () => {
+      const m = SHIVA_MANTRAS[pick];
+      box.innerHTML = `<div class="card chant-card">
+        <div class="chips mantra-pick" style="flex-wrap:wrap;overflow:visible" role="group" aria-label="Choose a mantra">${SHIVA_MANTRAS.map((x, i) => `<button class="chip ${i === pick ? 'on' : ''}" data-m="${i}" aria-pressed="${i === pick}">${SHIVA_MANTRA_NAMES[x.id]}</button>`).join('')}</div>
+        <div class="mantra"><div class="mantra-dev" lang="sa">${esc(m.dev).replace(/\n/g, '<br>')}</div><div class="mantra-rom">${esc(m.rom)}</div><div class="small muted mantra-mean">${esc(m.mean)}</div></div>
+        <p class="repeat-line">Breathe in. Now repeat it with me, slowly, as you breathe out.</p>
+        <button class="inf-btn" id="infBtn" aria-label="Tap each time you finish the mantra">${infinitySvg()}<span class="inf-count" id="infCount">${session}</span></button>
+        <p class="small muted" style="text-align:center">Tap the infinity sign each time you finish the mantra. A devotional practice for peace of mind. No result is promised.</p>
+        <div class="btn-row" style="justify-content:center"><button class="btn small" id="omMusic" aria-pressed="${sanctum.om ? 'true' : 'false'}">🔊 Om music: ${sanctum.om ? 'on' : 'off'}</button><button class="btn small" id="chantClose">Close</button></div>
+      </div>`;
+      $$('[data-m]', box).forEach((b) => { b.onclick = () => { pick = Number(b.dataset.m); draw(); }; });
+      $('#infBtn').onclick = (e) => {
+        session++; const c = store.get('shivaChants', { total: 0 }); store.set('shivaChants', { total: c.total + 1 }); count();
+        $('#infCount').textContent = session; e.currentTarget.classList.remove('pulse'); void e.currentTarget.offsetWidth; e.currentTarget.classList.add('pulse');
+        if (navigator.vibrate) navigator.vibrate(12);
+        if (session % 108 === 0) { toast('📿 108 chants complete. Om Namah Shivaya.'); burst(innerWidth / 2, innerHeight / 2, { count: 70, power: 7 }); }
+      };
+      $('#omMusic').onclick = () => { if (sanctum.om) stopSanctumSound(); else { track('shiva_om'); startSanctumSound().catch(() => toast('Sound could not start on this device.')); } };
+      $('#chantClose').onclick = () => { box.innerHTML = ''; stopSanctumSound(); };
+    };
+    draw();
+    startSanctumSound().catch(() => {}); // the Om music begins with the chant
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+}
+
+// ---------- SHIVA AROUND INDIA: the great Shiva temples ----------
+let templeData = null;
+let templeCredits = {};
+const REGIONS = [['all', 'All'], ['jyotirlinga', 'Jyotirlingas'], ['south', 'South'], ['north', 'North'], ['west', 'West'], ['central', 'Central'], ['east', 'East']];
+
+/** A drawing for a temple until a real photo is added at public/temples/<id>.webp */
+function templeArt(t) {
+  const sky = '<rect width="320" height="170" fill="#231942"/><circle cx="262" cy="38" r="15" fill="#f3d999" opacity=".85"/>';
+  const stars = [[30, 28], [70, 14], [120, 34], [190, 20], [230, 52], [290, 92], [20, 80]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.4" fill="#f7f4eb" opacity=".7"/>`).join('');
+  const gold = 'fill="#1b1538" stroke="#e6b85c" stroke-width="1.6" stroke-linejoin="round"';
+  const art = {
+    shikhara: `<path d="M120 170 L120 100 L132 100 L132 84 L145 84 L145 64 L156 64 L160 40 L164 64 L175 64 L175 84 L188 84 L188 100 L200 100 L200 170 Z" ${gold}/><path d="M160 22 L160 40" stroke="#e6b85c" stroke-width="2"/><circle cx="160" cy="19" r="3" fill="#e6b85c"/><path d="M96 170 L96 128 L120 128 M200 128 L224 128 L224 170" ${gold}/>`,
+    gopuram: `<path d="M100 170 L108 120 L116 120 L120 96 L128 96 L132 74 L140 74 L144 56 L176 56 L180 74 L188 74 L192 96 L200 96 L204 120 L212 120 L220 170 Z" ${gold}/><path d="M144 56 L148 46 L172 46 L176 56" ${gold}/><g stroke="#e6b85c" stroke-width="1" opacity=".7"><path d="M114 134 H206 M120 112 H200 M128 90 H192 M136 68 H184"/></g><circle cx="150" cy="42" r="2.2" fill="#e6b85c"/><circle cx="160" cy="42" r="2.2" fill="#e6b85c"/><circle cx="170" cy="42" r="2.2" fill="#e6b85c"/>`,
+    mountain: `<path d="M0 170 L70 90 L110 130 L170 40 L240 120 L275 96 L320 170 Z" fill="#17112f" stroke="#b8a9d9" stroke-width="1.4" stroke-linejoin="round"/><path d="M170 40 L150 72 L165 66 L172 80 L184 64 L196 72 Z" fill="#f7f4eb" opacity=".9"/><path d="M148 170 L148 140 L156 134 L164 134 L172 140 L172 170 Z" ${gold}/>`,
+    statue: `<path d="M60 170 L60 150 L260 150 L260 170 Z" ${gold}/><path d="M138 150 C128 130 132 110 140 100 C136 90 142 78 160 78 C178 78 184 90 180 100 C188 110 192 130 182 150 Z" ${gold}/><path d="M146 80 Q160 60 174 80" fill="none" stroke="#e6b85c" stroke-width="1.6"/><path d="M130 108 Q108 112 104 132 M190 108 Q212 112 216 132" fill="none" stroke="#e6b85c" stroke-width="1.6" stroke-linecap="round"/><path d="M0 164 Q40 154 80 164 T160 164 T240 164 T320 164 V170 H0 Z" fill="#2f5d8f" opacity=".5"/>`,
+    island: `<path d="M0 150 Q80 142 160 150 T320 150 V170 H0 Z" fill="#2f8f83" opacity=".35"/><path d="M70 150 Q160 100 250 150 Z" fill="#17112f" stroke="#e6b85c" stroke-width="1.4"/><path d="M142 124 L146 104 L156 98 L160 80 L164 98 L174 104 L178 124 Z" ${gold}/><path d="M158 80 L160 66 L162 80" stroke="#e6b85c" stroke-width="1.6" fill="none"/>`,
+  }[t.art] || '';
+  return `<svg class="tc-art" viewBox="0 0 320 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${sky}${stars}${art}</svg>`;
+}
+
+async function renderShivaIndia() {
+  const view = $('#view-shivaindia');
+  track('shivaindia_view');
+  if (!templeData) {
+    view.innerHTML = '<div class="skeleton" style="height:300px"></div>';
+    try { templeCredits = await (await fetch('/data/temple-credits.json')).json(); } catch { templeCredits = {}; }
+    try { templeData = await (await fetch('/data/shiva-temples.json')).json(); } catch { view.innerHTML = '<div class="card"><p class="error">The temple list could not be loaded. Check your connection and try again.</p></div>'; return; }
+  }
+  let filter = 'all';
+  const visited = () => store.get('shivaVisited', []);
+  const draw = () => {
+    const v = visited();
+    const list = templeData.filter((t) => filter === 'all' || (filter === 'jyotirlinga' ? t.group === 'Jyotirlinga' : t.region === filter));
+    const jy = templeData.filter((t) => t.group === 'Jyotirlinga');
+    view.innerHTML = `
+    <div class="hero"><p class="eyebrow"><a href="#shiva">Shiva</a> › India</p><h1 class="shimmer">Shiva around India</h1>
+      <p class="muted">From a Himalayan cave to the southern sea: the twelve Jyotirlingas and the great temples of Shiva.</p></div>
+    <div class="card visited-card"><b>${jy.filter((t) => v.includes(t.id)).length} of 12</b> Jyotirlingas visited <div class="visit-bar"><i style="width:${Math.round((jy.filter((t) => v.includes(t.id)).length / 12) * 100)}%"></i></div><small class="muted">Tap "I have been here" on a temple to mark it. This stays on your phone.</small></div>
+    <div class="chips region-chips" style="flex-wrap:wrap;overflow:visible" role="group" aria-label="Filter by region">${REGIONS.map(([k, l]) => `<button class="chip ${k === filter ? 'on' : ''}" data-f="${k}" aria-pressed="${k === filter}">${l}</button>`).join('')}</div>
+    <div class="temple-list">${list.map((t) => `
+      <article class="temple-card">
+        <div class="tc-media">${templeArt(t)}<img class="tc-photo" src="/temples/${t.id}.webp" alt="${esc(t.name)}, ${esc(t.state)}" loading="lazy" hidden><span class="tc-credit" hidden></span>
+          <span class="tc-tag">${t.group === 'Jyotirlinga' ? `Jyotirlinga ${t.number}` : esc(t.group)}</span></div>
+        <div class="tc-body"><h3>${esc(t.name)}</h3><p class="tc-place">${esc(t.place)}, ${esc(t.state)}</p><p>${esc(t.blurb)}</p>
+          <div class="btn-row"><button class="btn small ${v.includes(t.id) ? 'primary' : ''}" data-visit="${t.id}" aria-pressed="${v.includes(t.id)}">${v.includes(t.id) ? '✓ I have been here' : 'I have been here'}</button>
+            <a class="btn small" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${t.name} temple ${t.place} ${t.state}`)}" target="_blank" rel="noopener">Open in Maps</a></div></div>
+      </article>`).join('')}</div>
+    <p class="small muted" style="text-align:center">Where a temple lists more than one place for the same Jyotirlinga, we say so. Drawings stand in until photographs are added.</p>`;
+    reveal(view);
+    $$('[data-f]', view).forEach((b) => { b.onclick = () => { filter = b.dataset.f; draw(); }; });
+    $$('[data-visit]', view).forEach((b) => { b.onclick = () => { const id = b.dataset.visit; const cur = visited(); store.set('shivaVisited', cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]); track('shiva_temple_visit'); draw(); }; });
+    // Real photographs, if added, replace the drawing.
+    $$('img.tc-photo', view).forEach((img) => {
+      const show = () => { img.hidden = false; const id = img.closest('.temple-card')?.querySelector('[data-visit]')?.dataset.visit; const cr = $('.tc-credit', img.parentElement); if (cr && templeCredits[id]) { cr.textContent = `Photo: ${templeCredits[id]}`; cr.hidden = false; } };
+      if (img.complete && img.naturalWidth) show(); else { img.addEventListener('load', show); img.addEventListener('error', () => img.remove()); }
+    });
+  };
+  draw();
 }

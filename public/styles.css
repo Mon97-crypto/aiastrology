@@ -1837,3 +1837,71 @@ html.on-shiva .hero p, html.on-shiva .gs-head .eyebrow { text-shadow: 0 1px 10px
 .mk-other { display: flex; gap: 12px; align-items: flex-start; margin-top: 12px; padding: 12px; border-radius: 14px; border: 1px solid rgba(230, 184, 92, .3); background: rgba(11, 16, 38, .5); }
 .mk-other.friend, .mk-other.same { border-color: rgba(92, 194, 168, .6); } .mk-other.hard { border-color: rgba(224, 122, 99, .6); }
 @media (max-width: 420px) { .mulank-card { grid-template-columns: 1fr; justify-items: center; text-align: center; } .mk-grid { gap: 4px; } }
+
+
+/* ---------- Gods ---------- */
+.god-hero { display: grid; grid-template-columns: 38% 1fr; margin: 6px 0 20px; border-radius: 22px; overflow: hidden; border: 1px solid rgba(230, 184, 92, .55); background: #120d28; color: var(--ivory); text-decoration: none; box-shadow: 0 10px 40px rgba(0, 0, 0, .4); }
+.god-hero img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; }
+.gh-text { padding: 18px 16px; display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+.gh-text h2 { margin: 0; font-size: 1.5rem; color: var(--gold-light); } .gh-text p { margin: 0 0 8px; font-size: .92rem; color: var(--mist); }
+.gh-dev { font: 400 1.7rem/1.1 'Rozha One', serif; color: var(--gold); }
+.gods-soon-h { margin: 8px 0 10px; font-size: .95rem; color: var(--mist); letter-spacing: .04em; }
+.gods-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 16px; }
+.god-card { position: relative; padding: 18px 12px 38px; border-radius: 18px; border: 1px solid rgba(230, 184, 92, .3); background: rgba(27, 22, 57, .7); text-align: center; display: flex; flex-direction: column; gap: 3px; align-items: center; }
+.gc-dev { font: 400 2rem/1.15 'Rozha One', serif; color: var(--gold); opacity: .9; }
+.god-card b { font-size: 1.05rem; color: var(--ivory); } .god-card small { font-size: .74rem; color: var(--mist); line-height: 1.35; }
+.soon-pill { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); padding: 2px 12px; border-radius: 999px; font-size: .64rem; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; color: var(--gold-light); border: 1px solid rgba(230, 184, 92, .5); background: rgba(11, 16, 38, .6); white-space: nowrap; }
+@media (min-width: 760px) { .gods-grid { grid-template-columns: repeat(4, 1fr); } .god-hero { grid-template-columns: 300px 1fr; } }
+
+/* ---------- Shiva's sanctum ---------- */
+.statue { position: relative; width: min(100%, 340px); aspect-ratio: 9 / 16; max-height: 66vh; margin: 0 auto 18px; border-radius: 170px 170px 22px 22px / 130px 130px 22px 22px; overflow: hidden; border: 1.5px solid rgba(230, 184, 92, .7); box-shadow: 0 0 0 6px rgba(230, 184, 92, .1), 0 18px 60px rgba(0, 0, 0, .55); background: #120d28; }
+.statue-video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.statue::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 -60px 60px -30px rgba(11, 16, 38, .55); pointer-events: none; }
+.lingam-card { text-align: center; padding-bottom: 14px; }
+.lingam-svg { width: min(100%, 320px); height: auto; display: block; margin: 0 auto 4px; overflow: visible; }
+.sanctum-actions { justify-content: center; }
+.sanctum-count { text-align: center; margin: 6px 0 0; }
+.lingam-svg .milk-stream, .lingam-svg .milk-coat, .lingam-svg .milk-pool { opacity: 0; }
+.lingam-svg .milk-pool, .lingam-svg .milk-coat { transform-box: fill-box; transform-origin: center; }
+.lingam-svg.pouring .milk-stream { opacity: 1; transition: opacity .3s; }
+.lingam-svg.pouring .stream { animation: milkFlow .45s linear infinite; }
+.lingam-svg.pouring .spout-drip { animation: milkFlow .6s linear infinite; }
+.lingam-svg.pouring .milk-coat { animation: milkCoat 5.4s ease-in-out forwards; }
+.lingam-svg.pouring .milk-pool { animation: milkPool 5.4s ease-in-out forwards; }
+.lingam-svg .drop { opacity: 0; } .lingam-svg.pouring .drop { animation: milkDrop .9s ease-in infinite; } .lingam-svg.pouring .d2 { animation-delay: .3s; } .lingam-svg.pouring .d3 { animation-delay: .6s; }
+@keyframes milkFlow { to { stroke-dashoffset: -24; } }
+@keyframes milkCoat { 0% { opacity: .96; transform: translateY(-172px); } 24% { opacity: .96; transform: translateY(0); } 82% { opacity: .9; transform: translateY(0); } 100% { opacity: 0; transform: translateY(30px); } }
+@keyframes milkPool { 0% { opacity: 0; transform: scaleX(.3); } 26% { opacity: .85; transform: scaleX(1); } 86% { opacity: .8; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(1); } }
+@keyframes milkDrop { 0% { opacity: .9; transform: translateY(0); } 100% { opacity: 0; transform: translateY(26px); } }
+.lingam-svg .flame { transform-box: fill-box; transform-origin: 50% 100%; animation: flame 1.3s ease-in-out infinite alternate; } .lingam-svg .flame.f2 { animation-delay: .5s; }
+@keyframes flame { from { transform: scale(1, 1) skewX(-3deg); opacity: .95; } to { transform: scale(.88, 1.12) skewX(4deg); opacity: .8; } }
+.chant-card { text-align: center; }
+.mantra-pick { justify-content: center; margin-bottom: 8px; }
+.mantra-dev { font: 400 1.7rem/1.5 'Rozha One', serif; color: var(--gold-light); margin: 10px 0 6px; text-shadow: 0 0 20px rgba(230, 184, 92, .35); }
+.mantra-rom { font-size: 1rem; color: var(--ivory); margin-bottom: 4px; }
+.mantra-mean { margin-bottom: 8px; }
+.repeat-line { font-size: 1.02rem; color: var(--gold-light); margin: 8px 0 0; }
+.inf-btn { position: relative; display: block; width: min(100%, 300px); margin: 6px auto 4px; padding: 4px; background: none; border: 0; cursor: pointer; color: var(--ivory); border-radius: 24px; -webkit-tap-highlight-color: transparent; }
+.inf-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.inf-trace { stroke-dasharray: 22 78; animation: infTrace 3.5s linear infinite; }
+@keyframes infTrace { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -100; } }
+.inf-count { position: absolute; left: 50%; bottom: -2px; transform: translateX(-50%); font: 700 .95rem 'Mukta', sans-serif; color: var(--gold-light); }
+.inf-btn.pulse .inf-svg { animation: infPulse .5s ease-out; }
+@keyframes infPulse { 0% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(243, 217, 153, 0)); } 40% { transform: scale(1.07); filter: drop-shadow(0 0 16px rgba(243, 217, 153, .8)); } 100% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(243, 217, 153, 0)); } }
+@media (prefers-reduced-motion: reduce) { .inf-trace { animation: none; stroke-dasharray: none; } .lingam-svg .flame { animation: none; } }
+.gods-links { display: grid; gap: 10px; margin-top: 6px; }
+
+/* ---------- Shiva around India ---------- */
+.visited-card { text-align: center; }
+.visit-bar { height: 8px; border-radius: 99px; background: rgba(255, 255, 255, .1); overflow: hidden; margin: 8px 0; } .visit-bar i { display: block; height: 100%; background: var(--gold); border-radius: 99px; }
+.region-chips { margin: 4px 0 14px; justify-content: center; }
+.chip.on { background: var(--gold); color: var(--midnight); border-color: var(--gold); }
+.temple-list { display: grid; gap: 16px; }
+@media (min-width: 760px) { .temple-list { grid-template-columns: repeat(2, 1fr); } }
+.temple-card { border-radius: 20px; overflow: hidden; border: 1px solid rgba(230, 184, 92, .3); background: rgba(27, 22, 57, .78); }
+.tc-media { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #231942; }
+.tc-art, .tc-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.tc-tag { position: absolute; left: 10px; bottom: 10px; padding: 2px 10px; border-radius: 99px; font-size: .68rem; font-weight: 700; letter-spacing: .06em; background: rgba(11, 16, 38, .78); color: var(--gold-light); border: 1px solid rgba(230, 184, 92, .5); }
+.tc-body { padding: 14px 16px 16px; } .tc-body h3 { margin: 0; font-size: 1.15rem; color: var(--gold-light); } .tc-body p { margin: 6px 0 0; font-size: .92rem; } .tc-place { color: var(--mist); font-size: .82rem !important; }
+.tc-body .btn-row { margin-top: 12px; }
+.tc-credit { position: absolute; right: 8px; bottom: 8px; padding: 1px 8px; border-radius: 99px; font-size: .62rem; background: rgba(11, 16, 38, .75); color: var(--mist); max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
