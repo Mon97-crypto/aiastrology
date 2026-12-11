@@ -6,6 +6,7 @@ import { RASHIS, NAKSHATRAS, INDIAN_CITIES, PLANETS, MAHADASHA_THEMES } from './
 import { birthChart, panchang, currentDasha, westernSunSign, signIndex, siderealLongitude, fromLocal, localParts } from './lib/vedic.js';
 import { dailyReading, summarisePanchang } from './lib/horoscope.js';
 import * as dailyref from './lib/dailyref.js';
+import * as numerology from './lib/mulank.js';
 import { LANGS as AI_LANGS, webReference, changesSince, aiEnabled, narrate, answerQuestion, matchReading, reunionStory, timingBrief, synastryAnswer, chatRead, shivaChat } from './lib/ai.js';
 import * as people from './lib/people.js';
 import { aboutFrom, pulse as peoplePulse } from './lib/bestie.js';
@@ -82,6 +83,29 @@ app.use((req, res, next) => {
   if (!req.path.startsWith('/api/') || req.user || !accounts.loginEnabled() || OPEN_API.some((re) => re.test(req.path))) return next();
   res.status(401).json({ error: 'Please sign in to continue.', signIn: true });
 });
+// Mulank (birth-day number) and Bhagyank. The number and what it stands for are free; the full reading is for the Pass.
+app.post('/api/mulank', async (req, res) => {
+  if (await limited(req, 'mulank', 400)) return bad(res, 'Too many checks today. Come back tomorrow.', 429);
+  const mine = numerology.mulankOf(String(req.body.date || req.user?.profile?.birth?.date || ''));
+  if (!mine) return bad(res, 'Add your date of birth first.');
+  const premium = isPremium(req);
+  const todayStr = localDateStr(new Date(), parsePlace(req.body.place).tz);
+  const todayNum = numerology.dayNumber(todayStr);
+  const rel = numerology.relation(mine.mulank, todayNum);
+  const out = {
+    ...numerology.brief(mine.mulank), bhagyank: { number: mine.bhagyank, planet: numerology.planetOf(mine.bhagyank), essence: numerology.NUMBERS[mine.bhagyank].essence },
+    today: { date: todayStr, number: todayNum, planet: numerology.planetOf(todayNum), ...(premium ? { relation: rel, text: numerology.TODAY_TEXT[rel] } : {}) },
+    premium, full: premium ? numerology.full(mine.mulank) : null,
+  };
+  if (req.body.other) {
+    const other = numerology.mulankOf(String(req.body.other));
+    if (!other) return bad(res, 'That date could not be read.');
+    const r = numerology.relation(mine.mulank, other.mulank);
+    out.other = { number: other.mulank, planet: numerology.planetOf(other.mulank), essence: numerology.NUMBERS[other.mulank].essence, relation: r, text: numerology.RELATION_TEXT[r] };
+  }
+  res.json(out);
+});
+
 // Once a day (06:00 IST by the schedule in vercel.json) every Moon sign's web check is prepared for everyone.
 app.get('/api/cron/horoscopes', async (req, res) => {
   const secret = process.env.CRON_SECRET;

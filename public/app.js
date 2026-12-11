@@ -146,7 +146,7 @@ function updateStreak() {
 }
 
 // ---------- router ----------
-const VIEWS = ['today', 'timing', 'people', 'match', 'reunite', 'chatread', 'kundli', 'panchang', 'shiva', 'secret', 'year', 'studio'];
+const VIEWS = ['today', 'timing', 'people', 'match', 'reunite', 'chatread', 'kundli', 'panchang', 'shiva', 'mulank', 'secret', 'year', 'studio'];
 let currentView = null;
 function route() {
   const hash = location.hash.slice(1).split('?')[0];
@@ -157,11 +157,11 @@ function route() {
   document.documentElement.classList.toggle('on-shiva', name === 'shiva');
   currentView = name;
   $$('.view').forEach((v) => { v.hidden = v.dataset.view !== name; });
-  const tab = ['match', 'reunite', 'chatread'].includes(name) ? 'people' : name === 'panchang' ? 'today' : name === 'year' ? 'kundli' : name;
+  const tab = ['match', 'reunite', 'chatread'].includes(name) ? 'people' : name === 'panchang' ? 'today' : name === 'year' || name === 'mulank' ? 'kundli' : name;
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo({ top: 0 });
   if (!profile && !['studio', 'match'].includes(name)) { if (META?.auth?.google) runWizard().then(route); else openOnboarding(); return; }
-  ({ today: renderToday, timing: renderTiming, people: renderPeople, secret: renderSecret, year: renderYear, match: renderMatch, reunite: renderReunite, chatread: renderChatRead, kundli: renderKundli, panchang: renderPanchang, shiva: renderShiva, studio: renderStudio })[name]();
+  ({ today: renderToday, timing: renderTiming, people: renderPeople, secret: renderSecret, year: renderYear, match: renderMatch, reunite: renderReunite, chatread: renderChatRead, kundli: renderKundli, panchang: renderPanchang, shiva: renderShiva, mulank: renderMulank, studio: renderStudio })[name]();
 }
 
 // ---------- scroll polish: gold progress line, calmer top bar, the sky drifting away ----------
@@ -2578,6 +2578,8 @@ async function renderKundli() {
   view.innerHTML = `
   <div class="hero"><h1>Janma Kundli</h1><p class="muted">${esc(profile.name || 'Your')} chart · ${fmtDate(profile.birth.date + 'T00:00:00Z', 0)}${c.timeKnown ? ` · ${profile.birth.time}` : ' · time unknown'}</p></div>
 
+  <a class="card match-teaser mulank-teaser" href="#mulank"><span class="mt-icon" aria-hidden="true">🔢</span><div><b>Your Mulank</b><small>The number of your birth day, its ruling planet and what it says about you</small></div><span class="inv-go">Open →</span></a>
+
   <div class="card glow">
     <div class="luminaries">
       <div class="lum sun"><span class="lum-glyph" aria-hidden="true">☉</span><div class="k">Vedic Sun sign</div>
@@ -3371,3 +3373,60 @@ async function boot() {
   route();
 }
 boot();
+
+
+// ---------- MULANK: the number of your birth day (numerology; the full reading is for the Pass) ----------
+const REL_LABEL = { same: 'Same number', friend: 'Natural friend', neutral: 'Neutral', hard: 'Needs patience' };
+async function renderMulank() {
+  const view = $('#view-mulank');
+  track('mulank_view', isPro() ? 'pro' : 'free');
+  view.innerHTML = '<div class="skeleton" style="height:340px"></div>';
+  let r;
+  try { r = await api('/api/mulank', { method: 'POST', body: { date: profile?.birth?.date, place: profile?.place } }); } catch (e) { view.innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p><a class="btn" href="#kundli">Back to Kundli</a></div>`; return; }
+  const f = r.full;
+  const locked = (what) => `<div class="card re-locked"><p><span class="lock">🔒</span> ${what}</p><button class="btn primary small" data-paywall>✦ Unlock with Astaara Pass</button></div>`;
+  view.innerHTML = `
+  <div class="hero"><p class="eyebrow">🔢 Mulank</p><h1 class="shimmer">Your number is ${r.number}</h1>
+    <p class="muted">Ruled by <b>${esc(r.planet)}</b> · Bhagyank ${r.bhagyank.number} (${esc(r.bhagyank.planet)})</p></div>
+  <div class="card glow mulank-card">
+    <div class="mk-num" aria-hidden="true">${r.number}</div>
+    <div><p class="mk-essence">${esc(r.essence)}</p>
+      <div class="chips mk-traits" style="flex-wrap:wrap;overflow:visible">${r.traits.map((t) => `<span class="chip">${esc(t)}</span>`).join('')}</div>
+      <p class="small muted" style="margin-top:8px">Lucky colours: ${esc(r.colours)} · Lucky day: ${esc(r.day)}</p></div>
+  </div>
+  <div class="card">
+    <h3>Today is a ${r.today.number} day</h3>
+    ${r.today.text ? `<p>${esc(r.today.text)}</p><p class="small muted">${esc(REL_LABEL[r.today.relation])} · ${esc(r.today.planet)} rules today's number</p>` : `<p class="muted small">Today's number is ${r.today.number}, ruled by ${esc(r.today.planet)}. See how it sits with yours with the Astaara Pass.</p>`}
+  </div>
+  ${f ? `
+  <div class="card"><h3>Your strengths</h3><ul class="list">${f.strengths.map((x) => `<li data-icon="✦">${esc(x)}</li>`).join('')}</ul>
+    <h3>Watch for</h3><ul class="list">${f.watch.map((x) => `<li data-icon="•">${esc(x)}</li>`).join('')}</ul></div>
+  <div class="card"><h3>Love and relationships</h3><p>${esc(f.love)}</p><h3>Work</h3><p>${esc(f.career)}</p><h3>Health</h3><p>${esc(f.health)}</p></div>
+  <div class="card"><h3>How you get along with each number</h3>
+    <div class="mk-grid">${Object.entries(f.getsAlong).map(([n, k]) => `<div class="mk-cell ${k}" title="${esc(f.relationText[k])}"><b>${n}</b><small>${esc(REL_LABEL[k])}</small></div>`).join('')}</div>
+    <p class="small muted">Based on how the ruling planets naturally relate. Tap or hold a number to read what it means.</p></div>
+  <div class="card"><h3>Your lucky things</h3>
+    <p>Favourable dates of the month: <b>${f.dates.join(', ')}</b> · Traditional gem: <b>${esc(f.gem)}</b></p>
+    <p>A simple mantra for ${esc(r.planet)}: <b>${esc(f.mantra)}</b></p><p class="small muted">${esc(f.note)}</p></div>
+  ` : locked(`Your strengths, what to watch for, love and work, how you get along with all nine numbers, and what today's number means for you.`)}
+  <div class="card">
+    <h3>Check someone else's number</h3>
+    <p class="small muted">Enter their birth date and see how your two numbers sit together.</p>
+    <label>Their date of birth<input type="date" id="mkOther" min="1900-01-01" max="2100-12-31"></label>
+    <button class="btn" id="mkCheck">Check</button>
+    <div id="mkOtherOut"></div>
+  </div>
+  <p class="small muted" style="text-align:center">Numerology is for reflection and fun, not prediction.</p>`;
+  reveal(view);
+  $('#mkCheck').onclick = async () => {
+    const d = $('#mkOther').value; if (!d) return;
+    $('#mkCheck').disabled = true;
+    try {
+      const o = (await api('/api/mulank', { method: 'POST', body: { date: profile.birth.date, other: d, place: profile?.place } })).other;
+      $('#mkOtherOut').innerHTML = `<div class="mk-other ${o.relation}"><div class="mk-num sm" aria-hidden="true">${o.number}</div><div><b>${REL_LABEL[o.relation]}</b> · ${esc(o.planet)} rules ${o.number}<p class="small">${esc(o.text)}</p><p class="small muted">${esc(o.essence)}</p></div></div>`;
+      track('mulank_check');
+    } catch (e) { $('#mkOtherOut').innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+    $('#mkCheck').disabled = false;
+  };
+  $$('.mk-cell', view).forEach((c) => { c.onclick = () => toast(c.title); });
+}
