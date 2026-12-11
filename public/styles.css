@@ -1905,3 +1905,6 @@ html.on-shiva .hero p, html.on-shiva .gs-head .eyebrow { text-shadow: 0 1px 10px
 .tc-body { padding: 14px 16px 16px; } .tc-body h3 { margin: 0; font-size: 1.15rem; color: var(--gold-light); } .tc-body p { margin: 6px 0 0; font-size: .92rem; } .tc-place { color: var(--mist); font-size: .82rem !important; }
 .tc-body .btn-row { margin-top: 12px; }
 .tc-credit { position: absolute; right: 8px; bottom: 8px; padding: 1px 8px; border-radius: 99px; font-size: .62rem; background: rgba(11, 16, 38, .75); color: var(--mist); max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#view-gods, #view-shiva, #view-shivatalk, #view-shivaindia, #view-mulank { max-width: 820px; margin-left: auto; margin-right: auto; }
+.gh-text .btn { align-self: flex-start; }
+@media (min-width: 760px) { .god-hero { grid-template-columns: 260px 1fr; } .gh-text { padding: 26px 28px; } }
