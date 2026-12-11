@@ -5,7 +5,8 @@ import crypto from 'node:crypto';
 import { RASHIS, NAKSHATRAS, INDIAN_CITIES, PLANETS, MAHADASHA_THEMES } from './lib/knowledge.js';
 import { birthChart, panchang, currentDasha, westernSunSign, signIndex, siderealLongitude, fromLocal, localParts } from './lib/vedic.js';
 import { dailyReading, summarisePanchang } from './lib/horoscope.js';
-import { LANGS as AI_LANGS, aiEnabled, narrate, answerQuestion, matchReading, reunionStory, timingBrief, synastryAnswer, chatRead, shivaChat } from './lib/ai.js';
+import * as dailyref from './lib/dailyref.js';
+import { LANGS as AI_LANGS, webReference, changesSince, aiEnabled, narrate, answerQuestion, matchReading, reunionStory, timingBrief, synastryAnswer, chatRead, shivaChat } from './lib/ai.js';
 import * as people from './lib/people.js';
 import { aboutFrom, pulse as peoplePulse } from './lib/bestie.js';
 import { secretFor } from './lib/secret.js';
@@ -80,6 +81,13 @@ const OPEN_API = [/^\/api\/(meta|health|auth\/google|translate|e)$/, /^\/api\/ad
 app.use((req, res, next) => {
   if (!req.path.startsWith('/api/') || req.user || !accounts.loginEnabled() || OPEN_API.some((re) => re.test(req.path))) return next();
   res.status(401).json({ error: 'Please sign in to continue.', signIn: true });
+});
+// Once a day (06:00 IST by the schedule in vercel.json) every Moon sign's web check is prepared for everyone.
+app.get('/api/cron/horoscopes', async (req, res) => {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || req.get('authorization') !== `Bearer ${secret}`) return bad(res, 'Unauthorized', 401);
+  if (!aiEnabled() || process.env.DAILY_WEB_REFERENCE === '0') return res.json({ skipped: true });
+  try { res.json(await dailyref.refreshRefs(localDateStr(new Date(), 330), webReference, { concurrency: 6 })); } catch (err) { bad(res, err.message, 500); }
 });
 // Digital Asset Links: lets the Google Play (TWA) app open astaara full-screen with no browser bar.
 app.get('/.well-known/assetlinks.json', (_req, res) => {
@@ -256,7 +264,17 @@ app.post('/api/today', async (req, res) => {
       const kept = await kvCmd('HGET', hash, field).catch(() => null);
       if (kept) { try { narrative = openRec(JSON.parse(kept), aad)?.t || null; } catch { narrative = null; } }
       if (!narrative && await allowAI(req, 20)) {
-        narrative = await narrate(reading, { name: String(req.body.name || '').slice(0, 40), lang, persona: personaOf(req), about: await aboutOf(req) });
+        // Today's web check for this Moon sign (prepared once a day for everyone), and what changed since yesterday.
+        const reference = process.env.DAILY_WEB_REFERENCE === '0' ? null : await dailyref.getRef(reading.date, p.profile.moonSign);
+        const yDate = new Date(now.getTime() - 86400000);
+        let changes = []; let yesterdayText = null;
+        try { changes = changesSince(reading, dailyReading(p.profile, place, yDate)); } catch { /* the narrative still works without it */ }
+        try {
+          const yHash = `nar:${localDateStr(yDate, place.tz)}`;
+          const yKept = await kvCmd('HGET', yHash, field).catch(() => null);
+          if (yKept) yesterdayText = openRec(JSON.parse(yKept), `${yHash}:${field}`)?.t || null;
+        } catch { /* no yesterday */ }
+        narrative = await narrate(reading, { name: String(req.body.name || '').slice(0, 40), lang, persona: personaOf(req), about: await aboutOf(req), reference, changes, yesterday: yesterdayText });
         if (narrative) {
           await kvCmd('HSET', hash, field, JSON.stringify(sealRec({ t: narrative }, aad))).catch(() => null);
           await kvCmd('EXPIRE', hash, 3 * 86400).catch(() => null);
@@ -1183,6 +1201,12 @@ app.get('/rashifal-2027/:sign', (req, res) => {
 
 
 // Studio → AI usage: what each feature spends, against the share of revenue you allow for AI.
+app.get('/api/admin/daily-reference', requireAdmin, async (_req, res) => res.json({ enabled: aiEnabled() && process.env.DAILY_WEB_REFERENCE !== '0', ...(await dailyref.refStatus(localDateStr(new Date(), 330))) }));
+app.post('/api/admin/daily-reference/run', requireAdmin, async (req, res) => {
+  if (!aiEnabled()) return bad(res, 'The AI is not switched on.', 400);
+  const only = Number.isInteger(Number(req.body?.sign)) && req.body?.sign !== undefined && req.body?.sign !== '' ? Number(req.body.sign) : null;
+  try { res.json(await dailyref.refreshRefs(localDateStr(new Date(), 330), webReference, { only, force: Boolean(req.body?.force), concurrency: 6 })); } catch (err) { bad(res, err.message, 500); }
+});
 app.get('/api/admin/ai-usage', requireAdmin, async (_req, res) => res.json(await usage.usageReport()));
 
 // Studio → Data protection: is encryption on, and how much stored data is still plaintext.

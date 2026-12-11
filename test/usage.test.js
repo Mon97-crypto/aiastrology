@@ -53,9 +53,9 @@ test('the Studio meters every AI call by feature and model, and counts revenue o
     const sonnet = (1000 * PRICES['claude-sonnet-5-5'][0] + 200 * PRICES['claude-sonnet-5-5'][1]) / 1e6 * 100;
     assert.ok(Math.abs(by.shiva.inr - haiku) < 1e-9); assert.equal(by.shiva.calls, 1);
     assert.ok(Math.abs(by.ask.inr - haiku) < 1e-9);
-    assert.ok(Math.abs(by.daily.inr - sonnet) < 1e-9, 'the daily reading is priced as the middle model');
+    assert.ok(Math.abs(by.daily.inr - haiku) < 1e-9, 'the daily reading is priced as the cheap model');
     assert.ok(Math.abs(costInr('claude-sonnet-5-5', 1000, 200) - sonnet) < 1e-9);
-    assert.ok(Math.abs(r.today - (haiku * 3 + sonnet)) < 1e-9, 'today is the sum');
+    assert.ok(Math.abs(r.today - haiku * 4) < 1e-9, 'today is the sum');
     assert.equal(r.days.length, 14);
     assert.equal(r.budget.usedPct, null, 'no payments yet, so no budget');
 

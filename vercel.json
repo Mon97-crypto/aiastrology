@@ -52,6 +52,7 @@
       "destination": "/api/index"
     }
   ],
+  "crons": [{ "path": "/api/cron/horoscopes", "schedule": "30 23 * * *" }],
   "functions": {
     "api/index.js": {
       "maxDuration": 60,

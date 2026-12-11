@@ -3080,12 +3080,36 @@ async function renderAiUsage(auth) {
            <p class="small">This month's budget is <b>${inr(b.monthlyInr)}</b> (${b.pct}% of ${inr(r.revenue.recognisedNet)} earned this month${r.gstPercent ? `, after ${r.gstPercent}% GST` : ''}). So far <b>${Math.round(b.usedPct)}%</b> of it is used, and at this pace the month ends at <b>${Math.round(b.projectedPct)}%</b>: AI would take about <b>${Math.round(b.aiShareOfRevenue)}%</b> of this month's revenue${b.aiShareOfRevenue > b.pct ? `, above your ${b.pct}% goal` : `, within your ${b.pct}% goal`}.</p>`}
       <p class="small muted">Revenue is spread the way you deliver it: a 3-year Pass over 36 months, Lifetime over 60, top-ups when bought. You have collected ${inr(r.revenue.collected)} in total.</p>
     </div>
+    <div id="refBox"></div>
     <h3>Per day, last 14 days</h3>
     <div class="ai-bars" role="img" aria-label="AI cost per day, last 14 days">${r.days.map((d) => `<div title="${d.date}: ${inr(d.inr)}"><i style="height:${Math.round((d.inr / peak) * 100)}%"></i><small>${Number(d.date.slice(8))}</small></div>`).join('')}</div>
     <h3>By feature, last 30 days</h3>
     ${r.features.length ? `<div class="table-wrap"><table class="dtable"><thead><tr><th>Feature</th><th>Calls</th><th>Per call</th><th>Total</th><th>Share</th></tr></thead><tbody>
       ${r.features.map((f) => `<tr><td>${esc(f.label)}</td><td>${fmtN(f.calls)}</td><td>${inr(f.perCall)}</td><td><b>${inr(f.inr)}</b></td><td>${Math.round(f.share * 100)}%</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">No AI calls recorded yet. They are counted from the day this version went live.</p>'}`;
   $('#aiRefresh').onclick = () => { $('#aiRefresh').textContent = 'Loading…'; renderAiUsage(auth); };
+  renderDailyRef(auth);
+}
+
+/** Today's web check for each Moon sign: is it ready, and a way to run it by hand. */
+async function renderDailyRef(auth) {
+  const box = $('#refBox');
+  if (!box) return;
+  let r;
+  try { r = await api('/api/admin/daily-reference', { headers: auth }); } catch { box.innerHTML = ''; return; }
+  const names = (META?.rashis || []).map((x) => x.name);
+  box.innerHTML = `<h3>Today's horoscope check (web)</h3>
+    <p class="small">${r.enabled ? `<b>${r.ready.length} of 12</b> Moon signs have today's web check for ${esc(r.date)}${r.missing.length ? `. Missing: ${r.missing.map((i) => esc(names[i] || i)).join(', ')}` : '. All ready'}.` : 'Switched off: there is no AI key, or DAILY_WEB_REFERENCE is 0.'}
+      ${r.lastNotFound ? ` ${r.lastNotFound} sign${r.lastNotFound === 1 ? '' : 's'} had no reliable pages for today.` : ''}</p>
+    ${r.lastError ? `<p class="small error">Last error: ${esc(r.lastError)}. If it says web search is not enabled, an admin of your Anthropic account has to switch web search on in the Console.</p>` : ''}
+    <div class="btn-row"><button class="btn small" id="refRun" ${r.enabled ? '' : 'disabled'}>Fetch missing now</button><button class="btn small" id="refForce" ${r.enabled ? '' : 'disabled'}>Redo all 12</button></div>
+    <p class="small muted">It runs by itself every morning (6 am India time). Each sign is checked once for everyone, about 1 cent a search. Running it by hand can take up to a minute.</p>`;
+  const run = (force) => async (e) => {
+    const b = e.currentTarget; b.disabled = true; b.textContent = 'Fetching…';
+    try { const o = await api('/api/admin/daily-reference/run', { method: 'POST', headers: auth, body: { force } }); toast(`✦ ${o.fetched.length} fetched, ${o.notFound.length} not found, ${o.failed.length} failed`); } catch (ex) { toast(ex.message); }
+    renderDailyRef(auth);
+  };
+  $('#refRun')?.addEventListener('click', run(false));
+  $('#refForce')?.addEventListener('click', run(true));
 }
 
 // ---------- STUDIO: DATA PROTECTION ----------
