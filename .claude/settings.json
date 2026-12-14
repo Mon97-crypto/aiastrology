@@ -257,5 +257,12 @@
         "repo": "ruvnet/ruflo"
       }
     }
+  },
+  "pluginConfigs": {
+    "ruflo-console@ruflo": {
+      "options": {
+        "cli": "npx"
+      }
+    }
   }
 }
