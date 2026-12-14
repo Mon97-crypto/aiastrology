@@ -16,6 +16,7 @@
   "private": true,
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",
+    "@claude-flow/aidefence": "^3.2.2",
     "@neondatabase/serverless": "^1.2.2",
     "astronomy-engine": "^2.1.19",
     "express": "^5.1.0",

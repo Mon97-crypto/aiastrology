@@ -13,3 +13,4 @@ data/
 # Ruflo runtime state and backups (local, not source)
 .swarm/
 .claude/settings.json.bak-*
+.claude-flow/protector-mod/
