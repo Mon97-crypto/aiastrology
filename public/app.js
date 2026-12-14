@@ -1268,6 +1268,7 @@ function showLogin() {
   return new Promise((resolve) => {
     const dlg = $('#login');
     const inApp = inAppBrowser();
+    track('signin_view', inApp ? 'inapp' : 'browser');
     dlg.innerHTML = `
       <div class="login-inner">
         <img class="login-logo" src="/brand/logo.webp" alt="Astaara" width="360" height="360">
@@ -1507,7 +1508,7 @@ function drawTiming() {
   const box = $('#tmResult');
   const head = c.planned
     ? { risk: c.planned.risk, verdict: c.planned.verdict, title: `Your day: ${dLabel(c.planned.date)}`, sub: `${VERDICT_LABEL[c.planned.verdict]} for “${c.label.toLowerCase()}”` }
-    : { risk: c.riskIndex, verdict: c.riskIndex <= 35 ? 'GO' : c.riskIndex <= 55 ? 'CAUTION' : 'AVOID', title: 'The next 14 days', sub: `Average risk for “${c.label.toLowerCase()}”` };
+    : { risk: c.riskIndex, verdict: c.riskIndex <= 35 ? 'GO' : c.riskIndex <= 55 ? 'CAUTION' : 'AVOID', title: 'The next 14 days', sub: `Average risk over the next 14 days for “${c.label.toLowerCase()}”. The calendar below runs 45 days.` };
   const first = new Date(`${c.days[0].date}T12:00:00Z`).getUTCDay(); // 0 = Sunday
   const cost = askState.premium ? askMemberCost() : askState.credits > 0 ? `uses 1 of your ${askState.credits} questions` : askState.free > 0 ? 'free: your first question' : `1 question · ₹${META.ask?.packPrice} for ${META.ask?.packSize}`;
   box.innerHTML = `
@@ -2175,7 +2176,7 @@ async function renderPerson(p, index) {
           <div class="sky-col"><small>${esc(p.name)}</small>${pRing(t.overall)}<em class="ring-cap">day score / 100</em><p class="small">${esc(t.headline)}</p></div>
           <div class="sky-col"><small>You</small>${pRing(s.mine.overall)}<em class="ring-cap">day score / 100</em><p class="small">${esc(s.mine.headline)}</p></div>
         </div>
-        ${s.signals.length ? `<ul class="list small">${s.signals.map((x) => `<li data-icon="✦">${esc(x)}</li>`).join('')}</ul>` : `<p class="small muted">A steady day for ${esc(p.name)}: their Moon sits in their ${ordinal(t.moonHouse)}, with nothing unusual pulling at them.</p>`}`;
+        ${s.signals.length ? `<ul class="list small">${s.signals.map((x) => `<li data-icon="✦">${esc(x)}</li>`).join('')}</ul>` : `<p class="small muted">${t.overall >= 60 ? `A bright day for ${esc(p.name)}: their Moon sits in their ${ordinal(t.moonHouse)}, and nothing is pulling against them.` : t.overall >= 40 ? `A steady day for ${esc(p.name)}: their Moon sits in their ${ordinal(t.moonHouse)}, with nothing unusual pulling at them.` : `A quieter day for ${esc(p.name)}: their Moon sits in their ${ordinal(t.moonHouse)}. Keep things light and kind.`}</p>`}`;
       requestAnimationFrame(() => $$('#pvSky .p-arc').forEach((a) => { a.style.strokeDashoffset = a.dataset.target; }));
     } catch (e) { $('#pvSky').innerHTML = `<p class="error">${esc(e.message)}</p>`; }
   };
@@ -2577,7 +2578,7 @@ async function renderKundli() {
   const westernDiff = c.westernSunSign !== c.sunSign.english;
 
   view.innerHTML = `
-  <div class="hero"><h1>Janma Kundli</h1><p class="muted">${esc(profile.name || 'Your')} chart · ${fmtDate(profile.birth.date + 'T00:00:00Z', 0)}${c.timeKnown ? ` · ${profile.birth.time}` : ' · time unknown'}</p></div>
+  <div class="hero"><h1>Janma Kundli</h1><p class="muted">${profile.name ? `${esc(profile.name)}’s` : 'Your'} chart · ${fmtDate(profile.birth.date + 'T00:00:00Z', 0)}${c.timeKnown ? ` · ${profile.birth.time}` : ' · time unknown'}</p></div>
 
   <a class="card match-teaser mulank-teaser" href="#mulank"><span class="mt-icon" aria-hidden="true">🔢</span><div><b>Your Mulank</b><small>The number of your birth day, its ruling planet and what it says about you</small></div><span class="inv-go">Open →</span></a>
 
