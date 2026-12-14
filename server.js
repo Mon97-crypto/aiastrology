@@ -33,6 +33,7 @@ import * as credits from './lib/credits.js';
 import * as accounts from './lib/accounts.js';
 import { getJSON as kvGet, setJSON as kvSet, cmd as kvCmd, allJSON as kvAll, toObject as kvObject } from './lib/kv.js';
 import * as notify from './lib/notify.js';
+import { searchPlaces } from './lib/places.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -355,6 +356,12 @@ app.get('/api/panchang', (req, res) => {
   const place = parsePlace(req.query);
   const when = DATE_RE.test(req.query.date || '') ? fromLocal(req.query.date, '12:00', place.tz) : new Date();
   try { res.json(summarisePanchang(panchang(when, place.lat, place.lon, place.tz), when)); } catch (err) { bad(res, err.message); }
+});
+
+// Birth place and "where you live" search: offline, so a birth place never leaves our server.
+app.get('/api/places', async (req, res) => {
+  if (await limited(req, 'places', 1500)) return bad(res, 'Too many searches today. Enter your coordinates instead.', 429);
+  res.json({ places: searchPlaces(String(req.query.q || '').slice(0, 60), 8) });
 });
 
 // All twelve signs at a glance (shareable "check your friends' signs").

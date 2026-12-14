@@ -1318,6 +1318,71 @@ async function ensureSignedIn() {
   else await runWizard();
 }
 
+// ---- place search (birth place and where you live) ----
+// The server finds the place offline and names its timezone; the phone turns that name into the real UTC offset for the exact date,
+// so a birth in 1985 or abroad gets the right clock time instead of a fixed +5:30.
+function tzOffsetAt(tz, ms) {
+  const f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const q = Object.fromEntries(f.formatToParts(new Date(ms)).filter((x) => x.type !== 'literal').map((x) => [x.type, Number(x.value)]));
+  return Math.round((Date.UTC(q.year, q.month - 1, q.day, q.hour, q.minute, q.second) - Math.floor(ms / 1000) * 1000) / 60000);
+}
+function tzOffsetFor(tz, dateStr, timeStr) {
+  try {
+    const [y, m, d] = dateStr.split('-').map(Number); const [hh, mm] = (timeStr || '12:00').split(':').map(Number);
+    const local = Date.UTC(y, m - 1, d, hh, mm);
+    return tzOffsetAt(tz, local - tzOffsetAt(tz, local) * 60000);
+  } catch { return null; }
+}
+const placeState = {};
+function placeFieldHtml(key, label, init) {
+  return `<div class="pp" data-pp="${key}">
+    <label>${label}<input type="text" class="pp-in" autocomplete="off" autocapitalize="words" placeholder="Type your town or city" value="${esc(init?.name || '')}"></label>
+    <ul class="pp-list" role="listbox" hidden></ul>
+    <p class="small muted pp-hint">${init?.name ? `✓ ${esc(init.name)}` : 'Pick your place from the list. A small village? Choose the nearest town.'}</p>
+    <button type="button" class="pp-manual">Can’t find it? Enter coordinates</button>
+    <div class="pp-coords" hidden><div class="row"><label class="grow">Latitude<input name="${key}Lat" inputmode="decimal" placeholder="12.97"></label><label class="grow">Longitude<input name="${key}Lon" inputmode="decimal" placeholder="77.59"></label><label class="grow">UTC offset in hours<input name="${key}Off" inputmode="decimal" value="5.5"></label></div></div>
+  </div>`;
+}
+function wirePlace(root, key, init) {
+  const box = $(`[data-pp="${key}"]`, root); const inp = $('.pp-in', box); const list = $('.pp-list', box); const hint = $('.pp-hint', box);
+  placeState[key] = init?.lat != null ? { name: init.name, lat: init.lat, lon: init.lon, tz: init.tz, tzName: init.tzName || '' } : null;
+  let timer = 0; let seq = 0;
+  const pick = (pl) => {
+    placeState[key] = { name: pl.label.replace(/, India$/, '').slice(0, 60), lat: pl.lat, lon: pl.lon, tzName: pl.tz, tz: null };
+    inp.value = placeState[key].name; list.hidden = true; hint.textContent = `✓ ${placeState[key].name}`;
+  };
+  inp.addEventListener('input', () => {
+    placeState[key] = null; hint.textContent = 'Pick your place from the list. A small village? Choose the nearest town.';
+    clearTimeout(timer); const q = inp.value.trim();
+    if (q.length < 2) { list.hidden = true; return; }
+    timer = setTimeout(async () => {
+      const mine = ++seq;
+      try {
+        const { places } = await api(`/api/places?q=${encodeURIComponent(q)}`);
+        if (mine !== seq) return;
+        list.innerHTML = places.length ? places.map((x, i) => `<li role="option" data-i="${i}">${esc(x.label)}</li>`).join('') : '<li class="none">No match. Try the nearest big town, or enter coordinates.</li>';
+        list.hidden = false;
+        $$('li[data-i]', list).forEach((li) => { li.onpointerdown = (e) => { e.preventDefault(); pick(places[Number(li.dataset.i)]); }; });
+        list._first = places[0] || null;
+      } catch { list.hidden = true; }
+    }, 200);
+  });
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !list.hidden && list._first) { e.preventDefault(); pick(list._first); } });
+  inp.addEventListener('blur', () => setTimeout(() => { list.hidden = true; }, 150));
+  $('.pp-manual', box).onclick = () => { $('.pp-coords', box).hidden = !$('.pp-coords', box).hidden; };
+}
+/** The chosen place, or null. dateStr/timeStr give the clock time the offset is worked out for. */
+function readPlace(root, key, dateStr, timeStr) {
+  const box = $(`[data-pp="${key}"]`, root); const f = root.elements || root;
+  if (!$('.pp-coords', box).hidden) {
+    const lat = parseFloat(f[`${key}Lat`].value); const lon = parseFloat(f[`${key}Lon`].value); const off = parseFloat(f[`${key}Off`].value);
+    if (Number.isFinite(lat) && Number.isFinite(lon) && Number.isFinite(off) && Math.abs(lat) <= 66 && Math.abs(lon) <= 180) return { name: $('.pp-in', box).value.trim().slice(0, 60) || 'My place', lat, lon, tz: Math.round(off * 60), tzName: '' };
+  }
+  const st = placeState[key]; if (!st) return null;
+  const tz = st.tzName ? tzOffsetFor(st.tzName, dateStr, timeStr) : st.tz;
+  return { name: st.name, lat: st.lat, lon: st.lon, tz: tz ?? st.tz ?? 330, tzName: st.tzName || '' };
+}
+
 // ---- the set-up wizard ----
 const cityTz = (city) => ({ Dubai: 240, London: 0, 'New York': -300, Singapore: 480, Toronto: -300, Kathmandu: 345 }[city?.name] ?? 330);
 
@@ -1325,7 +1390,8 @@ function runWizard(start = {}) {
   return new Promise((resolve) => {
     const dlg = $('#wizard');
     const p = { name: ME?.googleName?.split(' ')[0] || '', gender: '', lang: uiLang(), focus: [], persona: ME?.persona || 'astaara', ...(ME?.profile || {}), ...start };
-    const cities = META.cities.map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('');
+    const initBirth = () => (p.birth?.lat != null ? { name: p.birth.cityName || '', lat: p.birth.lat, lon: p.birth.lon, tz: p.birth.tz, tzName: p.birth.tzName } : null);
+    const initLive = () => (p.place?.lat != null ? { name: p.place.name || '', lat: p.place.lat, lon: p.place.lon, tz: p.place.tz, tzName: p.place.tzName } : null);
     let step = 0;
     const steps = [
       () => `<h2>Let's set up your chart</h2><p class="muted">A few details so every reading is yours.</p>
@@ -1336,9 +1402,9 @@ function runWizard(start = {}) {
         <label>Date of birth<input type="date" name="date" min="1900-01-01" max="2030-12-31" value="${esc(p.birth?.date || '')}"></label>
         <div class="row"><label class="grow">Time of birth<input type="time" name="time" value="${esc(p.birth?.timeKnown === false ? '' : p.birth?.time || '')}"></label>
           <label class="check"><input type="checkbox" name="timeUnknown" ${p.birth?.timeKnown === false ? 'checked' : ''}> Don't know</label></div>
-        <label>Place of birth<select name="birthCity">${cities}</select></label>`,
+        ${placeFieldHtml('birth', 'Place of birth', initBirth())}`,
       () => `<h2>Your life right now</h2><p class="muted">This shapes what Astaara looks for in your chart.</p>
-        <label>Where you live now<select name="city">${cities}</select></label>
+        ${placeFieldHtml('live', 'Where you live now', initLive())}
         <label>Relationship status<select name="relationship">${['', 'single', 'dating', 'in a relationship', 'married', 'separated', "it's complicated"].map((v) => `<option value="${v}" ${p.relationship === v ? 'selected' : ''}>${v || 'Choose'}</option>`).join('')}</select></label>
         <label>Work<select name="work">${['', 'student', 'employed', 'business owner', 'freelancer', 'homemaker', 'looking for work', 'retired', 'other'].map((v) => `<option value="${v}" ${p.work === v ? 'selected' : ''}>${v || 'Choose'}</option>`).join('')}</select></label>
         <div class="focus-label">What do you want guidance on? <small class="muted">(pick up to 4)</small></div>
@@ -1349,18 +1415,22 @@ function runWizard(start = {}) {
     const read = (f) => {
       if (step === 0) Object.assign(p, { name: f.elements.name.value.trim(), gender: f.elements.gender.value, lang: f.elements.lang.value });
       if (step === 1) {
-        const c = META.cities[f.elements.birthCity.value];
         const unknown = !f.elements.time.value || Boolean(f.elements.timeUnknown?.checked);
-        p.birth = { date: f.elements.date.value, time: unknown ? '12:00' : f.elements.time.value, timeKnown: !unknown, lat: c.lat, lon: c.lon, tz: cityTz(c), cityIndex: Number(f.elements.birthCity.value), cityName: c.name };
+        const pl = readPlace(f, 'birth', f.elements.date.value, unknown ? '12:00' : f.elements.time.value);
+        p._noBirthPlace = !pl;
+        p.birth = { date: f.elements.date.value, time: unknown ? '12:00' : f.elements.time.value, timeKnown: !unknown, ...(pl ? { lat: pl.lat, lon: pl.lon, tz: pl.tz, tzName: pl.tzName, cityName: pl.name } : {}) };
       }
       if (step === 2) {
-        const c = META.cities[f.elements.city.value];
-        Object.assign(p, { place: { lat: c.lat, lon: c.lon, tz: cityTz(c), name: c.name, cityIndex: Number(f.elements.city.value) }, relationship: f.elements.relationship.value || null, work: f.elements.work.value || null, focus: $$('input[name="focus"]:checked', f).map((x) => x.value).slice(0, 4) });
+        const pl = readPlace(f, 'live', new Date().toISOString().slice(0, 10), '12:00');
+        p._noLivePlace = !pl;
+        Object.assign(p, { place: pl ? { lat: pl.lat, lon: pl.lon, tz: pl.tz, tzName: pl.tzName, name: pl.name } : p.place, relationship: f.elements.relationship.value || null, work: f.elements.work.value || null, focus: $$('input[name="focus"]:checked', f).map((x) => x.value).slice(0, 4) });
       }
       if (step === 3) p.persona = f.querySelector('input[name="persona"]:checked')?.value || 'astaara';
     };
     const check = () => (step === 0 && !p.name ? 'Tell us your first name.'
-      : step === 1 && !p.birth?.date ? 'Add your date of birth.' : null);
+      : step === 1 && !p.birth?.date ? 'Add your date of birth.'
+      : step === 1 && p._noBirthPlace ? 'Pick your place of birth from the list, or enter its coordinates.'
+      : step === 2 && p._noLivePlace ? 'Pick where you live from the list, or enter its coordinates.' : null);
     const draw = () => {
       dlg.innerHTML = `<form id="wzForm" class="wizard" novalidate>
         <div class="wz-dots">${steps.map((_, i) => `<i class="${i <= step ? 'on' : ''}"></i>`).join('')}</div>
@@ -1369,8 +1439,8 @@ function runWizard(start = {}) {
         <div class="btn-row wz-nav">${step ? '<button type="button" class="btn" id="wzBack">Back</button>' : ''}<button class="btn primary" id="wzNext">${step === steps.length - 1 ? 'Reveal my sky ✦' : 'Continue'}</button></div>
       </form>`;
       const f = $('#wzForm');
-      if (step === 1 && p.birth?.cityIndex != null) f.elements.birthCity.value = p.birth.cityIndex;
-      if (step === 2 && p.place?.cityIndex != null) f.elements.city.value = p.place.cityIndex;
+      if (step === 1) wirePlace(f, 'birth', initBirth());
+      if (step === 2) wirePlace(f, 'live', initLive());
       $$('input[name="focus"]', f).forEach((x) => x.addEventListener('change', () => { if ($$('input[name="focus"]:checked', f).length > 4) x.checked = false; }));
       $('#wzBack')?.addEventListener('click', () => { read(f); step -= 1; draw(); });
       f.onsubmit = async (e) => {
@@ -1380,7 +1450,8 @@ function runWizard(start = {}) {
         if (step < steps.length - 1) { step += 1; draw(); return; }
         const btn = $('#wzNext'); btn.disabled = true; btn.textContent = 'Saving…';
         try {
-          const r = await api('/api/me/profile', { method: 'PUT', body: { profile: p } });
+          const { _noBirthPlace, _noLivePlace, ...clean } = p;
+          const r = await api('/api/me/profile', { method: 'PUT', body: { profile: clean } });
           ME = r.user; profile = ME.profile; store.set('profile', profile); lastReading = null;
           track('onboard_done', 'account');
           dlg.close(); resolve();

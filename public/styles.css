@@ -1916,3 +1916,14 @@ html.on-shiva .hero p, html.on-shiva .gs-head .eyebrow { text-shadow: 0 1px 10px
 .ig-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; } .ig-status { margin-left: auto; font-size: .8rem; color: var(--gold-light); }
 .ig-draft textarea { width: 100%; margin: 6px 0; } .ig-text { margin: 4px 0 8px; white-space: pre-wrap; font-size: .9rem; }
 .ig-new { margin: 14px 0; } .ig-new summary { cursor: pointer; color: var(--gold-light); }
+
+/* ---------- Place search in the set-up wizard ---------- */
+.pp { position: relative; }
+.pp-list { list-style: none; margin: 4px 0 0; padding: 4px; max-height: 240px; overflow: auto; border-radius: 14px;
+  background: rgba(11, 16, 38, .97); border: 1px solid rgba(230, 184, 92, .4); box-shadow: 0 12px 34px rgba(0, 0, 0, .5); position: absolute; left: 0; right: 0; z-index: 5; }
+.pp-list li { padding: 13px 14px; min-height: 22px; border-radius: 10px; cursor: pointer; font-size: .95rem; }
+.pp-list li:hover, .pp-list li:active { background: rgba(230, 184, 92, .14); }
+.pp-list li.none { cursor: default; color: var(--mist, #b8a9d9); }
+.pp-hint { margin: 6px 2px 2px; }
+.pp-manual { background: none; border: 0; padding: 8px 2px; color: var(--gold, #e6b85c); font: inherit; font-size: .88rem; text-decoration: underline; cursor: pointer; min-height: 36px; }
+.pp-coords { margin-top: 6px; }
