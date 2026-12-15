@@ -14,3 +14,14 @@ data/
 .swarm/
 .claude/settings.json.bak-*
 .claude-flow/protector-mod/
+
+# Ruflo runtime state (changes every session, not source)
+.claude-flow/agents/
+.claude-flow/cost/
+.claude-flow/missions/
+.claude-flow/policy/
+.claude-flow/swarm/
+.claude-flow/mods/
+.claude-flow/harness-active-policy.json
+.claude/.proven-config-version
+.claude/proven-config.json
